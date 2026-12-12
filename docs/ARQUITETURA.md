@@ -487,6 +487,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 |---|---|---|
 | Testes | Postgres em Docker | criado e descartado a cada execução |
 | Dev | Supabase (projeto atual) | `pnpm dev` no Codespace; `DATABASE_URL` (pooler 6543) na app, `DIRECT_URL` (5432) no CLI |
+| Teste local (`pnpm demo`) | Postgres 17 em Docker (container `barberboard-demo-db`, mantido entre rodadas; `DEMO_RESET=1` refaz o seed fictício) | `scripts/demo.sh`: migrations, seed, build e `next start` na porta 3000 com o DevAuth ligado e as variáveis do Supabase vazias (nunca toca o Supabase). No Codespace, tenta deixar a porta 3000 pública e mostra o endereço. Com a porta pública, qualquer um com o link entra com os logins de teste: só dados fictícios |
 | Produção (futura) | Supabase separado (São Paulo) + Vercel (gru1) | criada na Etapa 8, com login (Etapa 7) obrigatório antes |
 
 Nunca rodar em produção:
