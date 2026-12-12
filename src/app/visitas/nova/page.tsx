@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { ManualVisitForm } from "@/components/items/manual-visit-form";
@@ -7,12 +6,13 @@ import { formatTimeBR, isValidDayKey, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { listFees } from "@/server/catalog";
 import { getEditorCatalog } from "@/server/classify";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 
 export const metadata: Metadata = { title: "Lançar visita · BarberBoard" };
 
 export default function NovaVisitaPage({ searchParams }: PageProps<"/visitas/nova">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-navalha-texto">Carregando…</p>}>
       <NewVisit searchParams={searchParams} />
     </Suspense>
   );
@@ -33,17 +33,13 @@ async function NewVisit({ searchParams }: { searchParams: PageProps<"/visitas/no
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link href={`/fechamento?dia=${date}`} className="text-sm text-muted-foreground">
-          ‹ Fechamento do dia
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold">Lançar visita</h1>
-        <p className="text-sm text-muted-foreground">
+      <ScreenTop compact title="Lançar visita" back={{ href: `/fechamento?dia=${date}`, label: "Fechamento do dia" }}>
+        <p className="text-talco">
           Para atendimento que não passou pelo App Barber. Se a comanda existe lá, prefira importar: assim ela não entra duas vezes.
         </p>
-      </header>
+      </ScreenTop>
       {barbers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum barbeiro ativo cadastrado.</p>
+        <p className="text-sm text-navalha-texto">Nenhum barbeiro ativo cadastrado.</p>
       ) : (
         <ManualVisitForm
           visitId={null}

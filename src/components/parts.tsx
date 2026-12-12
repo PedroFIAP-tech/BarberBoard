@@ -1,4 +1,4 @@
-// Peças visuais compartilhadas pelas telas (sem lógica de negócio).
+// Peças visuais compartilhadas pelas telas (sem lógica de negócio), no visual "Balcão".
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -9,33 +9,46 @@ export function Section({
   count,
   defaultOpen = false,
   tone = "default",
+  action,
   children,
 }: {
   title: string;
   count?: number;
   defaultOpen?: boolean;
-  tone?: "default" | "warning" | "danger";
+  tone?: "default" | "warning" | "danger" | "muted";
+  /** Link ou botão à direita do título, fora do <summary> (ex.: "Lançar visita neste dia"). */
+  action?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <details open={defaultOpen} className="group rounded-xl border bg-card">
+    <details
+      open={defaultOpen}
+      className={cn(
+        "group rounded-md border bg-toalha",
+        tone === "warning" ? "border-latao" : tone === "danger" ? "border-couro" : "border-linha",
+      )}
+    >
       <summary
         className={cn(
-          "flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium",
+          "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-base font-semibold",
           "[&::-webkit-details-marker]:hidden",
-          tone === "warning" && "text-amber-700 dark:text-amber-400",
-          tone === "danger" && "text-destructive",
+          tone === "warning" && "bg-latao-claro text-latao-texto",
+          tone === "danger" && "bg-couro-claro text-couro",
+          tone === "muted" && "text-navalha-texto",
         )}
       >
         <span>
           {title}
-          {count !== undefined && <span className="ml-1.5 text-muted-foreground">({count})</span>}
+          {count !== undefined && <span className="ml-1.5 font-normal">({count})</span>}
         </span>
-        <span aria-hidden className="text-muted-foreground transition-transform group-open:rotate-90">
+        <span aria-hidden className="text-xl leading-none transition-transform group-open:rotate-90">
           ›
         </span>
       </summary>
-      <div className="border-t px-4 py-3">{children}</div>
+      <div className="border-t border-linha px-4 py-3">
+        {action && <div className="mb-2">{action}</div>}
+        {children}
+      </div>
     </details>
   );
 }
@@ -43,10 +56,10 @@ export function Section({
 /** Número grande com legenda, para os totais da prévia. */
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-xl border bg-card p-3">
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-0.5 text-lg font-semibold tabular-nums">{value}</div>
-      {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+    <div className="rounded-md border border-linha bg-toalha p-3">
+      <div className="text-sm text-navalha-texto">{label}</div>
+      <div className="mt-0.5 font-condensed text-[28px] leading-8 font-semibold tabular-nums">{value}</div>
+      {hint && <div className="mt-0.5 text-sm text-navalha-texto">{hint}</div>}
     </div>
   );
 }
@@ -54,16 +67,16 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 /** Linha de lista: título à esquerda, valor à direita, detalhe embaixo. */
 export function Row({ title, value, detail }: { title: ReactNode; value?: ReactNode; detail?: ReactNode }) {
   return (
-    <li className="py-2">
-      <div className="flex items-baseline justify-between gap-3 text-sm">
+    <li className="py-2.5">
+      <div className="flex items-baseline justify-between gap-3 text-base">
         <span className="min-w-0 truncate">{title}</span>
-        {value !== undefined && <span className="shrink-0 font-medium tabular-nums">{value}</span>}
+        {value !== undefined && <span className="shrink-0 font-semibold tabular-nums">{value}</span>}
       </div>
-      {detail && <div className="mt-0.5 text-xs text-muted-foreground">{detail}</div>}
+      {detail && <div className="mt-0.5 text-sm text-navalha-texto">{detail}</div>}
     </li>
   );
 }
 
 export function RowList({ children }: { children: ReactNode }) {
-  return <ul className="divide-y">{children}</ul>;
+  return <ul className="divide-y divide-linha">{children}</ul>;
 }

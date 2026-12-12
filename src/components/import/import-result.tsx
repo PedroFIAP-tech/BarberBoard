@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
+import { bigActionClass } from "@/components/ui-barber/buttons";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { formatDateTimeBR } from "@/lib/dates";
 import { plural } from "@/lib/labels";
 import { formatBRL } from "@/lib/money";
@@ -13,16 +14,11 @@ export function ImportResult({ view }: { view: CompletedImportView }) {
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link href="/importar" className="text-sm text-muted-foreground">
-          ‹ Importações
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold">Importação concluída</h1>
-        <p className="truncate text-sm text-muted-foreground">
-          {view.batch.fileName} · <PeriodText period={view.period} /> · em{" "}
-          {formatDateTimeBR(view.batch.updatedAt, { withYear: true })}
+      <ScreenTop compact title="Importação concluída" back={{ href: "/importar", label: "Importações" }}>
+        <p className="truncate text-talco">
+          {view.batch.fileName} · <PeriodText period={view.period} /> · em {formatDateTimeBR(view.batch.updatedAt, { withYear: true })}
         </p>
-      </header>
+      </ScreenTop>
 
       <Alert>
         <AlertTitle>
@@ -75,11 +71,11 @@ export function ImportResult({ view }: { view: CompletedImportView }) {
 
       <div className="grid gap-2">
         {created.unclassifiedCount > 0 && (
-          <Link href="/classificar" className={buttonVariants({ className: "h-11 w-full" })}>
+          <Link href="/classificar" className={bigActionClass("couro")}>
             Classificar {created.unclassifiedCount === 1 ? "a visita" : `as ${created.unclassifiedCount} visitas`}
           </Link>
         )}
-        <Link href="/importar" className={buttonVariants({ variant: "outline", className: "h-11 w-full" })}>
+        <Link href="/importar" className={bigActionClass("contorno")}>
           Importar outro arquivo
         </Link>
       </div>

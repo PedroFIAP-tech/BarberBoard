@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import {
@@ -17,6 +16,9 @@ import { PAYMENT_METHOD_LABELS } from "@/lib/labels";
 import { formatBps, formatBpsForInput, formatBRL, formatCentsForInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { listFees, listProducts, listServices, type ProductRow, type ServiceRow } from "@/server/catalog";
+import { fieldClass } from "@/components/ui-barber/money-field";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
+import { Segmented } from "@/components/ui-barber/segmented";
 
 export const metadata: Metadata = { title: "Catálogo · BarberBoard" };
 
@@ -27,11 +29,18 @@ const TABS = [
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-const inputClass = "h-11 w-full rounded-lg border bg-background px-3 text-base";
+const inputClass = fieldClass;
 
 export default function CatalogoPage({ searchParams }: PageProps<"/catalogo">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando o catálogo…</p>}>
+    <Suspense
+      fallback={
+        <>
+          <ScreenTop compact title="Catálogo" />
+          <p className="mt-6 text-navalha-texto">Carregando o catálogo…</p>
+        </>
+      }
+    >
       <Catalog searchParams={searchParams} />
     </Suspense>
   );
@@ -45,21 +54,12 @@ async function Catalog({ searchParams }: { searchParams: PageProps<"/catalogo">[
 
   return (
     <div className="space-y-4">
-      <header className="space-y-3">
-        <h1 className="text-xl font-semibold">Catálogo</h1>
-        <nav aria-label="Abas do catálogo" className="grid grid-cols-3 rounded-lg border p-1">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/catalogo?aba=${t.key}`}
-              aria-current={t.key === tab ? "page" : undefined}
-              className="flex h-10 items-center justify-center rounded-md text-sm text-muted-foreground aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-      </header>
+      <ScreenTop compact title="Catálogo">
+        <Segmented
+          label="Abas do catálogo"
+          options={TABS.map((t) => ({ href: `/catalogo?aba=${t.key}`, label: t.label, active: t.key === tab }))}
+        />
+      </ScreenTop>
 
       <Feedback ok={sp.ok} erro={sp.erro} aviso={sp.aviso} />
 
@@ -80,8 +80,8 @@ function Feedback({ ok, erro, aviso }: { ok?: string | string[]; erro?: string |
         </Alert>
       )}
       {text(aviso) && (
-        <Alert className="border-amber-300 text-amber-800 dark:text-amber-300">
-          <AlertDescription className="text-inherit">{text(aviso)}</AlertDescription>
+        <Alert variant="warning">
+          <AlertDescription>{text(aviso)}</AlertDescription>
         </Alert>
       )}
       {text(erro) && (
@@ -96,7 +96,7 @@ function Feedback({ ok, erro, aviso }: { ok?: string | string[]; erro?: string |
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm text-navalha-texto">{label}</span>
       {children}
     </label>
   );
@@ -104,7 +104,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 function ItemCard({ summary, inactive, children }: { summary: ReactNode; inactive: boolean; children: ReactNode }) {
   return (
-    <details className={cn("rounded-xl border bg-card", inactive && "opacity-60")}>
+    <details className={cn("rounded-md border border-linha bg-toalha", inactive && "opacity-60")}>
       <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
         {summary}
       </summary>
@@ -154,7 +154,7 @@ function ServicesTab({ services }: { services: ServiceRow[] }) {
   ];
   return (
     <div className="space-y-4">
-      <details className="rounded-xl border bg-card">
+      <details className="rounded-md border border-linha bg-toalha">
         <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">+ Adicionar serviço</summary>
         <form action={saveServiceAction} className="space-y-3 border-t px-4 py-3">
           <ServiceFields />
@@ -166,8 +166,8 @@ function ServicesTab({ services }: { services: ServiceRow[] }) {
 
       {groups.map((g) => (
         <section key={g.title} className="space-y-2">
-          <h2 className="text-sm font-semibold text-muted-foreground">{g.title}</h2>
-          {g.items.length === 0 && <p className="text-sm text-muted-foreground">Nenhum.</p>}
+          <h2 className="text-sm font-semibold text-navalha-texto">{g.title}</h2>
+          {g.items.length === 0 && <p className="text-sm text-navalha-texto">Nenhum.</p>}
           {g.items.map((s) => (
             <ItemCard
               key={s.id}
@@ -189,7 +189,7 @@ function ServicesTab({ services }: { services: ServiceRow[] }) {
                 </Button>
               </form>
               <form action={toggleServiceAction.bind(null, s.id, !s.active)}>
-                <Button type="submit" variant="ghost" className="h-11 w-full text-muted-foreground">
+                <Button type="submit" variant="ghost" className="h-11 w-full text-navalha-texto">
                   {s.active ? "Desativar (some do lançamento, fica no histórico)" : "Reativar"}
                 </Button>
               </form>
@@ -197,7 +197,7 @@ function ServicesTab({ services }: { services: ServiceRow[] }) {
           ))}
         </section>
       ))}
-      <p className="text-xs text-muted-foreground">Mudar um preço não altera visitas já lançadas: o preço fica guardado em cada visita.</p>
+      <p className="text-sm text-navalha-texto">Mudar um preço não altera visitas já lançadas: o preço fica guardado em cada visita.</p>
     </div>
   );
 }
@@ -246,7 +246,7 @@ function ProductFields({ product }: { product?: ProductRow }) {
 function ProductsTab({ products }: { products: ProductRow[] }) {
   return (
     <div className="space-y-4">
-      <details className="rounded-xl border bg-card">
+      <details className="rounded-md border border-linha bg-toalha">
         <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">+ Adicionar produto</summary>
         <form action={saveProductAction} className="space-y-3 border-t px-4 py-3">
           <ProductFields />
@@ -256,7 +256,7 @@ function ProductsTab({ products }: { products: ProductRow[] }) {
         </form>
       </details>
 
-      {products.length === 0 && <p className="text-sm text-muted-foreground">Nenhum produto cadastrado.</p>}
+      {products.length === 0 && <p className="text-sm text-navalha-texto">Nenhum produto cadastrado.</p>}
       <div className="space-y-2">
         {products.map((p) => (
           <ItemCard
@@ -268,7 +268,7 @@ function ProductsTab({ products }: { products: ProductRow[] }) {
                   <span className="block truncate font-medium">
                     {p.name} {!p.active && <Badge variant="outline">desativado</Badge>}
                   </span>
-                  <span className={cn("block text-xs", p.margin && p.margin.marginCents < 0 ? "text-destructive" : "text-muted-foreground")}>
+                  <span className={cn("block text-sm", p.margin && p.margin.marginCents < 0 ? "text-destructive" : "text-navalha-texto")}>
                     {marginText(p)}
                   </span>
                 </span>
@@ -284,14 +284,14 @@ function ProductsTab({ products }: { products: ProductRow[] }) {
               </Button>
             </form>
             <form action={toggleProductAction.bind(null, p.id, !p.active)}>
-              <Button type="submit" variant="ghost" className="h-11 w-full text-muted-foreground">
+              <Button type="submit" variant="ghost" className="h-11 w-full text-navalha-texto">
                 {p.active ? "Desativar (some do lançamento, fica no histórico)" : "Reativar"}
               </Button>
             </form>
           </ItemCard>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">Produto sem custo fica fora do cálculo de margem.</p>
+      <p className="text-sm text-navalha-texto">Produto sem custo fica fora do cálculo de margem.</p>
     </div>
   );
 }
@@ -302,7 +302,7 @@ function FeesTab({ fees }: { fees: { method: keyof typeof PAYMENT_METHOD_LABELS;
   return (
     <div className="space-y-2">
       {fees.map((f) => (
-        <form key={f.method} action={saveFeeAction} className="flex items-end gap-2 rounded-xl border bg-card p-3">
+        <form key={f.method} action={saveFeeAction} className="flex items-end gap-2 rounded-md border border-linha bg-toalha p-3">
           <input type="hidden" name="method" value={f.method} />
           <label className="flex-1 space-y-1">
             <span className="text-sm font-medium">{PAYMENT_METHOD_LABELS[f.method]}</span>
@@ -316,7 +316,7 @@ function FeesTab({ fees }: { fees: { method: keyof typeof PAYMENT_METHOD_LABELS;
                 aria-label={`Taxa de ${PAYMENT_METHOD_LABELS[f.method]} em %`}
                 className={inputClass}
               />
-              <span className="text-sm text-muted-foreground">%</span>
+              <span className="text-sm text-navalha-texto">%</span>
             </span>
           </label>
           <Button type="submit" variant="outline" className="h-11">
@@ -324,7 +324,7 @@ function FeesTab({ fees }: { fees: { method: keyof typeof PAYMENT_METHOD_LABELS;
           </Button>
         </form>
       ))}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-navalha-texto">
         Taxa da maquininha cobrada sobre o valor da visita. A taxa nova vale para as próximas visitas (inclusive as
         importadas); as já lançadas guardam a taxa do dia.
       </p>

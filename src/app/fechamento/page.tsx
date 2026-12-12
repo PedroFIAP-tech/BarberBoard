@@ -1,28 +1,36 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CashCheckForm } from "@/components/closing/cash-check-form";
-import { DayNav } from "@/components/closing/day-nav";
-import { DaySummaryView } from "@/components/closing/day-summary";
+import { BarberCards, DayTotals, FeesSection, RevenueSources } from "@/components/closing/day-summary";
 import { DayVisits } from "@/components/closing/day-visits";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { buttonVariants } from "@/components/ui/button";
+import { PRIMARY_NAV } from "@/components/nav/nav-items";
+import { BigActionLink } from "@/components/ui-barber/buttons";
+import { DayStepper } from "@/components/ui-barber/day-stepper";
+import { MoneyValue } from "@/components/ui-barber/money-value";
+import { Notice } from "@/components/ui-barber/notice";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
+import { poleSegments } from "@/domain/pole";
 import { isValidDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
-import { PRIMARY_NAV } from "@/components/nav/nav-items";
 import { plural } from "@/lib/labels";
-import { formatBRL } from "@/lib/money";
 import { getDayClosingView } from "@/server/closing";
 
-// O link para confirmar só aparece quando a tela /lancar existir (Parte B).
+// O botão "Confirmar agora" só aparece quando a tela /lancar estiver na navegação.
 const lancarReady = PRIMARY_NAV.some((i) => i.href === "/lancar" && i.ready);
 
 export const metadata: Metadata = { title: "Fechamento · BarberBoard" };
 
 export default function FechamentoPage({ searchParams }: PageProps<"/fechamento">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando o dia…</p>}>
+    <Suspense
+      fallback={
+        <>
+          <ScreenTop eyebrow="Fechamento do dia" title="Barbearia PH" />
+          <p className="mt-6 text-navalha-texto">Carregando o dia…</p>
+        </>
+      }
+    >
       <DayClosing searchParams={searchParams} />
     </Suspense>
   );
@@ -34,72 +42,74 @@ async function DayClosing({ searchParams }: { searchParams: PageProps<"/fechamen
   const today = toDayKeyBR(new Date());
   const dayKey = isValidDayKey(dia) ? dia : today;
   const view = await getDayClosingView(getDb(), { dayKey });
-  const empty = view.summary.visitCount === 0;
+  const { summary } = view;
+  const empty = summary.visitCount === 0;
+  const segments = poleSegments(summary.byPayment.map((p) => ({ method: p.method, cents: p.grossCents })));
+  const monday = weekdayOfDayKey(dayKey) === 1;
 
   return (
-    <div className="space-y-4">
-      <h1 className="sr-only">Fechamento do dia</h1>
-      <DayNav dayKey={dayKey} today={today} />
+    <div className="space-y-6">
+      <ScreenTop eyebrow="Fechamento do dia" title="Barbearia PH">
+        <DayStepper basePath="/fechamento" dayKey={dayKey} today={today} />
+      </ScreenTop>
 
-      {(lancada === "1" || excluida === "1") && (
-        <Alert>
-          <AlertDescription>{lancada === "1" ? "Visita lançada." : "Visita excluída."}</AlertDescription>
-        </Alert>
-      )}
+      {(lancada === "1" || excluida === "1") && <Notice>{lancada === "1" ? "Visita lançada." : "Visita excluída."}</Notice>}
+
+      <DayTotals summary={summary} segments={segments} isToday={dayKey === today} />
 
       {view.toConfirm.map((t) => (
-        <section key={t.barberName} className="rounded-xl border border-amber-300 bg-card px-4 py-3 text-sm">
-          <p className="font-medium">
-            {plural(t.count, `comanda do ${t.barberName}`, `comandas do ${t.barberName}`)} a confirmar ({formatBRL(t.totalCents)})
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Fora do bruto e do caixa até serem confirmadas.{" "}
-            {lancarReady ? (
-              <Link href={`/lancar?dia=${dayKey}`} className="underline underline-offset-4">
-                Confirmar no Lançar
-              </Link>
-            ) : (
-              "A confirmação chega com a tela Lançar."
-            )}
-          </p>
-        </section>
+        <Notice
+          key={t.barberName}
+          tone="latao"
+          action={
+            lancarReady && (
+              <BigActionLink href={`/lancar?dia=${dayKey}`} tone="carvao" className="min-h-12 text-base">
+                Confirmar agora
+              </BigActionLink>
+            )
+          }
+        >
+          {t.barberName} tem {plural(t.count, "comanda", "comandas")} do App Barber para confirmar (<MoneyValue cents={t.totalCents} className="font-semibold" />
+          ). {t.count === 1 ? "Ela só entra" : "Elas só entram"} no total depois de {t.count === 1 ? "confirmada" : "confirmadas"}.
+        </Notice>
       ))}
 
-      {empty ? (
-        <div className="space-y-3 rounded-xl border bg-card p-5 text-center">
-          <p className="font-medium">Sem movimento neste dia.</p>
-          <p className="text-sm text-muted-foreground">
-            {weekdayOfDayKey(dayKey) === 1
-              ? "A barbearia fecha às segundas."
-              : "Se teve atendimento, importe as comandas do App Barber."}
-          </p>
-          {weekdayOfDayKey(dayKey) !== 1 && (
-            <Link href="/importar" className={buttonVariants({ variant: "outline", className: "h-11" })}>
-              Importar comandas
-            </Link>
-          )}
-        </div>
-      ) : (
-        <>
-          <DaySummaryView summary={view.summary} barberNames={view.barberNames} />
-          <DayVisits visits={view.visits} />
-        </>
+      {empty && (
+        <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nenhuma visita neste dia"}>
+          {monday
+            ? "Segunda não tem movimento. Escolha outro dia nas setas acima."
+            : "Importe o Histórico de Comandas do App Barber ou lance as visitas do dia."}
+        </Notice>
       )}
 
-      <Link href={`/visitas/nova?dia=${dayKey}`} className={buttonVariants({ variant: "outline", className: "h-11 w-full" })}>
-        + Lançar visita (fora do App Barber)
-      </Link>
+      {!empty && (
+        <>
+          <RevenueSources summary={summary} />
+          <BarberCards summary={summary} barbers={view.barbers} />
+          {summary.clubVisitCount > 0 && (
+            <p className="rounded-md border border-linha bg-toalha px-4 py-3">
+              <span className="font-semibold">Visitas de clube: {summary.clubVisitCount}</span>
+              <span className="block text-sm text-navalha-texto">Assinantes: contam em clientes, ficam fora do ticket médio.</span>
+            </p>
+          )}
+        </>
+      )}
 
       {(!empty || view.closing) && (
         <CashCheckForm
           key={`${dayKey}-${view.closing?.closedAt.toISOString() ?? "novo"}`}
           dayKey={dayKey}
-          cashSalesCents={view.summary.cashSalesCents}
+          cashSalesCents={summary.cashSalesCents}
           suggestedOpeningCashCents={view.suggestedOpeningCashCents}
           closing={view.closing}
           stale={view.stale}
         />
       )}
+
+      <div className="space-y-3">
+        <DayVisits visits={view.visits} dayKey={dayKey} />
+        {!empty && <FeesSection summary={summary} />}
+      </div>
     </div>
   );
 }

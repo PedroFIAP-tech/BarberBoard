@@ -8,9 +8,10 @@ import { itemsBalance, suggestRuleLabel } from "@/domain/visit-items";
 import { parseBRLToCents } from "@/lib/money";
 import type { CatalogEntry } from "@/server/classify";
 import { BalanceLine, ItemsEditor, rowCents, toItemsJson, type EditorRow } from "./items-editor";
+import { fieldClass } from "@/components/ui-barber/money-field";
 
 const initialState: RuleActionState = { error: null };
-const inputClass = "h-11 w-full rounded-lg border bg-background px-3 text-base";
+const inputClass = fieldClass;
 
 /** Criar ou editar uma regra de valor: "comanda de R$ X = estes itens". */
 export function RuleForm({
@@ -38,18 +39,18 @@ export function RuleForm({
     <form action={action} className="space-y-4">
       <input type="hidden" name="items" value={toItemsJson(rows)} />
       <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">Valor da comanda no App Barber (R$)</span>
+        <span className="text-sm text-navalha-texto">Valor da comanda no App Barber (R$)</span>
         <input name="amount" inputMode="decimal" autoComplete="off" placeholder="50,00" value={amountText} onChange={(e) => setAmountText(e.target.value)} className={inputClass} />
       </label>
 
       <div className="space-y-1">
-        <span className="text-xs text-muted-foreground">Itens que esse valor representa</span>
+        <span className="text-sm text-navalha-texto">Itens que esse valor representa</span>
         <ItemsEditor catalog={catalog} rows={rows} onChange={setRows} />
       </div>
       <BalanceLine rows={rows} totalCents={validAmount} />
 
       <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">Nome (como no App Barber)</span>
+        <span className="text-sm text-navalha-texto">Nome (como no App Barber)</span>
         <input
           name="label"
           maxLength={80}

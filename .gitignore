@@ -46,3 +46,6 @@ next-env.d.ts
 
 # planilhas de referência (dados de terceiros, não versionar)
 /docs/referencia/
+
+# prints gerados por pnpm screenshots
+/screenshots/

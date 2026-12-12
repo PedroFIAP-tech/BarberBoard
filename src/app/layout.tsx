@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import Link from "next/link";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import { Suspense } from "react";
-import { BottomNavView, TopNavView } from "@/components/nav/app-nav";
-import { BottomNavWithBadges, TopNavWithBadges } from "@/components/nav/nav-with-badges";
+import { BottomNavView, SideNavView } from "@/components/nav/app-nav";
+import { BottomNavWithBadges, SideNavWithBadges } from "@/components/nav/nav-with-badges";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Barlow (texto) e Barlow Condensed (números grandes e títulos de seção).
+const barlow = Barlow({
+  variable: "--font-barlow",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-barlow-condensed",
   subsets: ["latin"],
+  weight: ["600", "700"],
 });
 
 export const metadata: Metadata = {
@@ -23,27 +25,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="flex min-h-full flex-col bg-background text-foreground">
-        <header className="sticky top-0 z-10 border-b bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
-          <div className="mx-auto flex h-12 max-w-xl items-center justify-between px-4">
-            <Link href="/fechamento" className="font-semibold">
-              BarberBoard
-            </Link>
-            {/* A navegação lê o banco (selo de pendentes) e usa usePathname, que suspende em rotas
-                dinâmicas: o fallback é o mesmo menu, sem destaque e sem selo. */}
-            <Suspense fallback={<TopNavView pathname={null} />}>
-              <TopNavWithBadges />
-            </Suspense>
-          </div>
-        </header>
-        {/* --bottom-nav-h (globals.css): altura da barra inferior no celular, 0 a partir de 768px */}
-        <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-5 pb-[calc(var(--bottom-nav-h)+1.25rem)]">
-          {children}
-        </main>
+    <html lang="pt-BR" className={`${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}>
+      <body className="min-h-full bg-espuma text-carvao">
+        {/* Cada tela abre com o seu ScreenTop (topo carvão); não há cabeçalho fixo. A partir de
+            1024 px a navegação é a barra lateral de 240 px e o conteúdo fica numa coluna de 672 px. */}
+        <Suspense fallback={<SideNavView pathname={null} />}>
+          <SideNavWithBadges />
+        </Suspense>
+        {/* --bottom-nav-h (globals.css): altura da barra inferior, 0 a partir de 1024 px */}
+        <div className="lg:pl-60">
+          <main className="mx-auto w-full max-w-2xl px-4 pb-[calc(var(--bottom-nav-h)+1.5rem)] lg:pb-10">{children}</main>
+        </div>
         <Suspense fallback={<BottomNavView pathname={null} />}>
           <BottomNavWithBadges />
         </Suspense>

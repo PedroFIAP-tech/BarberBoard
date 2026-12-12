@@ -15,9 +15,10 @@ import { formatBRL } from "@/lib/money";
 import type { CatalogEntry } from "@/server/classify";
 import { rowCents, toItemsJson, type EditorRow } from "./editor-rows";
 import { ItemsEditor } from "./items-editor";
+import { fieldClass } from "@/components/ui-barber/money-field";
 
 const initialState: ManualVisitActionState = { error: null };
-const inputClass = "h-11 w-full rounded-lg border bg-background px-3 text-base";
+const inputClass = fieldClass;
 
 export type ManualVisitInitial = {
   date: string;
@@ -56,17 +57,17 @@ export function ManualVisitForm({
       <input type="hidden" name="items" value={toItemsJson(rows)} />
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Dia</span>
+          <span className="text-sm text-navalha-texto">Dia</span>
           <input type="date" name="date" required defaultValue={initial.date} className={inputClass} />
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Hora</span>
+          <span className="text-sm text-navalha-texto">Hora</span>
           <input type="time" name="time" required defaultValue={initial.time} className={inputClass} />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Barbeiro</span>
+          <span className="text-sm text-navalha-texto">Barbeiro</span>
           <select name="barberId" required defaultValue={initial.barberId} className={inputClass}>
             {barbers.map((b) => (
               <option key={b.id} value={b.id}>
@@ -76,7 +77,7 @@ export function ManualVisitForm({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-xs text-muted-foreground">Pagamento</span>
+          <span className="text-sm text-navalha-texto">Pagamento</span>
           <select name="paymentMethod" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethodValue)} className={inputClass}>
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
@@ -88,7 +89,7 @@ export function ManualVisitForm({
       </div>
 
       <div className="space-y-1">
-        <span className="text-xs text-muted-foreground">O que foi feito</span>
+        <span className="text-sm text-navalha-texto">O que foi feito</span>
         <ItemsEditor catalog={catalog} rows={rows} onChange={setRows} />
       </div>
 
@@ -104,7 +105,7 @@ export function ManualVisitForm({
       </p>
 
       <label className="block space-y-1">
-        <span className="text-xs text-muted-foreground">Observação (opcional)</span>
+        <span className="text-sm text-navalha-texto">Observação (opcional)</span>
         <input name="notes" maxLength={500} autoComplete="off" defaultValue={initial.notes} className={inputClass} />
       </label>
 

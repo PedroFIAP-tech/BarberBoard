@@ -1,40 +1,58 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
+import { Check } from "lucide-react";
 import { saveCashClosingAction, type CashActionState } from "@/app/fechamento/actions";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { BigActionButton } from "@/components/ui-barber/buttons";
+import { MoneyField, fieldClass } from "@/components/ui-barber/money-field";
+import { MoneyValue } from "@/components/ui-barber/money-value";
+import { Notice } from "@/components/ui-barber/notice";
+import { SectionTitle } from "@/components/ui-barber/screen-top";
 import { expectedCash } from "@/domain/closing";
-import { formatDateTimeBR } from "@/lib/dates";
-import { formatBRL, formatCentsForInput, parseBRLToCents } from "@/lib/money";
-import { cn } from "@/lib/utils";
+import { formatTimeBR } from "@/lib/dates";
+import { formatCentsForInput, parseBRLToCents } from "@/lib/money";
 import type { SavedClosingView } from "@/server/closing";
 
 const initialState: CashActionState = { error: null };
 
-function Difference({ cents }: { cents: number }) {
-  if (cents === 0) return <span className="font-semibold text-emerald-700 dark:text-emerald-400">Confere ✓</span>;
+/** Falta em couro sobre couro-claro; sobra em navalha-texto; "Bateu certinho" em verde dinheiro. */
+function Result({ cents }: { cents: number }) {
+  if (cents === 0) {
+    return (
+      <p className="flex items-center gap-2 font-condensed text-[28px] leading-8 font-bold text-dinheiro">
+        <Check aria-hidden strokeWidth={3} className="size-7" />
+        Bateu certinho
+      </p>
+    );
+  }
+  if (cents < 0) {
+    return (
+      <p className="rounded-md bg-couro-claro px-3 py-2 text-couro">
+        <span className="font-semibold">Falta </span>
+        <MoneyValue cents={-cents} size="lg" />
+      </p>
+    );
+  }
   return (
-    <span className={cn("font-semibold", cents < 0 ? "text-destructive" : "text-amber-700 dark:text-amber-400")}>
-      {cents < 0 ? "Faltando" : "Sobrando"} {formatBRL(Math.abs(cents))}
-    </span>
+    <p className="text-navalha-texto">
+      <span className="font-semibold">Sobra </span>
+      <MoneyValue cents={cents} size="lg" />
+    </p>
   );
 }
 
-function Line({ label, children }: { label: string; children: React.ReactNode }) {
+function Line({ label, children, strong = false }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="tabular-nums">{children}</span>
+    <div className="flex items-baseline justify-between gap-3 py-1.5">
+      <span className={strong ? "font-semibold" : "text-navalha-texto"}>{label}</span>
+      <span className={strong ? "font-semibold" : undefined}>{children}</span>
     </div>
   );
 }
 
-const inputClass = "h-11 w-full rounded-lg border bg-background px-3 text-base tabular-nums";
-
 /**
- * Conferência de caixa: fundo de troco + dinheiro do dia = esperado na gaveta; compara com o contado.
- * O cálculo aqui é só para mostrar ao vivo; o servidor recalcula o esperado ao salvar.
+ * Conferência da gaveta: troco do início + dinheiro recebido = deveria ter; compara com o que tem
+ * na gaveta. O cálculo aqui é só para mostrar ao vivo; o servidor recalcula ao salvar.
  */
 export function CashCheckForm({
   dayKey,
@@ -61,92 +79,85 @@ export function CashCheckForm({
   const currentExpectedOfSaved = closing ? expectedCash(closing.openingCashCents, cashSalesCents) : null;
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="font-semibold">Conferência de caixa</h2>
+    <section aria-labelledby="gaveta" className="space-y-3 rounded-md border border-linha bg-toalha p-4">
+      <SectionTitle id="gaveta">Conferência da gaveta</SectionTitle>
 
       {closing && stale && (
-        <Alert>
-          <AlertTitle>Fechamento desatualizado</AlertTitle>
-          <AlertDescription>
-            O dinheiro do dia mudou depois da conferência (entraram ou mudaram visitas). Esperado agora:{" "}
-            {formatBRL(currentExpectedOfSaved!)} (era {formatBRL(closing.expectedCashCents)}). Confira de novo.
-          </AlertDescription>
-        </Alert>
+        <Notice tone="latao" title="O dinheiro do dia mudou depois do fechamento">
+          Entraram ou mudaram visitas em dinheiro. Agora deveria ter <MoneyValue cents={currentExpectedOfSaved!} className="font-semibold" /> (era{" "}
+          <MoneyValue cents={closing.expectedCashCents} />
+          ). Conte de novo e feche o dia.
+        </Notice>
       )}
 
       {closing && !editing && (
-        <div>
-          <p className="mb-1 text-xs text-muted-foreground">Conferido em {formatDateTimeBR(closing.closedAt, { withYear: true })}</p>
-          <Line label="Fundo de troco">{formatBRL(closing.openingCashCents)}</Line>
-          <Line label="Dinheiro do dia">{formatBRL(closing.expectedCashCents - closing.openingCashCents)}</Line>
-          <Line label="Esperado na gaveta">{formatBRL(closing.expectedCashCents)}</Line>
-          <Line label="Contado">{formatBRL(closing.countedCashCents)}</Line>
-          <Line label="Diferença">
-            <Difference cents={closing.differenceCents} />
-          </Line>
-          {closing.notes && <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-sm">{closing.notes}</p>}
-          <Button variant="outline" className="mt-3 h-11 w-full" onClick={() => setEditing(true)}>
+        <div className="space-y-2">
+          <p className="font-condensed text-[22px] font-bold">Dia fechado às {formatTimeBR(closing.closedAt)}</p>
+          <div className="divide-y divide-linha">
+            <Line label="Troco do início">
+              <MoneyValue cents={closing.openingCashCents} />
+            </Line>
+            <Line label="Dinheiro recebido">
+              <MoneyValue cents={closing.expectedCashCents - closing.openingCashCents} />
+            </Line>
+            <Line label="Deveria ter" strong>
+              <MoneyValue cents={closing.expectedCashCents} />
+            </Line>
+            <Line label="Tinha na gaveta" strong>
+              <MoneyValue cents={closing.countedCashCents} />
+            </Line>
+          </div>
+          <Result cents={closing.differenceCents} />
+          {closing.notes && <p className="rounded-md bg-espuma px-3 py-2">{closing.notes}</p>}
+          <BigActionButton tone="contorno" onClick={() => setEditing(true)}>
             Refazer conferência
-          </Button>
+          </BigActionButton>
         </div>
       )}
 
       {editing && (
         <form action={action} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1">
-              <span className="text-xs text-muted-foreground">Fundo de troco (R$)</span>
-              <input
-                name="opening"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0,00"
-                value={opening}
-                onChange={(e) => setOpening(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <label className="space-y-1">
-              <span className="text-xs text-muted-foreground">Contado na gaveta (R$)</span>
-              <input
-                name="counted"
-                inputMode="decimal"
-                autoComplete="off"
-                placeholder="0,00"
-                required
-                value={counted}
-                onChange={(e) => setCounted(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-          </div>
-
-          <div>
-            <Line label="Dinheiro do dia">{formatBRL(cashSalesCents)}</Line>
-            <Line label="Esperado na gaveta">{expected === null ? "—" : formatBRL(expected)}</Line>
-            <Line label="Diferença">
-              {expected === null || countedCents === null || countedCents < 0 ? "—" : <Difference cents={countedCents - expected} />}
+          <MoneyField
+            label="Troco do início"
+            name="opening"
+            value={opening}
+            onChange={(e) => setOpening(e.target.value)}
+            hint="O dinheiro que já estava na gaveta ao abrir."
+          />
+          <div className="divide-y divide-linha">
+            <Line label="Dinheiro recebido">
+              <MoneyValue cents={cashSalesCents} />
             </Line>
+            <Line label="Deveria ter" strong>
+              {expected === null ? "—" : <MoneyValue cents={expected} size="md" />}
+            </Line>
+          </div>
+          <MoneyField
+            label="Tem na gaveta"
+            name="counted"
+            size="lg"
+            required
+            value={counted}
+            onChange={(e) => setCounted(e.target.value)}
+          />
+          <div aria-live="polite">
+            {expected !== null && countedCents !== null && countedCents >= 0 && <Result cents={countedCents - expected} />}
           </div>
 
           <label className="block space-y-1">
-            <span className="text-xs text-muted-foreground">Observação (opcional)</span>
-            <input name="notes" maxLength={500} autoComplete="off" defaultValue={closing?.notes ?? ""} className={inputClass} />
+            <span className="block text-sm text-navalha-texto">Observação (opcional)</span>
+            <input name="notes" maxLength={500} autoComplete="off" defaultValue={closing?.notes ?? ""} className={fieldClass} />
           </label>
 
-          {state.error && (
-            <Alert variant="destructive">
-              <AlertDescription>{state.error}</AlertDescription>
-            </Alert>
-          )}
+          {state.error && <Notice tone="couro">{state.error}</Notice>}
 
-          <Button type="submit" disabled={pending} className="h-11 w-full text-base">
-            {pending ? "Salvando…" : closing ? "Salvar nova conferência" : "Salvar conferência"}
-          </Button>
+          <BigActionButton type="submit" disabled={pending}>
+            {pending ? "Salvando…" : "Fechar o dia"}
+          </BigActionButton>
           {closing && !stale && (
-            <Button type="button" variant="ghost" className="h-11 w-full" onClick={() => setEditing(false)}>
+            <BigActionButton tone="contorno" onClick={() => setEditing(false)}>
               Cancelar
-            </Button>
+            </BigActionButton>
           )}
         </form>
       )}

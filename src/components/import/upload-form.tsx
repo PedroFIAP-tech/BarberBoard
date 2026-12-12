@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { uploadImportAction, type ActionState } from "@/app/importar/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { BigActionButton } from "@/components/ui-barber/buttons";
 
 const initialState: ActionState = { error: null };
 
@@ -19,7 +19,7 @@ export function UploadForm() {
           name="file"
           required
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="block w-full rounded-lg border bg-background text-sm file:mr-3 file:h-11 file:border-0 file:bg-secondary file:px-4 file:text-sm file:font-medium"
+          className="block w-full rounded-md border border-navalha bg-toalha text-base file:mr-3 file:h-12 file:border-0 file:border-r file:border-navalha file:bg-espuma file:px-4 file:text-base file:font-semibold file:text-carvao"
         />
       </label>
       {state.error && (
@@ -27,9 +27,9 @@ export function UploadForm() {
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
       )}
-      <Button type="submit" disabled={pending} className="h-11 w-full text-base">
+      <BigActionButton type="submit" disabled={pending}>
         {pending ? "Lendo o arquivo…" : "Ver prévia"}
-      </Button>
+      </BigActionButton>
     </form>
   );
 }

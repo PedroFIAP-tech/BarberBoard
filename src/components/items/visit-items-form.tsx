@@ -55,7 +55,7 @@ export function VisitItemsForm({
               onChange={(e) => setRuleLabel(e.target.value)}
               maxLength={80}
               aria-label="Nome da regra"
-              className="h-11 w-full rounded-lg border bg-background px-3 text-base"
+              className="h-11 w-full rounded-md border border-navalha bg-toalha px-3 text-base"
             />
           )}
         </div>

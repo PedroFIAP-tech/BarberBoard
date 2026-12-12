@@ -1,7 +1,8 @@
 // Destinos da navegação. Ao entregar uma tela, mude `ready` para true: ela aparece na barra
-// inferior (celular) e no cabeçalho (iPad/computador). Telas ainda não feitas ficam ocultas.
+// inferior (abaixo de 1024 px) e na barra lateral (a partir de 1024 px). Telas ainda não feitas
+// ficam ocultas.
 
-import { Calculator, ChartColumn, ListChecks, Tags, Upload, Wallet, type LucideIcon } from "lucide-react";
+import { Calculator, ChartColumn, ListChecks, SquarePen, Tags, Upload, Wallet, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -10,9 +11,10 @@ export type NavItem = {
   ready: boolean;
 };
 
-/** Barra principal: Fechamento · Classificar · Importar (+ "Mais"). */
+/** Barra principal: Fechamento · Lançar · Classificar · Importar (+ "Mais"). */
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/fechamento", label: "Fechamento", icon: Calculator, ready: true },
+  { href: "/lancar", label: "Lançar", icon: SquarePen, ready: false },
   { href: "/classificar", label: "Classificar", icon: ListChecks, ready: true },
   { href: "/importar", label: "Importar", icon: Upload, ready: true },
 ];
