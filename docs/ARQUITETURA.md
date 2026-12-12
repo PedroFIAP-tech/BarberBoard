@@ -54,7 +54,7 @@ esquecido inflaria o faturamento).
 |---|---|---|
 | Node.js | 24 | |
 | pnpm | 12.16.1 | `packageManager` no package.json; scripts de build liberados em `pnpm-workspace.yaml` |
-| Next.js | 16.4.4 | App Router, `cacheComponents` e `partialPrefetching` ligados |
+| Next.js | 16.4.6 | App Router, `cacheComponents` e `partialPrefetching` ligados |
 | React | 19.3.0 | |
 | Prisma (CLI e client) | 7.10.1 (fixado) | client gerado em `src/generated/prisma` (gitignored); adapter `@prisma/adapter-pg` 7.10.1 |
 | PostgreSQL | Supabase (dev); 17 nos testes | |
