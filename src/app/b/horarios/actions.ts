@@ -41,6 +41,8 @@ export async function saveShopSettingsAction(barberId: string, formData: FormDat
   const parsed = shopSettingsSchema.safeParse({
     name: formText(formData, "name"),
     address: formText(formData, "address"),
+    whatsapp: formText(formData, "whatsapp"),
+    instagram: formText(formData, "instagram"),
     slotIntervalMin: formText(formData, "slotIntervalMin"),
     bookingHorizonDays: formText(formData, "bookingHorizonDays"),
   });

@@ -501,6 +501,10 @@ model ShopSettings {
   id                  Int      @id @default(1)
   name                String   @default("Barbearia PH")
   address             String?
+  /// WhatsApp da barbearia, só dígitos com DDI (ex.: 5511943266755). Botão "Chamar no WhatsApp".
+  whatsapp            String?
+  /// Instagram sem o "@".
+  instagram           String?
   /// Passo dos horários livres no app (minutos).
   slotIntervalMin     Int      @default(15) @map("slot_interval_min")
   /// Até quantos dias à frente o cliente pode agendar.
@@ -724,6 +728,11 @@ model Goal {
   extraCents       Int      @map("extra_cents")
   productCents     Int      @map("product_cents")
   workDaysOverride Int?     @map("work_days_override")
+  /// Dias de trabalho do barbeiro no mês, congelados quando o mês fecha (null = mês aberto ou ainda
+  /// não congelado). Mês fechado nunca recalcula pelos Horários atuais.
+  workDaysSnapshot     Int? @map("work_days_snapshot")
+  /// Dias de trabalho da Unidade no mês, congelados junto (mesmo valor em todas as metas do mês).
+  unitWorkDaysSnapshot Int? @map("unit_work_days_snapshot")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
 

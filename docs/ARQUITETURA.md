@@ -156,7 +156,7 @@ Convenções de todas as tabelas:
 |---|---|---|
 | `Barber` | Barbeiro. `appBarberCode` liga à coluna Profissional do App Barber ("PH", "L.F"). `importsFromAppBarber = false` (Paulo) = as comandas dele viram `PendingConfirmation` na importação. | código único; desativar em vez de apagar |
 | `Service` | Serviço do catálogo: `category` MAIN (Serviço), EXTRA (Extra) ou COMBO (o que o cliente agenda, ex. "Corte e barba"); preço padrão; `durationMin` (fim do agendamento). | nome único; **COMBO nunca é item de visita** (`itemServiceCategory` lança erro): na comanda vira os componentes |
-| `ServiceComponent` | Componente de um combo, com o preço que assume nele (Corte e barba = Corte R$ 40 + Barba R$ 40). | único (combo, serviço); CHECK combo ≠ componente |
+| `ServiceComponent` | Componente de um combo, com o preço que assume nele (Corte e barba = Corte R$ 50 + Barba R$ 40). | único (combo, serviço); CHECK combo ≠ componente |
 | `Product` | Produto vendido; `costCents` opcional. | nome único; sem custo = fora da margem |
 | `PaymentFee` | Taxa da maquininha por forma e parcela (`installments` 1 = à vista; 2 a 12 só no crédito). | único (forma, parcela); CHECK parcela > 1 só no CREDIT |
 | `Appointment` | Visita (um cliente atendido). `source` MANUAL ou APP_BARBER; `externalId` = nº da comanda (APP_BARBER) ou o `requestId` do toque no lançamento rápido (MANUAL, contra toque duplo). `performedAtApproximate = true` quando o horário não foi informado (lançamento de dia passado sem hora): conta em todos os totais, mas o dashboard o exclui do mapa de dias/horários. `subscriptionVisit = true` = visita de clube: total 0, itens da regra a preço 0; conta em clientes e no ranking, fica fora do ticket médio, das formas de pagamento e da barra do poste (a `paymentMethod` gravada é só um valor de preenchimento). | `totalCents` nunca muda depois de criada (exceto edição de visita MANUAL); `feeBps/feeCents/netCents` congelados; `@@unique([source, externalId])` impede importar duas vezes; **CLASSIFIED ⇒ itens somam o total; PENDING ⇒ nenhum item** |
@@ -170,14 +170,14 @@ Convenções de todas as tabelas:
 | `CashClosing` | Conferência de caixa do dia: fundo de troco, esperado, contado, diferença, `cashExpensesCents` (despesas em dinheiro no momento do fechamento). | um por dia (`date` único); o esperado é recalculado no servidor ao salvar |
 | `Profile` | Usuário do Supabase Auth (`id` = `auth.users.id`) e o papel: CLIENT, BARBER ou OWNER; `barberId` ou `customerId`. | FK para `auth.users` só onde o schema existe (Supabase) |
 | `Customer` | Cliente: nome, WhatsApp (E.164), e-mail opcional, `origin` (BOOKING, ACCOUNT, BARBER). | WhatsApp único; CHECK formato E.164 |
-| `ShopSettings` | Configuração: nome, endereço, passo dos horários (15 min), horizonte de agendamento, aceita parcelado. | uma linha só (CHECK `id = 1`), criada pela migration |
+| `ShopSettings` | Configuração: nome, endereço, WhatsApp (só dígitos com DDI) e Instagram (sem "@") da barbearia, editados em Horários e mostrados na tela Barbearia ("Chamar no WhatsApp"), passo dos horários (15 min), horizonte de agendamento, aceita parcelado. | uma linha só (CHECK `id = 1`), criada pela migration |
 | `WorkingHours` | Faixa de atendimento por barbeiro e dia da semana, em minutos desde 00:00 (terça 09:00–12:00 e 13:00–19:00 = 2 linhas). Dia sem faixa = fechado. | CHECK 0–1440; **EXCLUDE**: faixas do mesmo barbeiro e dia não se sobrepõem |
 | `ScheduleBlock` | Folga, férias (TIME_OFF) ou bloqueio da agenda (BLOCK); `barberId` vazio = barbearia toda. | fim > início |
 | `Booking` | Agendamento: cliente, barbeiro, serviço (ou combo), início e fim, preço e duração congelados, `status` (SCHEDULED, IN_PROGRESS, DONE, NO_SHOW, CANCELLED), `origin`, `remindMe` (só a preferência), `accessTokenHash` (cookie do cliente sem conta), `requestId` (toque duplo). | **EXCLUDE com btree_gist**: dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem |
 | `Plan` | Plano do clube (2 cortes por mês por R$ 89). | preço ≥ 0, cortes > 0 |
 | `Subscription` | Assinatura: cliente, plano, `status`, ciclo (`cycleStart`, `dueDate`). Cortes usados = comandas de clube da assinatura no ciclo (contados, nunca digitados). | **índice parcial**: uma ACTIVE por cliente |
 | `SubscriptionPayment` | Mensalidade paga (forma, parcela, valor, taxa congelada, ciclo). Entra como Recorrência nos números, fora do caixa do dia. | valor > 0 |
-| `Goal` | Meta do mês por barbeiro (Serviço, Extra, Produto) e ajuste manual opcional dos dias de trabalho. A meta da Unidade é a soma. | único (barbeiro, mês); CHECK mês no dia 1 |
+| `Goal` | Meta do mês por barbeiro (Serviço, Extra, Produto), ajuste manual opcional dos dias de trabalho e os dias de trabalho congelados quando o mês fecha (`workDaysSnapshot` do barbeiro, `unitWorkDaysSnapshot` da Unidade). A meta da Unidade é a soma. | único (barbeiro, mês); CHECK mês no dia 1 |
 | `PendingConfirmation` | Comanda "a confirmar" de barbeiro com `importsFromAppBarber = false`: comanda (`externalId`, único), horário, valor, Obs, pagamento sugerido (se veio Fechada), `status` (PENDING, CONFIRMED, CLUB, NO_SHOW, CANCELLED) e `appointmentId` quando vira visita. | **nunca entra em soma**; só PENDING muda na reimportação (horário/valor ou CANCELLED); os demais status nunca voltam |
 | `ImportBatch` | Uma importação do App Barber: contagens (inclusive `toConfirmCount`) e, enquanto PENDING, as linhas normalizadas em `meta`. | ao concluir, as linhas saem do `meta` (ficam contagens, erros e avisos); nunca guarda Cliente/Cadastro/Finalização |
 
@@ -363,6 +363,9 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Metas (`server/goals`): Goal com upsert por barbeiro + mês; dias de trabalho pelos Horários menos as
   folgas que cobrem o dia; Unidade = soma; o Serviço da Unidade inclui a Recorrência. Editar e copiar do
   mês anterior: só o dono.
+- Mês fechado: `goals.freezeClosedGoalMonths` congela os dias de trabalho na meta (barbeiro e Unidade) na
+  primeira leitura depois do fim do mês e, antes disso, sempre que Horários ou folgas mudam
+  (`server/schedule`). Daí em diante o mês nunca recalcula pelos Horários atuais.
 - Mês a mês: `monthly.monthlyTable` (média só dos meses fechados), sem os meses vazios do começo.
 - Exportação: GET `/b/numeros/exportar` (route handler, só OWNER; 401/403), exceljs com 3 abas
   (Indicadores, Mês a mês, Comandas), sem dados de cliente, moeda `"R$" #,##0.00`.
@@ -378,7 +381,9 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   recurringExpenseId + date, recupera até 24 meses); roda ao abrir Despesas, Caixa, Números, Mês a mês e
   na exportação. Excluir uma gerada não a traz de volta.
 - Comissão exige barbeiro (servidor e trigger). Comprovante: aceito pelos bytes (jpg, png, webp, heic,
-  pdf), até 5 MB; `Expense.receiptPath`.
+  pdf), até 4 MB; `Expense.receiptPath`. A foto é reduzida no navegador antes do envio (`lib/receipt-image`:
+  lado maior até 1600 px, JPEG 0,8), bem abaixo do limite de 4,5 MB do corpo na Vercel; PDF acima de 4 MB
+  recebe erro claro antes de enviar.
 - Combo: 2 ou mais componentes diferentes; preço = soma dos componentes com o selo "a confirmar".
 - Clube: novo assinante paga a 1ª mensalidade na hora e o ciclo começa hoje; mensalidade atrasada reinicia
   o ciclo a partir de hoje (`domain/subscription.nextCycle`).

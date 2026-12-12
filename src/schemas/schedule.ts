@@ -28,6 +28,8 @@ export const weekSchema = z
 export const shopSettingsSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome da barbearia.").max(60, "Nome longo demais (máx. 60)."),
   address: optionalTextSchema(200),
+  whatsapp: optionalTextSchema(30),
+  instagram: optionalTextSchema(40),
   slotIntervalMin: z.coerce.number().int(),
   bookingHorizonDays: z.coerce.number({ message: "Informe quantos dias à frente." }).int("Dias inteiros.").min(1, "De 1 a 365 dias.").max(365, "De 1 a 365 dias."),
 });

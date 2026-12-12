@@ -4,12 +4,14 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BarberAvatar, ServiceRow } from "@/components/client/parts";
 import { BrandMark } from "@/components/ui-barber/brand";
-import { PillLink } from "@/components/ui-barber/buttons";
+import { PillLink, pillClass } from "@/components/ui-barber/buttons";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { PoleStripe, SectionTitle } from "@/components/ui-barber/screen-top";
 import { TabsNav } from "@/components/ui-barber/segmented";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
+import { formatWhatsAppBR, waMeLink } from "@/domain/phone";
+import { MessageCircle } from "lucide-react";
 import { getShopHome, type ShopHome } from "@/server/shop";
 
 export const metadata: Metadata = { title: "Barbearia PH" };
@@ -54,6 +56,7 @@ async function Barbearia({ searchParams }: { searchParams: PageProps<"/">["searc
             <span className="font-semibold">{shop.status.title}</span>
             {shop.status.detail && <span className="text-tinta-2">{shop.status.detail}</span>}
           </p>
+          {shop.whatsapp && <WhatsAppButton whatsapp={shop.whatsapp} />}
           <PoleStripe />
         </header>
         <TabsNav
@@ -103,9 +106,51 @@ function ClubBanner({ plan }: { plan: NonNullable<ShopHome["plan"]> }) {
   );
 }
 
+function WhatsAppButton({ whatsapp }: { whatsapp: string }) {
+  return (
+    <a
+      href={waMeLink(whatsapp, "Olá! Vim pelo app da Barbearia PH.")}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(pillClass("primaria"), "min-h-12 w-full sm:w-auto sm:self-start")}
+    >
+      <MessageCircle aria-hidden className="size-5" strokeWidth={2.2} />
+      Chamar no WhatsApp
+    </a>
+  );
+}
+
 function Details({ shop }: { shop: ShopHome }) {
   return (
     <>
+      {(shop.whatsapp || shop.instagram) && (
+        <section aria-labelledby="contato" className="space-y-2">
+          <SectionTitle id="contato">Contato</SectionTitle>
+          <ul className="border-t border-linha">
+            {shop.whatsapp && (
+              <li className="flex items-center justify-between gap-3 border-b border-linha py-3">
+                <span className="text-tinta-2">WhatsApp</span>
+                <a href={waMeLink(shop.whatsapp)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold underline">
+                  {formatWhatsAppBR(shop.whatsapp)}
+                </a>
+              </li>
+            )}
+            {shop.instagram && (
+              <li className="flex items-center justify-between gap-3 border-b border-linha py-3">
+                <span className="text-tinta-2">Instagram</span>
+                <a
+                  href={`https://instagram.com/${shop.instagram}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex min-h-11 items-center font-semibold underline"
+                >
+                  @{shop.instagram}
+                </a>
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
       <section aria-labelledby="endereco" className="space-y-2">
         <SectionTitle id="endereco">Endereço</SectionTitle>
         {shop.address ? (

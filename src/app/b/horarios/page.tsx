@@ -1,3 +1,4 @@
+import { formatWhatsAppBR } from "@/domain/phone";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -152,6 +153,20 @@ async function Schedule({ searchParams }: { searchParams: PageProps<"/b/horarios
           </Field>
           <Field label="Endereço" optional>
             <input name="address" maxLength={200} defaultValue={settings.address ?? ""} className={fieldClass} />
+          </Field>
+          <Field label="WhatsApp da barbearia" optional hint="Aparece no botão “Chamar no WhatsApp” da tela Barbearia.">
+            <input
+              name="whatsapp"
+              type="tel"
+              inputMode="tel"
+              maxLength={30}
+              placeholder="11 94326-6755"
+              defaultValue={settings.whatsapp ? formatWhatsAppBR(`+${settings.whatsapp}`) : ""}
+              className={fieldClass}
+            />
+          </Field>
+          <Field label="Instagram" optional>
+            <input name="instagram" maxLength={40} placeholder="@barbearia" defaultValue={settings.instagram ? `@${settings.instagram}` : ""} className={fieldClass} />
           </Field>
           <button type="submit" className={pillClass("contorno", "w-full min-h-[52px]")}>
             Salvar configuração da agenda

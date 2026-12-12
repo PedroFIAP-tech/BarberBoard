@@ -141,7 +141,9 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
             <p className="text-sm text-tinta-2">
               {scope.override !== null
                 ? `Dias de trabalho ajustados à mão: ${plural(scope.override, "dia")}.`
-                : "Os dias trabalhados vêm da agenda (horários e folgas): nada de contar na mão."}
+                : scope.frozen
+                  ? `Mês fechado: ${plural(scope.workDays.total, "dia")} de trabalho, congelados no fechamento. Mudar os Horários não muda mais este mês.`
+                  : "Os dias trabalhados vêm da agenda (horários e folgas): nada de contar na mão."}
               {scope.barberId === null && " Na Unidade, Serviço feito = avulso + recorrência do clube."}
             </p>
           </section>

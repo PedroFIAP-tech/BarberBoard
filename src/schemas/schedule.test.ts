@@ -11,9 +11,11 @@ test("weekSchema: JSON do editor → minutos", () => {
 });
 
 test("shopSettingsSchema e timeOffSchema", () => {
-  assert.deepEqual(shopSettingsSchema.parse({ name: " Barbearia PH ", address: "", slotIntervalMin: "15", bookingHorizonDays: "30" }), {
+  assert.deepEqual(shopSettingsSchema.parse({ name: " Barbearia PH ", address: "", whatsapp: "", instagram: " @barbearia ", slotIntervalMin: "15", bookingHorizonDays: "30" }), {
     name: "Barbearia PH",
     address: null,
+    whatsapp: null,
+    instagram: "@barbearia",
     slotIntervalMin: 15,
     bookingHorizonDays: 30,
   });

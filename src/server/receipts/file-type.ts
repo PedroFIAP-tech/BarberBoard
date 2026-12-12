@@ -1,7 +1,8 @@
 // Comprovante de despesa: tipo do arquivo pelos primeiros bytes (não confia no nome nem no tipo
 // que o navegador mandou), limite de tamanho e formato do caminho guardado em Expense.receiptPath.
 
-export const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+/** 4 MB: o navegador reduz as fotos antes (lib/receipt-image); cabe no limite de 4,5 MB da Vercel. */
+export const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 
 export type ReceiptType = { contentType: string; ext: "jpg" | "png" | "webp" | "heic" | "pdf" };
 

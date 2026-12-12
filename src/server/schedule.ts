@@ -6,7 +6,9 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { MinuteRange } from "@/domain/availability";
 import { validateWeek, type WorkDay } from "@/domain/work-week";
+import { normalizeWhatsApp } from "@/domain/phone";
 import { dayBoundsBR, isValidDayKey, shiftDayKey, toDayKeyBR } from "@/lib/dates";
+import { freezeClosedGoalMonths } from "./goals";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -28,7 +30,19 @@ const pgCode = (e: unknown): string => {
 
 export type TimeOffRow = { id: string; barberId: string | null; barberName: string | null; startKey: string; endKey: string; reason: string | null };
 
-export type ShopSettingsView = { name: string; address: string | null; slotIntervalMin: number; bookingHorizonDays: number };
+export type ShopSettingsView = {
+  name: string;
+  address: string | null;
+  /** Só dígitos, com DDI (5511943266755). */
+  whatsapp: string | null;
+  /** Sem o "@". */
+  instagram: string | null;
+  slotIntervalMin: number;
+  bookingHorizonDays: number;
+};
+
+/** Antes de mudar Horários ou folgas: congela os dias de trabalho das metas dos meses já fechados. */
+const freezeGoals = (db: Db) => freezeClosedGoalMonths(db, toDayKeyBR(new Date()));
 
 export async function listBarbers(db: Db) {
   return db.barber.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
@@ -52,6 +66,7 @@ export async function saveWeek(db: PrismaClient, barberId: string, days: WorkDay
   if (errors.length > 0) throw new ScheduleError(errors.join(". ") + ".");
   const barber = await db.barber.findUnique({ where: { id: barberId }, select: { id: true } });
   if (!barber) throw new ScheduleError("Barbeiro não encontrado.");
+  await freezeGoals(db);
   try {
     await db.$transaction(async (tx) => {
       await tx.workingHours.deleteMany({ where: { barberId, weekday: { in: days.map((d) => d.weekday) } } });
@@ -65,8 +80,11 @@ export async function saveWeek(db: PrismaClient, barberId: string, days: WorkDay
 }
 
 export async function getShopSettings(db: Db): Promise<ShopSettingsView> {
-  const s = await db.shopSettings.findUnique({ where: { id: 1 }, select: { name: true, address: true, slotIntervalMin: true, bookingHorizonDays: true } });
-  return s ?? { name: "Barbearia PH", address: null, slotIntervalMin: 15, bookingHorizonDays: 30 };
+  const s = await db.shopSettings.findUnique({
+    where: { id: 1 },
+    select: { name: true, address: true, whatsapp: true, instagram: true, slotIntervalMin: true, bookingHorizonDays: true },
+  });
+  return s ?? { name: "Barbearia PH", address: null, whatsapp: null, instagram: null, slotIntervalMin: 15, bookingHorizonDays: 30 };
 }
 
 export async function saveShopSettings(db: Db, data: ShopSettingsView): Promise<void> {
@@ -76,7 +94,23 @@ export async function saveShopSettings(db: Db, data: ShopSettingsView): Promise<
   }
   const name = data.name.trim();
   if (!name) throw new ScheduleError("Informe o nome da barbearia.");
-  const fields = { name, address: data.address?.trim() || null, slotIntervalMin: data.slotIntervalMin, bookingHorizonDays: data.bookingHorizonDays };
+  let whatsapp: string | null = null;
+  if (data.whatsapp?.trim()) {
+    const e164 = normalizeWhatsApp(data.whatsapp);
+    if (!e164) throw new ScheduleError("WhatsApp da barbearia inválido: use DDD + número, ex.: 11 94326-6755.");
+    whatsapp = e164.slice(1); // só dígitos com DDI
+
+  }
+  const instagram = data.instagram?.trim().replace(/^@/, "") || null;
+  if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) throw new ScheduleError("Instagram inválido: só letras, números, ponto e _ (sem espaços).");
+  const fields = {
+    name,
+    address: data.address?.trim() || null,
+    whatsapp,
+    instagram,
+    slotIntervalMin: data.slotIntervalMin,
+    bookingHorizonDays: data.bookingHorizonDays,
+  };
   await db.shopSettings.upsert({ where: { id: 1 }, create: { id: 1, ...fields }, update: fields });
 }
 
@@ -103,6 +137,7 @@ export async function addTimeOff(db: Db, data: { barberId: string | null; startK
   if (!isValidDayKey(data.startKey) || !isValidDayKey(data.endKey)) throw new ScheduleError("Data inválida.");
   if (data.endKey < data.startKey) throw new ScheduleError("O último dia da folga precisa ser depois do primeiro.");
   if (data.barberId && !(await db.barber.findUnique({ where: { id: data.barberId }, select: { id: true } }))) throw new ScheduleError("Barbeiro não encontrado.");
+  await freezeGoals(db);
   const created = await db.scheduleBlock.create({
     data: {
       kind: "TIME_OFF",
@@ -117,5 +152,6 @@ export async function addTimeOff(db: Db, data: { barberId: string | null; startK
 }
 
 export async function removeTimeOff(db: Db, id: string): Promise<void> {
+  await freezeGoals(db);
   await db.scheduleBlock.deleteMany({ where: { id, kind: "TIME_OFF" } });
 }

@@ -5,6 +5,10 @@
 // Realizado por tipo: Serviço = Avulso (itens de serviço principal); na Unidade, Serviço =
 // Recorrência + Avulso, como o "Serviços" da planilha (TM Serviços). Extra e Produto pelos itens.
 // "A classificar" (histórico importado sem itens) não entra em nenhum tipo.
+//
+// Mês fechado: os dias de trabalho ficam congelados na meta (workDaysSnapshot e
+// unitWorkDaysSnapshot) e nunca recalculam pelos Horários atuais. O congelamento acontece na
+// primeira leitura depois do fim do mês e, antes disso, sempre que alguém muda Horários ou folgas.
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { openMinutes, type MinuteRange } from "@/domain/availability";
@@ -75,6 +79,44 @@ export async function monthWorkCalendars(db: Db, monthKey: string): Promise<{ ba
   return { barbers: result, unit: { openWeekdays: unitWeekdays, offDays: unitOff } };
 }
 
+const monthKeyOfDbDate = (d: Date) => d.toISOString().slice(0, 7);
+
+/** Dias de trabalho de um mês fechado, a partir do total congelado. */
+function frozenWorkDays(total: number): WorkDays {
+  return { days: [], total, elapsed: total, remaining: 0 };
+}
+
+/**
+ * Congela os dias de trabalho das metas de meses já fechados (antes do mês de `today`) que ainda não
+ * têm o snapshot, calculando pelos Horários e folgas de agora. Idempotente: quem já tem fica como está.
+ * Chamar antes de mudar Horários ou folgas e ao ler metas de um mês fechado.
+ */
+export async function freezeClosedGoalMonths(db: Db, today: string): Promise<number> {
+  const pending = await db.goal.findMany({
+    where: { month: { lt: toDbDate(`${today.slice(0, 7)}-01`) }, OR: [{ workDaysSnapshot: null }, { unitWorkDaysSnapshot: null }] },
+    select: { id: true, barberId: true, month: true, workDaysSnapshot: true, unitWorkDaysSnapshot: true },
+  });
+  const months = [...new Set(pending.map((g) => monthKeyOfDbDate(g.month)))];
+  let frozen = 0;
+  for (const monthKey of months) {
+    const calendars = await monthWorkCalendars(db, monthKey);
+    const total = (c: WorkCalendar) => workDays({ monthKey, openWeekdays: c.openWeekdays, offDays: c.offDays, todayDayKey: today }).total;
+    const unitTotal = total(calendars.unit);
+    for (const g of pending.filter((x) => monthKeyOfDbDate(x.month) === monthKey)) {
+      const own = calendars.barbers.get(g.barberId);
+      await db.goal.update({
+        where: { id: g.id },
+        data: {
+          workDaysSnapshot: g.workDaysSnapshot ?? (own ? total(own) : 0),
+          unitWorkDaysSnapshot: g.unitWorkDaysSnapshot ?? unitTotal,
+        },
+      });
+      frozen++;
+    }
+  }
+  return frozen;
+}
+
 export type GoalScopeView = {
   /** Id do barbeiro; null = Unidade. */
   barberId: string | null;
@@ -86,6 +128,8 @@ export type GoalScopeView = {
   workDays: WorkDays;
   /** Ajuste manual dos dias de trabalho (null = pelos Horários). */
   override: number | null;
+  /** Mês fechado com os dias de trabalho congelados (não segue mais os Horários). */
+  frozen: boolean;
   progress: GoalProgress;
   /** O acompanhamento de cada tipo sozinho (meta diária, esperado e diferença por tipo). */
   byType: { service: GoalProgress; extra: GoalProgress; product: GoalProgress };
@@ -101,10 +145,15 @@ function scope(input: {
   done: GoalAmounts;
   calendar: WorkCalendar;
   override: number | null;
+  /** Dias de trabalho congelados do mês fechado (null = pelos Horários). */
+  snapshot: number | null;
   monthKey: string;
   today: string;
 }): GoalScopeView {
-  const wd = workDays({ monthKey: input.monthKey, openWeekdays: input.calendar.openWeekdays, offDays: input.calendar.offDays, todayDayKey: input.today });
+  const wd =
+    input.snapshot !== null
+      ? frozenWorkDays(input.snapshot)
+      : workDays({ monthKey: input.monthKey, openWeekdays: input.calendar.openWeekdays, offDays: input.calendar.offDays, todayDayKey: input.today });
   const progressOf = (target: GoalAmounts, done: GoalAmounts) =>
     goalProgress({ target, done, totalWorkDays: wd.total, elapsedWorkDays: wd.elapsed, remainingWorkDays: wd.remaining, workDaysOverride: input.override });
   const only = (key: keyof GoalAmounts, a: GoalAmounts): GoalAmounts => ({ ...ZERO, [key]: a[key] });
@@ -117,6 +166,7 @@ function scope(input: {
     calendar: input.calendar,
     workDays: wd,
     override: input.override,
+    frozen: input.snapshot !== null,
     progress: progressOf(input.target, input.done),
     byType: {
       service: progressOf(only("serviceCents", input.target), only("serviceCents", input.done)),
@@ -131,6 +181,8 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
   const { monthKey, today } = input;
   if (!isValidMonthKey(monthKey)) throw new GoalError("Mês inválido.");
   const range = { start: `${monthKey}-01`, end: lastDayOfMonth(monthKey) };
+  const closed = monthKey < today.slice(0, 7);
+  if (closed) await freezeClosedGoalMonths(db, today);
   const [data, goals, calendars] = await Promise.all([
     loadPeriodDataset(db, { ...range, today }),
     db.goal.findMany({ where: { month: toDbDate(range.start) } }),
@@ -148,6 +200,7 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
       done: { serviceCents: ind.avulsoCents, extraCents: ind.extraCents, productCents: ind.productCents },
       calendar: calendars.barbers.get(b.id) ?? { openWeekdays: [], offDays: [] },
       override: goal?.workDaysOverride ?? null,
+      snapshot: closed ? (goal?.workDaysSnapshot ?? null) : null,
       monthKey,
       today,
     });
@@ -158,6 +211,7 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
   const overrides = [...new Set(withGoal.map((s) => s.override))];
   // A Unidade usa o ajuste manual só quando todos os barbeiros com meta têm o mesmo ajuste.
   const unitOverride = withGoal.length > 0 && overrides.length === 1 ? overrides[0] : null;
+  const unitSnapshot = closed ? (goals.find((g) => g.unitWorkDaysSnapshot !== null)?.unitWorkDaysSnapshot ?? null) : null;
   const unit = scope({
     barberId: null,
     name: "Unidade",
@@ -166,6 +220,7 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
     done: { serviceCents: unitInd.recurrenceCents + unitInd.avulsoCents, extraCents: unitInd.extraCents, productCents: unitInd.productCents },
     calendar: calendars.unit,
     override: unitOverride,
+    snapshot: unitSnapshot,
     monthKey,
     today,
   });
@@ -203,6 +258,7 @@ export async function getGoalEditView(db: Db, input: { monthKey: string; barberI
     monthWorkCalendars(db, monthKey),
   ]);
   const calendar = calendars.barbers.get(barber.id) ?? { openWeekdays: [], offDays: [] };
+  const frozenTotal = monthKey < today.slice(0, 7) ? (current?.workDaysSnapshot ?? null) : null;
   const pick = (g: typeof current) =>
     g && { serviceCents: g.serviceCents, extraCents: g.extraCents, productCents: g.productCents, workDaysOverride: g.workDaysOverride };
   return {
@@ -212,7 +268,7 @@ export async function getGoalEditView(db: Db, input: { monthKey: string; barberI
     goal: pick(current),
     previous: pick(previous),
     calendar,
-    workDaysTotal: workDays({ monthKey, openWeekdays: calendar.openWeekdays, offDays: calendar.offDays, todayDayKey: today }).total,
+    workDaysTotal: frozenTotal ?? workDays({ monthKey, openWeekdays: calendar.openWeekdays, offDays: calendar.offDays, todayDayKey: today }).total,
   };
 }
 

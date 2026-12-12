@@ -119,6 +119,16 @@ try {
   // ── 1. Cliente sem cadastro, produto e pagamento dividido ─────────────────────────────────────
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
   const v = await visitor.newPage();
+  // Preço do Corte (R$ 50) e economia do clube calculada dele: 2 × 50 − 89 = R$ 11.
+  await goto(v, "/agendar");
+  const corteRow = (await v.locator("li").filter({ has: v.getByRole("link", { name: "Escolher Corte", exact: true }) }).first().innerText()).replace(/\s+/g, " ");
+  check("Agendar: Corte custa R$ 50", cents(corteRow.match(new RegExp(MONEY))), 5000);
+  await goto(v, "/clube");
+  const club = await text(v);
+  check("Clube: avulso sairia R$ 100", cents(club.match(new RegExp(`Avulso sairia\\s*${MONEY}`))), 10000);
+  check("Clube: você economiza R$ 11", cents(club.match(new RegExp(`economiza\\s*${MONEY}`))), 1100);
+  await goto(v, "/");
+  check("Barbearia: botão Chamar no WhatsApp", (await v.getByRole("link", { name: "Chamar no WhatsApp" }).getAttribute("href"))?.startsWith("https://wa.me/5511943266755") ? 1 : 0, 1);
   const booking = await book(v, { service: "Corte", name: "Cliente Ponta a Ponta", whatsapp: "11 97777-1234" });
   console.log(`Agendado sem cadastro: ${booking.barber}, ${booking.time}`);
   await goto(v, "/meus-horarios");

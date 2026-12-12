@@ -53,7 +53,8 @@ As planilhas de referência ficam em docs/referencia/ e não são versionadas:
 - Visita = um cliente atendido. Cada serviço ou produto da visita é um item. Visita só com produto
   também conta como cliente.
 - Catálogo real (App Barber → Cadastros → Serviços), preços ainda a padronizar com o barbeiro:
-  - Principais: Corte R$ 40 · Barba R$ 40 · Relaxamento R$ 30
+  - Principais: Corte R$ 50 · Barba R$ 40 · Relaxamento R$ 30 (Corte passou de R$ 40 para R$ 50 no ecossistema;
+    as regras de valor da importação continuam com R$ 40, o preço do histórico)
   - Extras: Sobrancelha R$ 10 · Selagem R$ 60
   O App Barber não tem produtos cadastrados; os produtos do seed são fictícios (só para testar margem).
 - O faturamento é sempre quebrado em 3 grupos: Serviço (serviços principais), Extra (serviços
@@ -164,7 +165,8 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   só no mesmo dia.
 - Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
   PriceRules ficam só para a importação. Preço dos combos: a confirmar.
-- Clube: plano confirmado 2 cortes por mês por R$ 89. Situação: Em dia, Vence em N dias (até 3), Atrasado.
+- Clube: plano confirmado 2 cortes por mês por R$ 89. A tela Clube mostra "Avulso sairia R$ X: você economiza R$ Y",
+  calculado do preço do Corte no catálogo (hoje 2 × R$ 50 − R$ 89 = R$ 11). Situação: Em dia, Vence em N dias (até 3), Atrasado.
   A mensalidade é Recorrência nos números, fora do caixa do dia. Cortes usados são contados.
 - Ticket:
   - Números e Metas seguem a planilha: TM Geral = Total (com recorrência) ÷ Clientes (com clube); TM
@@ -176,8 +178,8 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
 - Lucro = entrou (avulso + extra + produto + recorrência) − taxas − custo dos produtos − despesas. Custo de
   produto nunca é despesa.
 - Despesa em dinheiro abate o "Deveria ter" da gaveta do dia. Comissão exige barbeiro. Comprovante
-  opcional no bucket privado "receipts" (até 5 MB; na Vercel o corpo da requisição tem limite de 4,5 MB, então
-  o upload direto pelo Supabase fica [a definir]).
+  opcional no bucket privado "receipts": a foto é reduzida no navegador (até 1600 px, JPEG ~0,8); PDF até 4 MB
+  (o corpo da requisição na Vercel tem limite de 4,5 MB).
 - Sem conta, os agendamentos ficam ligados ao aparelho por uma chave (o banco guarda só o hash). Mesmo
   WhatsApp = mesmo cliente (o nome já cadastrado não muda).
 - Login: Google ou código por telefone, sem senha; barbeiro e dono usam o mesmo login e o papel nunca é

@@ -73,9 +73,15 @@ describe("telas de entrada (banco)", { skip: !isLocal && "TEST_DATABASE_URL ause
     assert.equal(block.endsAt.getTime(), dayBoundsBR("2026-12-26").start.getTime());
     await assert.rejects(addTimeOff(db, { barberId: null, startKey: "2026-12-25", endKey: "2026-12-24", reason: null }), ScheduleError);
 
-    await saveShopSettings(db, { name: "Barbearia PH", address: "Rua Fictícia, 1", slotIntervalMin: 30, bookingHorizonDays: 45 });
+    await saveShopSettings(db, { name: "Barbearia PH", address: "Rua Fictícia, 1", whatsapp: "(11) 90000-0000", instagram: "@barbearia.teste", slotIntervalMin: 30, bookingHorizonDays: 45 });
+    const saved = await db.shopSettings.findUniqueOrThrow({ where: { id: 1 }, select: { whatsapp: true, instagram: true } });
+    assert.deepEqual(saved, { whatsapp: "5511900000000", instagram: "barbearia.teste" });
+    await assert.rejects(
+      saveShopSettings(db, { name: "X", address: null, whatsapp: "123", instagram: null, slotIntervalMin: 15, bookingHorizonDays: 30 }),
+      /WhatsApp da barbearia inválido/,
+    );
     assert.equal((await db.shopSettings.findUniqueOrThrow({ where: { id: 1 } })).slotIntervalMin, 30);
-    await assert.rejects(saveShopSettings(db, { name: "X", address: null, slotIntervalMin: 7, bookingHorizonDays: 30 }), /Intervalo inválido/);
+    await assert.rejects(saveShopSettings(db, { name: "X", address: null, whatsapp: null, instagram: null, slotIntervalMin: 7, bookingHorizonDays: 30 }), /Intervalo inválido/);
   });
 
   test("taxas: à vista e por parcela; desligar o parcelado guarda as taxas; parcela vazia sai", async () => {

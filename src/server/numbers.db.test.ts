@@ -11,7 +11,7 @@ import { periodOf } from "@/domain/periods";
 import { dayBoundsBR, toDbDate } from "@/lib/dates";
 import { getDayClosingView } from "./closing";
 import { buildNumbersWorkbook } from "./export-xlsx";
-import { getGoalEditView, getGoalsView, GoalError, saveGoal } from "./goals";
+import { freezeClosedGoalMonths, getGoalEditView, getGoalsView, GoalError, saveGoal } from "./goals";
 import { getMonthlyView, getNumbersView, monthsForTable } from "./numbers";
 
 const DB_URL = process.env.TEST_DATABASE_URL;
@@ -320,6 +320,38 @@ describe("números, metas e exportação (banco)", { skip: !isLocal && "TEST_DAT
     await assert.rejects(saveGoal(db, { barberId: "naoexiste", monthKey: "2026-11", serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
     // Volta ao valor do teste anterior.
     await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: 100000, extraCents: 10000, productCents: 5000, workDaysOverride: null });
+  });
+
+  test("metas: mês fechado congela os dias de trabalho e não segue mais os Horários", async () => {
+    const DEC = "2026-12-05"; // novembro já fechado
+    const closed = await getGoalsView(db, { monthKey: "2026-11", today: DEC });
+    const luiz = closed.scopes.find((s) => s.barberId === ids.luiz)!;
+    assert.equal(luiz.frozen, true);
+    assert.equal(luiz.workDays.total, 19);
+    assert.deepEqual([luiz.workDays.elapsed, luiz.workDays.remaining], [19, 0]);
+    assert.equal(closed.unit.workDays.total, 20);
+    const stored = await db.goal.findMany({ where: { month: toDbDate("2026-11-01") }, select: { barberId: true, workDaysSnapshot: true, unitWorkDaysSnapshot: true } });
+    assert.deepEqual(stored.find((g) => g.barberId === ids.luiz), { barberId: ids.luiz, workDaysSnapshot: 19, unitWorkDaysSnapshot: 20 });
+
+    // Os Horários mudam depois do fechamento (o Luiz deixa de atender no sábado)...
+    const saturday = await db.workingHours.findMany({ where: { barberId: ids.luiz, weekday: 6 } });
+    await db.workingHours.deleteMany({ where: { barberId: ids.luiz, weekday: 6 } });
+    try {
+      // ... o mês aberto recalcula (prova de que a mudança vale) ...
+      const open = await getGoalsView(db, { monthKey: "2026-11", today: TODAY });
+      assert.ok(open.scopes.find((s) => s.barberId === ids.luiz)!.workDays.total < 19);
+      // ... mas o mês fechado continua com os dias congelados.
+      const again = await getGoalsView(db, { monthKey: "2026-11", today: DEC });
+      const luizAgain = again.scopes.find((s) => s.barberId === ids.luiz)!;
+      assert.equal(luizAgain.workDays.total, 19);
+      assert.equal(luizAgain.progress.dailyTargetCents, luiz.progress.dailyTargetCents);
+      assert.equal(again.unit.workDays.total, 20);
+      assert.equal((await getGoalEditView(db, { monthKey: "2026-11", barberId: ids.luiz, today: DEC }))?.workDaysTotal, 19);
+      assert.equal(await freezeClosedGoalMonths(db, DEC), 0); // idempotente
+    } finally {
+      await db.workingHours.createMany({ data: saturday.map(({ barberId, weekday, startMin, endMin }) => ({ barberId, weekday, startMin, endMin })) });
+      await db.goal.updateMany({ data: { workDaysSnapshot: null, unitWorkDaysSnapshot: null } });
+    }
   });
 
   test("mês a mês: meses vazios do começo saem; média só dos meses fechados", async () => {

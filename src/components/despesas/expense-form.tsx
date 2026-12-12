@@ -2,7 +2,7 @@
 
 // Formulário da despesa (Nova despesa e Editar), como no canvas DespesaNova: valor grande,
 // categoria em pílulas (+ criar categoria), data, descrição, como pagou (Dinheiro abate a gaveta),
-// "Repetir todo mês", barbeiro só em Comissão e comprovante opcional (foto ou PDF até 5 MB).
+// "Repetir todo mês", barbeiro só em Comissão e comprovante opcional (foto reduzida no navegador para até 1600 px em JPEG; PDF até 4 MB).
 
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
@@ -15,6 +15,7 @@ import { Notice } from "@/components/ui-barber/notice";
 import { PAYMENT_STYLE } from "@/components/ui-barber/payment-style";
 import { PAYMENT_METHODS, type PaymentMethodValue } from "@/domain/payments";
 import { formatCentsForInput } from "@/lib/money";
+import { compressReceiptImage, isPdf, receiptSizeError } from "@/lib/receipt-image";
 import { cn } from "@/lib/utils";
 
 export type FormCategory = { id: string; name: string; kind: "GENERAL" | "COMMISSION" };
@@ -31,7 +32,6 @@ export type ExpenseFormValues = {
   hasReceipt: boolean;
 };
 
-const MAX_BYTES = 5 * 1024 * 1024;
 const initial: ExpenseFormState = { error: null };
 
 export function ExpenseForm({
@@ -55,6 +55,7 @@ export function ExpenseForm({
   const [method, setMethod] = useState<PaymentMethodValue | null>(expense ? expense.paymentMethod : "PIX");
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -85,16 +86,35 @@ export function ExpenseForm({
     });
   }
 
-  function onFile(input: HTMLInputElement) {
+  /** Foto: reduz no navegador antes de enviar (bem abaixo do limite da Vercel). PDF: só confere o tamanho. */
+  async function onFile(input: HTMLInputElement) {
     const file = input.files?.[0];
     setFileError(null);
-    if (file && file.size > MAX_BYTES) {
-      setFileError("O comprovante passa de 5 MB. Escolha uma foto ou um PDF menor.");
+    if (!file) return setFileName(null);
+    const reject = (message: string) => {
+      setFileError(message);
       input.value = "";
       setFileName(null);
-      return;
+    };
+    if (isPdf(file)) {
+      const error = receiptSizeError(file);
+      return error ? reject(error) : setFileName(file.name);
     }
-    setFileName(file?.name ?? null);
+    setPreparing(true);
+    try {
+      const small = await compressReceiptImage(file);
+      if (small && small.size < file.size) {
+        const list = new DataTransfer();
+        list.items.add(small);
+        input.files = list.files;
+        return setFileName(small.name);
+      }
+      // O navegador não abriu a foto (ex.: HEIC) ou ela já era menor: vai como está, se couber.
+      const error = receiptSizeError(file);
+      return error ? reject(error) : setFileName(file.name);
+    } finally {
+      setPreparing(false);
+    }
   }
 
   return (
@@ -228,16 +248,16 @@ export function ExpenseForm({
             )}
           >
             <Paperclip aria-hidden className="size-5 shrink-0" />
-            <span className="min-w-0 truncate">{fileName ?? (expense?.hasReceipt ? "Trocar o comprovante" : "Foto do comprovante (opcional)")}</span>
+            <span className="min-w-0 truncate">{preparing ? "Preparando a foto…" : (fileName ?? (expense?.hasReceipt ? "Trocar o comprovante" : "Foto do comprovante (opcional)"))}</span>
             <input
               type="file"
               name="receipt"
               accept="image/*,application/pdf"
-              onChange={(e) => onFile(e.currentTarget)}
+              onChange={(e) => void onFile(e.currentTarget)}
               className="sr-only"
             />
           </label>
-          <p className="text-sm text-tinta-2">Foto ou PDF de até 5 MB. Só quem é da barbearia consegue abrir.</p>
+          <p className="text-sm text-tinta-2">Foto (reduzida aqui antes de enviar) ou PDF de até 4 MB. Só quem é da barbearia consegue abrir.</p>
           {fileError && (
             <p role="alert" className="text-sm text-tinta">
               {fileError}
@@ -259,7 +279,7 @@ export function ExpenseForm({
       {state.error && <Notice tone="erro">{state.error}</Notice>}
 
       <div className="space-y-1.5">
-        <button type="submit" disabled={saving} className={bigActionClass("primaria")}>
+        <button type="submit" disabled={saving || preparing} className={bigActionClass("primaria")}>
           {saving ? "Salvando…" : "Salvar despesa"}
         </button>
         <Link href={cancelHref} className="flex min-h-11 items-center justify-center text-tinta-2">

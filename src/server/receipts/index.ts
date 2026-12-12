@@ -17,7 +17,7 @@ export const hasFile = (value: FormDataEntryValue | null): value is File => type
 
 /** Grava o arquivo e devolve o caminho para Expense.receiptPath. */
 export async function storeReceipt(storage: ReceiptStorage, file: File, dayKey: string): Promise<string> {
-  if (file.size > MAX_RECEIPT_BYTES) throw new ReceiptError("O comprovante passa de 5 MB. Envie uma foto ou um PDF menor.");
+  if (file.size > MAX_RECEIPT_BYTES) throw new ReceiptError("O comprovante passa de 4 MB. Envie uma foto ou um PDF menor.");
   const bytes = new Uint8Array(await file.arrayBuffer());
   const type = detectReceiptType(bytes);
   if (!type) throw new ReceiptError("O comprovante precisa ser uma foto (JPG, PNG, WebP ou HEIC) ou um PDF.");

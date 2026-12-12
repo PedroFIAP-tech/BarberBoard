@@ -110,11 +110,11 @@ const BARBERS = [
 
 const { MAIN, EXTRA, COMBO } = ServiceCategory;
 
-// Catálogo real do App Barber (Cadastros → Serviços). Preços ainda serão padronizados numa
-// reunião com o barbeiro: edite aqui (e as regras abaixo). Duração a confirmar.
+// Catálogo da barbearia. Corte passou a R$ 50 (as regras de valor abaixo continuam com os preços
+// antigos do App Barber, porque só servem para classificar o histórico importado).
 // Duração (min) do canvas aprovado; define o fim do agendamento e os horários livres.
 const SERVICES = [
-  { name: "Corte", category: MAIN, defaultPriceCents: 4000, durationMin: 45 },
+  { name: "Corte", category: MAIN, defaultPriceCents: 5000, durationMin: 45 },
   { name: "Barba", category: MAIN, defaultPriceCents: 4000, durationMin: 30 },
   { name: "Relaxamento", category: MAIN, defaultPriceCents: 3000, durationMin: 15 },
   { name: "Sobrancelha", category: EXTRA, defaultPriceCents: 1000, durationMin: 15 },
@@ -124,10 +124,16 @@ const SERVICES = [
 // Combos do cardápio (o que o cliente agenda). Na comanda viram os componentes. Preço = soma dos
 // componentes: os preços dos combos ainda estão a confirmar com o dono.
 const COMBOS: { name: string; durationMin: number; components: [ServiceName, number][] }[] = [
-  { name: "Corte e sobrancelha", durationMin: 60, components: [["Corte", 4000], ["Sobrancelha", 1000]] },
-  { name: "Corte e barba", durationMin: 75, components: [["Corte", 4000], ["Barba", 4000]] },
-  { name: "Corte, barba e sobrancelha", durationMin: 75, components: [["Corte", 4000], ["Barba", 4000], ["Sobrancelha", 1000]] },
+  { name: "Corte e sobrancelha", durationMin: 60, components: [["Corte", 5000], ["Sobrancelha", 1000]] },
+  { name: "Corte e barba", durationMin: 75, components: [["Corte", 5000], ["Barba", 4000]] },
+  { name: "Corte, barba e sobrancelha", durationMin: 75, components: [["Corte", 5000], ["Barba", 4000], ["Sobrancelha", 1000]] },
 ];
+
+const SHOP_CONTACT = {
+  address: "Rua Utinga, 30 – Jardim Paraíso, Itapecerica da Serra/SP",
+  whatsapp: "5511943266755",
+  instagram: "barbeariaph.itap",
+};
 
 // Horários (minutos desde 00:00): terça a sábado, 09:00–12:00 e 13:00–19:00. Segunda e domingo fechados.
 const WORK_WEEKDAYS = [2, 3, 4, 5, 6];
@@ -317,8 +323,9 @@ async function main() {
       });
       await tx.shopSettings.upsert({
         where: { id: 1 },
-        create: { id: 1, address: "Endereço fictício, 100" },
-        update: { address: "Endereço fictício, 100", slotIntervalMin: 15 },
+        // Dados públicos da barbearia (passados pelo dono): aparecem na tela Barbearia do cliente.
+        create: { id: 1, ...SHOP_CONTACT },
+        update: { ...SHOP_CONTACT, slotIntervalMin: 15 },
       });
 
       const luiz = barbers.find((b) => b.appBarberCode === "L.F")!;

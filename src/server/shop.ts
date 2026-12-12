@@ -7,7 +7,15 @@ import { WEEK_ORDER, WEEKDAY_LONG, formatRanges, formatWeekdays, openStatusLabel
 import { dayBoundsBR, shiftDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 
 export type ShopService = { id: string; name: string; priceCents: number; durationMin: number; category: "MAIN" | "EXTRA" | "COMBO" };
-export type ShopView = { name: string; address: string | null; services: ShopService[] };
+export type ShopView = {
+  name: string;
+  address: string | null;
+  /** WhatsApp em E.164 ("+5511943266755") ou null. */
+  whatsapp: string | null;
+  /** Instagram sem o "@" ou null. */
+  instagram: string | null;
+  services: ShopService[];
+};
 
 /** Serviços ativos com duração (sem duração o app não sabe quanto tempo reservar). */
 export async function getShopView(db: PrismaClient): Promise<ShopView> {
@@ -15,7 +23,13 @@ export async function getShopView(db: PrismaClient): Promise<ShopView> {
     db.shopSettings.findUnique({ where: { id: 1 } }),
     listBookableServices(db),
   ]);
-  return { name: settings?.name ?? "Barbearia PH", address: settings?.address ?? null, services };
+  return {
+    name: settings?.name ?? "Barbearia PH",
+    address: settings?.address ?? null,
+    whatsapp: settings?.whatsapp ? `+${settings.whatsapp}` : null,
+    instagram: settings?.instagram ?? null,
+    services,
+  };
 }
 
 export async function listBookableServices(db: PrismaClient): Promise<ShopService[]> {
