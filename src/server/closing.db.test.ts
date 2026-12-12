@@ -156,4 +156,27 @@ describe("fechamento do dia (banco)", { skip: !isLocal && "TEST_DATABASE_URL aus
     assert.equal(detail?.notes, "Obs sintética");
     assert.equal(await getVisitDetail(db, "naoexiste"), null);
   });
+
+  test("despesa em dinheiro abate o 'Deveria ter' e deixa o fechamento desatualizado", async () => {
+    const before = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    await saveCashClosing(db, { dayKey: "2026-11-04", openingCashCents: 10000, countedCashCents: 19000, notes: null, now: new Date() });
+    const saved = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    assert.equal(saved.stale, false);
+    assert.equal(saved.closing?.expectedCashCents, 10000 + before.cash.cashCents);
+
+    const category = await db.expenseCategory.create({ data: { name: "Outros (teste)" } });
+    await db.expense.create({ data: { date: new Date("2026-11-04T00:00:00Z"), categoryId: category.id, amountCents: 1500, paymentMethod: "CASH" } });
+    // Despesa no Pix não mexe na gaveta.
+    await db.expense.create({ data: { date: new Date("2026-11-04T00:00:00Z"), categoryId: category.id, amountCents: 9900, paymentMethod: "PIX" } });
+    const after = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    assert.equal(after.cashExpensesCents, 1500);
+    assert.equal(after.stale, true);
+
+    await saveCashClosing(db, { dayKey: "2026-11-04", openingCashCents: 10000, countedCashCents: 17500, notes: null, now: new Date() });
+    const closed = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    assert.deepEqual(
+      [closed.closing?.expectedCashCents, closed.closing?.cashExpensesCents, closed.closing?.differenceCents, closed.stale],
+      [10000 + before.cash.cashCents - 1500, 1500, 17500 - (10000 + before.cash.cashCents - 1500), false],
+    );
+  });
 });

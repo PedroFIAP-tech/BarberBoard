@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { BarberCashCards, CashTop, FeesLine, OpenComandasNotice } from "@/components/caixa/cash-day";
 import { CashCheckForm } from "@/components/closing/cash-check-form";
-import { BarberCards, DayTotals, FeesSection, RevenueSources } from "@/components/closing/day-summary";
+import { RevenueSources } from "@/components/closing/day-summary";
 import { DayVisits } from "@/components/closing/day-visits";
-import { BigActionLink } from "@/components/ui-barber/buttons";
 import { DayStepper } from "@/components/ui-barber/day-stepper";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
@@ -13,97 +14,95 @@ import { poleSegments } from "@/domain/pole";
 import { isValidDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
+import { requireStaff } from "@/server/auth/session";
 import { getDayClosingView } from "@/server/closing";
 
 export const metadata: Metadata = { title: "Caixa · Barbearia PH" };
 
-export default function FechamentoPage({ searchParams }: PageProps<"/b/caixa">) {
+// Caixa do dia: só comandas FECHADAS do dia (Brasília). Entrou = soma dos pagamentos; ticket = de
+// quem pagou (clube fora); gaveta = troco + dinheiro recebido − despesas em dinheiro.
+export default function CaixaPage({ searchParams }: PageProps<"/b/caixa">) {
   return (
     <Suspense
       fallback={
         <>
-          <ScreenTop eyebrow="Fechamento do dia" title="Barbearia PH" />
+          <ScreenTop eyebrow="Barbearia PH" title="Caixa do dia" />
           <p className="mt-6 text-tinta-2">Carregando o dia…</p>
         </>
       }
     >
-      <DayClosing searchParams={searchParams} />
+      <CashDay searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function DayClosing({ searchParams }: { searchParams: PageProps<"/b/caixa">["searchParams"] }) {
+async function CashDay({ searchParams }: { searchParams: PageProps<"/b/caixa">["searchParams"] }) {
+  await requireStaff();
   const { dia, lancada, excluida } = await searchParams;
   await connection(); // "hoje" depende do relógio da requisição
   const today = toDayKeyBR(new Date());
   const dayKey = isValidDayKey(dia) ? dia : today;
   const view = await getDayClosingView(getDb(), { dayKey });
-  const { summary } = view;
-  const empty = summary.visitCount === 0;
-  const segments = poleSegments(summary.byPayment.map((p) => ({ method: p.method, cents: p.grossCents })));
+  const { summary, cash } = view;
+  const empty = cash.clients === 0;
+  const segments = poleSegments(cash.byMethod.map((p) => ({ method: p.method, cents: p.grossCents })));
   const monday = weekdayOfDayKey(dayKey) === 1;
 
   return (
-    <div className="space-y-6">
-      <ScreenTop eyebrow="Fechamento do dia" title="Barbearia PH">
+    <div className="space-y-7">
+      <ScreenTop eyebrow="Barbearia PH" title="Caixa do dia">
         <DayStepper basePath="/b/caixa" dayKey={dayKey} today={today} />
+        <CashTop cash={cash} segments={segments} isToday={dayKey === today} />
       </ScreenTop>
 
       {(lancada === "1" || excluida === "1") && <Notice>{lancada === "1" ? "Visita lançada." : "Visita excluída."}</Notice>}
 
-      <DayTotals summary={summary} segments={segments} isToday={dayKey === today} />
-
-      {view.toConfirm.map((t) => (
-        <Notice
-          key={t.barberName}
-          tone="aviso"
-          action={
-            <BigActionLink href={`/b/lancar?dia=${dayKey}`} tone="escura" className="min-h-12 text-base">
-              Confirmar agora
-            </BigActionLink>
-          }
-        >
-          {t.barberName} tem {plural(t.count, "comanda", "comandas")} do App Barber para confirmar (<MoneyValue cents={t.totalCents} className="font-semibold" />
-          ). {t.count === 1 ? "Ela só entra" : "Elas só entram"} no total depois de {t.count === 1 ? "confirmada" : "confirmadas"}.
-        </Notice>
-      ))}
+      {view.openComandas.count > 0 && <OpenComandasNotice count={view.openComandas.count} totalCents={view.openComandas.totalCents} dayKey={dayKey} />}
 
       {empty && (
-        <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nenhuma visita neste dia"}>
-          {monday
-            ? "Segunda não tem movimento. Escolha outro dia nas setas acima."
-            : "Importe o Histórico de Comandas do App Barber ou lance as visitas do dia."}
+        <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nenhuma comanda fechada neste dia"}>
+          {monday ? "Segunda não tem movimento. Escolha outro dia nas setas acima." : "As comandas entram aqui quando são finalizadas na Agenda."}
         </Notice>
       )}
 
       {!empty && (
         <>
           <RevenueSources summary={summary} />
-          <BarberCards summary={summary} barbers={view.barbers} />
-          {summary.clubVisitCount > 0 && (
+          <BarberCashCards cash={cash} barbers={view.barbers} />
+          {cash.clubClients > 0 && (
             <p className="rounded-md border border-linha bg-cartao px-4 py-3">
-              <span className="font-semibold">Visitas de clube: {summary.clubVisitCount}</span>
-              <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket médio.</span>
+              <span className="font-semibold">{plural(cash.clubClients, "visita de clube", "visitas de clube")}</span>
+              <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket médio. A mensalidade é Recorrência, fora do caixa.</span>
             </p>
           )}
         </>
       )}
 
-      {(!empty || view.closing) && (
+      {(!empty || view.closing || view.cashExpensesCents > 0) && (
         <CashCheckForm
           key={`${dayKey}-${view.closing?.closedAt.toISOString() ?? "novo"}`}
           dayKey={dayKey}
-          cashSalesCents={summary.cashSalesCents}
+          cashSalesCents={cash.cashCents}
+          cashExpensesCents={view.cashExpensesCents}
           suggestedOpeningCashCents={view.suggestedOpeningCashCents}
           closing={view.closing}
           stale={view.stale}
         />
       )}
 
-      <div className="space-y-3">
-        <DayVisits visits={view.visits} dayKey={dayKey} />
-        {!empty && <FeesSection summary={summary} />}
-      </div>
+      {!empty && <FeesLine cash={cash} />}
+
+      {view.toConfirm.map((t) => (
+        <p key={t.barberName} className="rounded-md border border-linha px-4 py-3 text-sm text-tinta-2">
+          Histórico do App Barber: {t.barberName} tem {plural(t.count, "comanda", "comandas")} a confirmar (<MoneyValue cents={t.totalCents} />
+          ), fora do caixa.{" "}
+          <Link href={`/b/lancar?dia=${dayKey}`} className="inline-flex min-h-11 items-center font-semibold text-tinta underline underline-offset-4">
+            Confirmar
+          </Link>
+        </p>
+      ))}
+
+      <DayVisits visits={view.visits} dayKey={dayKey} historyLaunch={dayKey < today} />
     </div>
   );
 }

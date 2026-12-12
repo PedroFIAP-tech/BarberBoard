@@ -22,7 +22,7 @@ export const CLIENT_NAV: NavItem[] = [
 
 /** Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. */
 export const BARBER_NAV: NavItem[] = [
-  { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: false, also: ["/b/comanda"] },
+  { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: true, also: ["/b/comanda"] },
   { href: "/b/caixa", label: "Caixa", icon: ReceiptText, ready: true, also: ["/b/lancar", "/b/visitas"] },
   { href: "/b/numeros", label: "Números", icon: ChartColumn, ready: false, also: ["/b/metas", "/b/mes-a-mes"] },
   { href: "/b/clientes", label: "Clientes", icon: UsersRound, ready: false },

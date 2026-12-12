@@ -30,6 +30,8 @@ const ALL_SCREENS = [
   { name: "cliente-clube", path: "/clube", as: "cliente" },
   { name: "cliente-conta", path: "/conta", as: "cliente" },
   { name: "cliente-entrar", path: "/entrar" },
+  { name: "barbeiro-agenda", path: "/b/agenda", as: "paulo" },
+  { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
   { name: "barbeiro-caixa", path: "/b/caixa", as: "paulo" },
   { name: "barbeiro-lancar", path: "/b/lancar", as: "paulo" },
   { name: "barbeiro-mais", path: "/b/mais", as: "paulo" },
@@ -40,7 +42,20 @@ const ALL_SCREENS = [
 ];
 // Fluxo do Agendar feito por cliques (os ids do seed não são fixos): serviço → horário → confirmar → pronto.
 let phoneSeq = 0;
+let comandaUrl = null;
 async function runFlow(page, flow) {
+  if (flow === "comanda") {
+    // Abre a comanda do primeiro agendamento de hoje (uma vez) e reusa o endereço nas outras larguras.
+    if (!comandaUrl) {
+      await page.goto(`${base}/b/agenda`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Abrir comanda" }).first().click();
+      await page.waitForURL(/\/b\/comanda\//);
+      comandaUrl = page.url();
+    } else {
+      await page.goto(comandaUrl, { waitUntil: "networkidle" });
+    }
+    return page.url();
+  }
   await page.goto(`${base}/agendar`, { waitUntil: "networkidle" });
   await page.locator('a[aria-label^="Escolher "]').first().click();
   await page.waitForURL(/servico=/);

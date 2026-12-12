@@ -97,9 +97,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -314,7 +314,34 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   Auth → Hooks → Send SMS: `https://<app>/api/auth/otp-hook` e o segredo em `SUPABASE_SMS_HOOK_SECRET` na
   Vercel. Sem `NEXT_PUBLIC_SUPABASE_URL/PUBLISHABLE_KEY`, os botões de login aparecem desligados.
 
-### Fechamento do dia (`/b/caixa`; antes /fechamento)
+### Agenda e Comanda (`/b/agenda?dia=&barbeiro=`, `/b/comanda/[id]`)
+- Agenda do dia por barbeiro ou "Os dois": agendamentos, trechos livres (só de hoje em diante, a partir do
+  próximo múltiplo de 15 min; trechos com menos de 15 min escondidos), bloqueios e o número do dia.
+  CANCELLED some; NO_SHOW aparece, mas não conta. Qualquer barbeiro alterna entre os barbeiros.
+- Agendamento → **Abrir comanda** (Booking IN_PROGRESS; serviço simples ao preço do agendamento, combo vira
+  principal + extra com os preços dos componentes) → itens, produtos e desconto (rateado; limitado ao
+  total quando um item sai) → **Finalizar** com 1 a 4 pagamentos que cobrem o total, ou **Clube**
+  (Booking DONE) → entra no Caixa. Comanda aberta fica fora do caixa.
+- **Encaixe**: "agora" cria Booking IN_PROGRESS (origem BARBER) + comanda; sem cliente, ou com sobreposição
+  (23P01), vira comanda sem agendamento. Encaixe num horário futuro só cria o Booking SCHEDULED (nome e
+  WhatsApp obrigatórios, validado com `freeSlotsByBarber`; cliente achado pelo WhatsApp ou criado).
+- **Não veio** (só até hoje; desfaz) apaga a comanda aberta e marca NO_SHOW. **Desfazer a finalização** só no
+  mesmo dia: volta para IN_PROGRESS.
+- **Clube**: trava a assinatura (FOR UPDATE), conta os cortes do ciclo sem a própria comanda, exige o dia
+  dentro do ciclo e a mensalidade em dia; comanda com produto é recusada; desfazer devolve o corte.
+- **Bloqueio**: não sobrepõe agendamento SCHEDULED/IN_PROGRESS nem cai em dia passado.
+- Comanda do app = `menu_service_id` ou `booking_id` preenchido (o `opened_at` foi preenchido no histórico
+  pela migration, então não serve). As colunas antigas da visita (forma, taxa, líquido) continuam NOT NULL:
+  aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
+  `feeBps = round(taxa × 10000 / total)`; os pagamentos ficam em `appointment_payments`.
+
+### Caixa do dia (`/b/caixa`; antes /fechamento)
+- `domain/cash-day.ts`: entrou, "Clientes que pagaram" (pagamento > 0, sem clube), **Ticket de quem pagou =
+  entrou ÷ clientes que pagaram**, por forma (pagamentos de cada comanda) e por barbeiro.
+- Gaveta: "Deveria ter" = fundo + pagamentos em dinheiro − **despesas em dinheiro** do dia. O fechamento
+  guarda `cashExpensesCents`; se o valor mudar depois, aparece desatualizado.
+
+### Fechamento do dia (histórico)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
 - `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket (bruto /
   visitas pagas: visita de clube fora), totais por forma de pagamento (sem clube) e por barbeiro
