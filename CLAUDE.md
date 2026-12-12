@@ -27,10 +27,12 @@ histórico). Plano e decisões em docs/PLANO-ECOSSISTEMA.md; telas no canvas apr
 sobre importação, "a confirmar" e Lançar valem para o histórico e até a fase 4 trocar o dia a dia.
 
 Interface em português (pt-BR), valores em R$, mobile-first (o barbeiro usa no celular).
-Visual "Balcão da barbearia": cores só pelos tokens de src/app/globals.css (nunca hex nem cor padrão
-do Tailwind em outro arquivo; há teste), peças em src/components/ui-barber/, toques de 44 px ou mais,
-títulos com só a primeira letra maiúscula, sem emoji. Detalhes em docs/ARQUITETURA.md ("Interface e
-tokens").
+Visual preto e branco do canvas (desde a fase 2 do ecossistema): cores só pelos tokens de
+src/app/globals.css (nunca hex nem cor padrão do Tailwind em outro arquivo; há teste), peças em
+src/components/ui-barber/, toques de 44 px ou mais, títulos (h1/h2) em Barlow Condensed caixa alta pelo
+CSS (no código, só a primeira letra maiúscula), listra do poste, sem emoji. Barra de navegação embaixo
+em TODAS as telas (cliente: Barbearia · Agendar · Meus horários · Conta; barbeiro, em /b: Agenda · Caixa
+· Números · Clientes · Mais). Detalhes em docs/ARQUITETURA.md ("Interface e tokens").
 
 As planilhas de referência ficam em docs/referencia/ e não são versionadas:
 - RELATORIO-DIARIO.xlsx e PLANILHA-INDICADORES.xlsx: modelos de outras barbearias, com nomes e valores
@@ -195,7 +197,7 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
 - [x] Visual "Balcão da barbearia" + Lançar (/lancar): comandas a confirmar do Paulo e cliente sem agendamento
 - [ ] Ecossistema (docs/PLANO-ECOSSISTEMA.md), em fases na branch `ecossistema`:
   - [x] Fase 1: modelo de dados, papéis, RLS e domain (indicadores, metas, clube)
-  - [ ] Fase 2: visual (preto e branco, Barlow Condensed em caixa alta, barra de baixo)
+  - [x] Fase 2: visual (preto e branco, Barlow Condensed em caixa alta, barra de baixo)
   - [ ] Fase 3: visão do cliente e agendamento (Supabase Auth: Google e código por telefone)
   - [ ] Fase 4: Agenda, Comanda e Caixa
   - [ ] Fase 5: Números, Metas, Mês a mês e exportação .xlsx

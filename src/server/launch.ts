@@ -20,7 +20,7 @@ export type PendingCard = {
   valueCents: number;
   /** Serviço sugerido pela regra de valor (null = ficará a classificar). */
   ruleLabel: string | null;
-  /** Botão com borda couro: Clube ("club" na Obs) ou a forma com que a comanda veio Fechada. */
+  /** Botão com anel claro: Clube ("club" na Obs) ou a forma com que a comanda veio Fechada. */
   suggested: LaunchPayment | null;
 };
 

@@ -43,7 +43,7 @@ export function launchOptions(rules: (PriceRuleInput & { sortOrder?: number })[]
 export const isClubHint = (notes: string | null | undefined) => !!notes && /club/i.test(notes);
 
 /**
- * Botão sugerido (borda couro) de uma comanda a confirmar: Clube quando a Obs fala em "club";
+ * Botão sugerido (anel claro) de uma comanda a confirmar: Clube quando a Obs fala em "club";
  * senão a forma de pagamento com que ela veio Fechada; senão nenhum.
  */
 export function suggestedPayment(c: { notes: string | null; paymentMethodHint: PaymentMethodValue | null }): LaunchPayment | null {

@@ -36,7 +36,7 @@ pnpm build
 pnpm exec next start -p "$APP_PORT" >/dev/null 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 60); do
-  curl -sf -o /dev/null "http://localhost:${APP_PORT}/fechamento" && break
+  curl -sf -o /dev/null "http://localhost:${APP_PORT}/b/caixa" && break
   sleep 1
 done
 

@@ -14,8 +14,8 @@ export function ImportResult({ view }: { view: CompletedImportView }) {
 
   return (
     <div className="space-y-4">
-      <ScreenTop compact title="Importação concluída" back={{ href: "/importar", label: "Importações" }}>
-        <p className="truncate text-talco">
+      <ScreenTop compact title="Importação concluída" back={{ href: "/b/importar", label: "Importações" }}>
+        <p className="truncate text-tinta-topo">
           {view.batch.fileName} · <PeriodText period={view.period} /> · em {formatDateTimeBR(view.batch.updatedAt, { withYear: true })}
         </p>
       </ScreenTop>
@@ -71,11 +71,11 @@ export function ImportResult({ view }: { view: CompletedImportView }) {
 
       <div className="grid gap-2">
         {created.unclassifiedCount > 0 && (
-          <Link href="/classificar" className={bigActionClass("couro")}>
+          <Link href="/b/classificar" className={bigActionClass("primaria")}>
             Classificar {created.unclassifiedCount === 1 ? "a visita" : `as ${created.unclassifiedCount} visitas`}
           </Link>
         )}
-        <Link href="/importar" className={bigActionClass("contorno")}>
+        <Link href="/b/importar" className={bigActionClass("contorno")}>
           Importar outro arquivo
         </Link>
       </div>

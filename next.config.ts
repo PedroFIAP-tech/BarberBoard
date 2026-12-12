@@ -27,10 +27,17 @@ const nextConfig: NextConfig = {
       allowedOrigins: codespaceOrigins,
     },
   },
-  // A tela inicial é o Fechamento do dia. Redirecionar aqui (e não numa page.tsx que só chama
-  // redirect()) evita o aviso de validação de navegação do Next 16 em desenvolvimento.
+  // "/" é a Barbearia (visão do cliente). As telas do barbeiro ficam em /b/*; os endereços antigos
+  // redirecionam para os novos (favoritos e links salvos continuam funcionando).
   redirects() {
-    return [{ source: "/", destination: "/fechamento", permanent: false }];
+    return [
+      { source: "/fechamento", destination: "/b/caixa", permanent: false },
+      {
+        source: "/:area(lancar|importar|classificar|regras|visitas|catalogo|despesas)/:rest*",
+        destination: "/b/:area/:rest*",
+        permanent: false,
+      },
+    ];
   },
   turbopack: {
     rules: {

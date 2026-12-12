@@ -14,7 +14,7 @@ export function PaymentBadge({ method, className }: { method: PaymentKey; classN
 
 /**
  * Botão de forma de pagamento. "card" = 48 px (dentro do cartão do agendamento);
- * "pill" = 64 px (lançamento sem agendamento). `suggested` = borda couro de 3 px.
+ * "pill" = 64 px (lançamento sem agendamento). `suggested` = anel claro de 3 px.
  */
 export function PaymentButton({
   method,
@@ -32,7 +32,7 @@ export function PaymentButton({
         "hover:brightness-110",
         PAYMENT_STYLE[method].solid,
         variant === "card" ? "min-h-12 rounded-lg px-2 text-base" : "min-h-16 rounded-full px-4 text-lg",
-        suggested && "ring-[3px] ring-couro ring-offset-2 ring-offset-toalha",
+        suggested && "ring-[3px] ring-tinta ring-offset-2 ring-offset-cartao",
         className,
       )}
       {...props}

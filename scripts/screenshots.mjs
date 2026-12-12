@@ -1,7 +1,8 @@
 // Tira os prints das telas (chamado por scripts/screenshots.sh, que sobe o banco e o servidor).
 // Uso: node scripts/screenshots.mjs http://localhost:3100 screenshots
 //
-// Além dos prints, confere em 360 px que nenhuma tela tem rolagem horizontal.
+// Além dos prints, confere em 360 px que nenhuma tela tem rolagem horizontal e, em todas as
+// larguras, que a barra de navegação de baixo está na tela.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -11,12 +12,19 @@ const [base = "http://localhost:3100", out = "screenshots"] = process.argv.slice
 const host = new URL(base).hostname;
 if (host !== "localhost" && host !== "127.0.0.1") throw new Error("Os prints só rodam contra um servidor local.");
 
-const SCREENS = [
-  { name: "fechamento", path: "/fechamento" },
-  { name: "lancar", path: "/lancar" },
-  { name: "classificar", path: "/classificar" },
-  { name: "importar", path: "/importar" },
+// Telas a fotografar. SHOTS_ONLY=caixa,mais limita a lista (prints de uma fase só).
+const ALL_SCREENS = [
+  { name: "cliente-barbearia", path: "/" },
+  { name: "barbeiro-caixa", path: "/b/caixa" },
+  { name: "barbeiro-lancar", path: "/b/lancar" },
+  { name: "barbeiro-mais", path: "/b/mais" },
+  { name: "barbeiro-despesas", path: "/b/despesas" },
+  { name: "barbeiro-catalogo", path: "/b/catalogo" },
+  { name: "barbeiro-classificar", path: "/b/classificar" },
+  { name: "barbeiro-importar", path: "/b/importar" },
 ];
+const only = process.env.SHOTS_ONLY?.split(",").filter(Boolean);
+const SCREENS = only ? ALL_SCREENS.filter((s) => only.includes(s.name)) : ALL_SCREENS;
 const WIDTHS = [390, 1280];
 
 mkdirSync(out, { recursive: true });
@@ -36,9 +44,19 @@ try {
       await page.waitForTimeout(1000); // fim da animação da barra do poste
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) problems.push(`${screen.path} em ${width}px: rolagem horizontal de ${overflow}px`);
+      // A barra de navegação de baixo aparece em TODAS as telas, inclusive nos fluxos.
+      const nav = page.locator('nav[aria-label="Principal"]');
+      const navOk = (await nav.count()) === 1 && (await nav.isVisible());
+      if (!navOk) problems.push(`${screen.path} em ${width}px: sem a barra de navegação de baixo`);
       if (width === 360) continue;
       const file = join(out, `${screen.name}-${width}.png`);
-      await page.screenshot({ path: file, fullPage: true });
+      // Página inteira com a barra fixa no fim: a janela cresce até a altura do documento (no
+      // fullPage do Playwright a barra fixa ficaria no meio da imagem).
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width, height: Math.max(height, width < 1024 ? 844 : 900) });
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: file });
+      await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 });
       console.log(`✓ ${file}`);
     }
     await context.close();

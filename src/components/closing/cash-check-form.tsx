@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useState } from "react";
 import { Check } from "lucide-react";
-import { saveCashClosingAction, type CashActionState } from "@/app/fechamento/actions";
+import { saveCashClosingAction, type CashActionState } from "@/app/b/caixa/actions";
 import { BigActionButton } from "@/components/ui-barber/buttons";
 import { MoneyField, fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
@@ -15,7 +15,7 @@ import type { SavedClosingView } from "@/server/closing";
 
 const initialState: CashActionState = { error: null };
 
-/** Falta em couro sobre couro-claro; sobra em navalha-texto; "Bateu certinho" em verde dinheiro. */
+/** Falta em destaque sobre a faixa linha; sobra em tinta-2; "Bateu certinho" com o check ok. */
 function Result({ cents }: { cents: number }) {
   if (cents === 0) {
     return (
@@ -27,14 +27,14 @@ function Result({ cents }: { cents: number }) {
   }
   if (cents < 0) {
     return (
-      <p className="rounded-md bg-couro-claro px-3 py-2 text-couro">
+      <p className="rounded-md bg-linha px-3 py-2 text-tinta">
         <span className="font-semibold">Falta </span>
         <MoneyValue cents={-cents} size="lg" />
       </p>
     );
   }
   return (
-    <p className="text-navalha-texto">
+    <p className="text-tinta-2">
       <span className="font-semibold">Sobra </span>
       <MoneyValue cents={cents} size="lg" />
     </p>
@@ -44,7 +44,7 @@ function Result({ cents }: { cents: number }) {
 function Line({ label, children, strong = false }: { label: string; children: React.ReactNode; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5">
-      <span className={strong ? "font-semibold" : "text-navalha-texto"}>{label}</span>
+      <span className={strong ? "font-semibold" : "text-tinta-2"}>{label}</span>
       <span className={strong ? "font-semibold" : undefined}>{children}</span>
     </div>
   );
@@ -79,11 +79,11 @@ export function CashCheckForm({
   const currentExpectedOfSaved = closing ? expectedCash(closing.openingCashCents, cashSalesCents) : null;
 
   return (
-    <section aria-labelledby="gaveta" className="space-y-3 rounded-md border border-linha bg-toalha p-4">
+    <section aria-labelledby="gaveta" className="space-y-3 rounded-md border border-linha bg-cartao p-4">
       <SectionTitle id="gaveta">Conferência da gaveta</SectionTitle>
 
       {closing && stale && (
-        <Notice tone="latao" title="O dinheiro do dia mudou depois do fechamento">
+        <Notice tone="aviso" title="O dinheiro do dia mudou depois do fechamento">
           Entraram ou mudaram visitas em dinheiro. Agora deveria ter <MoneyValue cents={currentExpectedOfSaved!} className="font-semibold" /> (era{" "}
           <MoneyValue cents={closing.expectedCashCents} />
           ). Conte de novo e feche o dia.
@@ -108,7 +108,7 @@ export function CashCheckForm({
             </Line>
           </div>
           <Result cents={closing.differenceCents} />
-          {closing.notes && <p className="rounded-md bg-espuma px-3 py-2">{closing.notes}</p>}
+          {closing.notes && <p className="rounded-md bg-fundo px-3 py-2">{closing.notes}</p>}
           <BigActionButton tone="contorno" onClick={() => setEditing(true)}>
             Refazer conferência
           </BigActionButton>
@@ -145,11 +145,11 @@ export function CashCheckForm({
           </div>
 
           <label className="block space-y-1">
-            <span className="block text-sm text-navalha-texto">Observação (opcional)</span>
+            <span className="block text-sm text-tinta-2">Observação (opcional)</span>
             <input name="notes" maxLength={500} autoComplete="off" defaultValue={closing?.notes ?? ""} className={fieldClass} />
           </label>
 
-          {state.error && <Notice tone="couro">{state.error}</Notice>}
+          {state.error && <Notice tone="erro">{state.error}</Notice>}
 
           <BigActionButton type="submit" disabled={pending}>
             {pending ? "Salvando…" : "Fechar o dia"}

@@ -23,17 +23,17 @@ export function DayTotals({ summary, segments, isToday }: { summary: DaySummary;
       </div>
       <dl className="grid grid-cols-3 gap-2 border-y border-linha py-3">
         <div>
-          <dt className="text-sm text-navalha-texto">Clientes</dt>
+          <dt className="text-sm text-tinta-2">Clientes</dt>
           <dd className="font-condensed text-[28px] leading-8 font-semibold">{summary.visitCount}</dd>
         </div>
         <div>
-          <dt className="text-sm text-navalha-texto">Ticket médio</dt>
+          <dt className="text-sm text-tinta-2">Ticket médio</dt>
           <dd>
             <MoneyValue cents={summary.tickets.generalCents} size="lg" />
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-navalha-texto">Líquido</dt>
+          <dt className="text-sm text-tinta-2">Líquido</dt>
           <dd>
             <MoneyValue cents={summary.netCents} size="lg" />
           </dd>
@@ -60,7 +60,7 @@ export function RevenueSources({ summary }: { summary: DaySummary }) {
             title={
               <span>
                 A classificar{" "}
-                <Link href="/classificar" className="ml-1 font-semibold text-couro underline underline-offset-4">
+                <Link href="/b/classificar" className="ml-1 font-semibold text-tinta underline underline-offset-4">
                   classificar {summary.pendingCount}
                 </Link>
               </span>
@@ -83,11 +83,11 @@ export function BarberCards({ summary, barbers }: { summary: DaySummary; barbers
         {barbers.map((barber) => {
           const t = byId.get(barber.id);
           return (
-            <li key={barber.id} className="rounded-md border border-linha bg-toalha p-3">
+            <li key={barber.id} className="rounded-md border border-linha bg-cartao p-3">
               <p className="font-semibold">{barber.name}</p>
               <MoneyValue cents={t?.grossCents ?? 0} size="lg" className="block" />
-              <p className="text-sm text-navalha-texto">{plural(t?.count ?? 0, "cliente")}</p>
-              <p className="text-sm text-navalha-texto">
+              <p className="text-sm text-tinta-2">{plural(t?.count ?? 0, "cliente")}</p>
+              <p className="text-sm text-tinta-2">
                 ticket <MoneyValue cents={t?.ticketCents ?? 0} />
               </p>
             </li>
@@ -102,7 +102,7 @@ export function BarberCards({ summary, barbers }: { summary: DaySummary; barbers
 export function FeesSection({ summary }: { summary: DaySummary }) {
   return (
     <Section title="Taxas da maquininha">
-      <p className="text-sm text-navalha-texto">À direita, o líquido de cada forma (recebido menos a taxa).</p>
+      <p className="text-sm text-tinta-2">À direita, o líquido de cada forma (recebido menos a taxa).</p>
       <RowList>
         {summary.byPayment.map((p) => (
           <Row

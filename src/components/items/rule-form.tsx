@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { saveRuleAction, type RuleActionState } from "@/app/regras/actions";
+import { saveRuleAction, type RuleActionState } from "@/app/b/regras/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { itemsBalance, suggestRuleLabel } from "@/domain/visit-items";
@@ -39,18 +39,18 @@ export function RuleForm({
     <form action={action} className="space-y-4">
       <input type="hidden" name="items" value={toItemsJson(rows)} />
       <label className="block space-y-1">
-        <span className="text-sm text-navalha-texto">Valor da comanda no App Barber (R$)</span>
+        <span className="text-sm text-tinta-2">Valor da comanda no App Barber (R$)</span>
         <input name="amount" inputMode="decimal" autoComplete="off" placeholder="50,00" value={amountText} onChange={(e) => setAmountText(e.target.value)} className={inputClass} />
       </label>
 
       <div className="space-y-1">
-        <span className="text-sm text-navalha-texto">Itens que esse valor representa</span>
+        <span className="text-sm text-tinta-2">Itens que esse valor representa</span>
         <ItemsEditor catalog={catalog} rows={rows} onChange={setRows} />
       </div>
       <BalanceLine rows={rows} totalCents={validAmount} />
 
       <label className="block space-y-1">
-        <span className="text-sm text-navalha-texto">Nome (como no App Barber)</span>
+        <span className="text-sm text-tinta-2">Nome (como no App Barber)</span>
         <input
           name="label"
           maxLength={80}

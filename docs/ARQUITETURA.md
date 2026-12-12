@@ -76,12 +76,12 @@ apontou para uma versão de teste (8.0 RC), e o leitor .xlsx para não mudar de 
 ```
 prisma/              schema.prisma, migrations/, seed.ts
 prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
-next.config.ts       redirect "/" → /fechamento, limite de upload, origens do Codespace
+next.config.ts       redirects dos endereços antigos para /b/*, limite de upload, origens do Codespace
 scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db
 scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
 docs/                ARQUITETURA.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
 src/
-  app/               rotas (páginas, error.tsx) e Server Actions (actions.ts por rota)
+  app/               rotas e Server Actions: (cliente)/ = visão do cliente na raiz; b/ = visão do barbeiro
   components/        componentes de tela, por área: closing/, classify/, import/, items/, launch/, nav/;
                      ui-barber/ = peças visuais do "Balcão" (sem regra de negócio); ui/ = shadcn
                      remapeado para os tokens; parts.tsx e route-error.tsx = peças comuns
@@ -209,7 +209,7 @@ testes de banco.
 
 ## 6. Fluxos principais
 
-### Importação (`/importar` → `/importar/[id]`)
+### Importação (`/b/importar` → `/b/importar/[id]`)
 1. **Upload** (Server Action, até 4 MB): `importers/app-barber/xlsx-reader.ts` lê só o workbook, os
    relacionamentos, o sharedStrings e a primeira aba (o `styles.xml` nunca é aberto).
 2. **Normalização** (`normalize-row.ts`): colunas por nome, status, data no fuso de Brasília, valor em
@@ -236,10 +236,10 @@ testes de banco.
   `updateManyAndReturn` filtrando PENDING, então cliques simultâneos não duplicam itens.
 - "Salvar como regra" é recusado se o valor já tem regra ativa (evita ambiguidade na importação).
 
-### Lançar (`/lancar?dia=aaaa-mm-dd&barbeiro=<id>`)
+### Lançar (`/b/lancar?dia=aaaa-mm-dd&barbeiro=<id>`)
 Padrão: hoje e o primeiro barbeiro ativo que não fecha comanda (Paulo). Leitura em
 `server/launch.ts` (`getLaunchView`); interação em `components/launch/launch-board.tsx` (Client
-Component), que chama as actions de `app/lancar/actions.ts` com objetos validados por
+Component), que chama as actions de `app/b/lancar/actions.ts` com objetos validados por
 `schemas/launch.ts` (`quickLaunchSchema`, `confirmSchema`, `undoSchema`). As actions devolvem o texto
 do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 
@@ -274,7 +274,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   CLASSIFIED. Só visita MANUAL pode ser editada por inteiro ou excluída (a importada voltaria na
   próxima importação). Aceita `?dia=` e `?barbeiro=` (vindo do Lançar).
 
-### Fechamento do dia (`/fechamento`, tela inicial)
+### Fechamento do dia (`/b/caixa`; antes /fechamento)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
 - `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket (bruto /
   visitas pagas: visita de clube fora), totais por forma de pagamento (sem clube) e por barbeiro
@@ -282,48 +282,61 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Conferência de caixa: esperado = fundo de troco + dinheiro do dia, recalculado no servidor; se o
   dinheiro do dia mudar depois, a tela avisa "fechamento desatualizado".
 - Comandas a confirmar do dia aparecem num aviso latão à parte ("Paulo tem X comandas do App Barber para
-  confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/lancar?dia=…`).
+  confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/b/lancar?dia=…`).
 
 ### Dashboard (`/dashboard`, Etapa 6, ainda não implementado)
 - Planejado em `domain/periods.ts`: resumo do período, comparativo com os mesmos dias do mês anterior,
   média dos últimos N meses, rankings e mapa de dias × horários. Ver PLANO-MVP.md.
 - O mapa de dias × horários exclui visitas com `performedAtApproximate = true`; os totais as incluem.
 
-## 7. Interface e tokens ("Balcão da barbearia")
+## 7. Interface e tokens ("Barbearia PH", preto e branco)
+
+Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas aprovado.
 
 - **Cores só em `src/app/globals.css`**, como tokens do Tailwind 4 (`@theme`), com a paleta padrão
   desligada (`--color-*: initial`). `src/app/design-tokens.test.ts` falha se aparecer hex, cor padrão
   do Tailwind (`bg-amber-500`, `text-white`...) ou `dark:` fora dele.
 
-| Token | Uso |
-|---|---|
-| couro / couro-claro | ação principal, marca, item ativo, contador, foco / fundo de falta, erro e serviço selecionado |
-| carvao | texto principal, topo das telas (ScreenTop), toast |
-| espuma | fundo do app; texto sobre o carvão |
-| toalha | cartões e campos (branco) |
-| navalha / navalha-texto | só bordas / texto secundário |
-| talco | texto secundário sobre o carvão |
-| linha | divisórias |
-| latao, latao-claro, latao-texto | decoração; avisos |
-| pix, dinheiro, debito, credito (+ `-listra`), clube | formas de pagamento, sempre com o nome escrito; "dinheiro" é também o verde de "bateu" |
+| Token | Valor | Uso |
+|---|---|---|
+| fundo | #0F0F0F | fundo do app |
+| topo | #000000 | topo das telas (ScreenTop) e destaques |
+| cartao / cartao-alto | #1A1A1A / #1F1F1F | cartões, campos, barra de baixo / avisos |
+| linha / contorno | #2A2A2A / #3A3A3A | divisórias e "selecionado" / borda de aviso e do logo |
+| campo | #6B6B6B | só bordas de campo e botão contorno |
+| tinta / tinta-2 / tinta-topo | #F2F2F2 / #A3A3A3 / #C9CED3 | texto / secundário / secundário no topo |
+| acao / acao-tinta | #F2F2F2 / #0F0F0F | botão principal em pílula clara e o texto dele |
+| branco | #FFFFFF | texto sobre as cores de pagamento |
+| ok | #7BC58E | check de confirmado (só ícone) |
+| alerta / alerta-fundo | #C1272D / #3A1416 | selo "Atrasado", erro |
+| poste-vermelho / poste-azul | #C1272D / #2B4C9B | listra do poste (`listra-poste`), com tinta |
+| pix, dinheiro, debito, credito (+ `-listra`), clube | fixas | formas de pagamento, sempre com o nome escrito |
 
-- O tema do shadcn é remapeado para os tokens (background = espuma, primary = couro, border = linha,
-  input = navalha, ring = couro, raio 6 px). Sem modo escuro.
-- **Tipografia**: Barlow Condensed 600/700 (números grandes e títulos) e Barlow 400/500/600 (resto),
-  `tabular-nums` no app inteiro. Escala: 12 (nav) / 14 / 16 (corpo) / 22-26 (títulos) / 28-34
-  (destaques) / 104 (total do dia, encolhe a partir de R$ 1.000 para caber em 360 px).
-- **Formas**: pílula nos botões grandes, 14 px nos botões de serviço, 6 px nos cartões, listas com
-  divisória, quase sem sombra. Única animação de entrada: as listras da barra do poste (desligada com
-  `prefers-reduced-motion`).
+- O tema do shadcn é remapeado para os tokens (background = fundo, primary = acao, border = linha,
+  input = campo, ring = tinta, raio 6 px, `color-scheme: dark`). Não há modo claro.
+- **Tipografia**: `h1` e `h2` em Barlow Condensed 700, **caixa alta** (regra global no globals.css);
+  números grandes em Barlow Condensed; o resto em Barlow 400/500/600, `tabular-nums` no app inteiro.
+  No código os títulos continuam escritos com só a primeira letra maiúscula (o CSS deixa em caixa alta).
+- **Formas**: pílula nos botões (principal 56 px, `pillClass` 44 px), 14 px nos botões de serviço,
+  6 px nos cartões, 12 px nos avisos, listas com divisória. Foco: anel de 3 px no azul do débito.
+- **Listra do poste** (vermelho, branco, azul, branco a 135°): `PoleStripe` embaixo do topo das telas
+  de entrada e do cliente. A barra do poste das formas de pagamento (`PoleBar`) continua.
+- **Logo**: `BrandMark` (monograma "PH") até o arquivo chegar em `public/logo-ph.png`.
 - **Peças** em `components/ui-barber/` (sem regra de negócio): MoneyValue, PoleBar/PoleLegend,
-  PaymentBadge/PaymentButton (`payment-style.ts` = mapa de classes por forma), BigActionButton,
-  ServiceButton/ServiceLink, Notice (latão, couro, neutro), ScreenTop/SectionTitle/Card, DayStepper,
-  Segmented, Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
-- **Navegação**: abaixo de 1024 px, barra fixa embaixo (Fechamento · Lançar · Classificar · Importar ·
-  Mais); a partir de 1024 px, barra lateral branca de 240 px e conteúdo numa coluna de até 672 px.
-  Não há cabeçalho fixo: cada tela abre com o seu ScreenTop.
-- Toques ≥ 44 px (botões de pagamento 48/64 px, ações principais 56 px); foco visível (couro; espuma
-  dentro do carvão).
+  PaymentBadge/PaymentButton (`payment-style.ts`), BigActionButton/BigActionLink, PillLink/pillClass,
+  ServiceButton/ServiceLink, Notice (aviso, erro, neutro) e StatusBadge, ScreenTop/PoleStripe/
+  SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
+  Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+- **Navegação**: barra fixa embaixo em **todas as telas e larguras** (inclusive nos fluxos de agendar
+  e de comanda), com o conteúdo numa coluna de até 672 px. Duas barras (`components/nav/`):
+  - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
+  - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
+    classificar fica no Mais).
+  Item ativo com filete claro de 3 px em cima e `aria-current="page"`; `also` liga sub-telas ao item
+  (Despesas acende o Mais). `pnpm screenshots` falha se alguma tela ficar sem a barra.
+- **Rotas**: a visão do cliente fica na raiz (`/` = Barbearia); a do barbeiro em `/b/*`. Os endereços
+  antigos (/fechamento, /lancar, /importar...) redirecionam para `/b/...` (next.config.ts).
+- Toques ≥ 44 px; sem rolagem lateral em 360 px (conferido no `pnpm screenshots`).
 
 ## 8. Decisões técnicas e porquês
 

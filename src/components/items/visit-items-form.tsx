@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { saveVisitItemsAction, type ItemsActionState } from "@/app/visitas/actions";
+import { saveVisitItemsAction, type ItemsActionState } from "@/app/b/visitas/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { itemsBalance, suggestRuleLabel } from "@/domain/visit-items";
@@ -55,7 +55,7 @@ export function VisitItemsForm({
               onChange={(e) => setRuleLabel(e.target.value)}
               maxLength={80}
               aria-label="Nome da regra"
-              className="h-11 w-full rounded-md border border-navalha bg-toalha px-3 text-base"
+              className="h-11 w-full rounded-md border border-campo bg-cartao px-3 text-base"
             />
           )}
         </div>
