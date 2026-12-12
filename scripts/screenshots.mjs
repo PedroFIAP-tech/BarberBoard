@@ -40,7 +40,16 @@ const ALL_SCREENS = [
   { name: "barbeiro-caixa", path: "/b/caixa", as: "paulo" },
   { name: "barbeiro-lancar", path: "/b/lancar", as: "paulo" },
   { name: "barbeiro-mais", path: "/b/mais", as: "paulo" },
+  { name: "barbeiro-mais-luiz", path: "/b/mais", as: "luiz" },
   { name: "barbeiro-despesas", path: "/b/despesas", as: "paulo" },
+  { name: "barbeiro-despesas-nova", path: "/b/despesas/nova", as: "paulo" },
+  { name: "barbeiro-catalogo-produtos", path: "/b/catalogo?aba=produtos", as: "paulo" },
+  { name: "barbeiro-horarios", path: "/b/horarios", as: "paulo" },
+  { name: "barbeiro-taxas", path: "/b/taxas", as: "paulo" },
+  { name: "barbeiro-clube", path: "/b/clube", as: "paulo" },
+  { name: "barbeiro-clube-novo", path: "/b/clube/novo", as: "paulo" },
+  { name: "barbeiro-clientes", path: "/b/clientes", as: "luiz" },
+  { name: "barbeiro-cliente", flow: "cliente", as: "paulo" },
   { name: "barbeiro-catalogo", path: "/b/catalogo", as: "paulo" },
   { name: "barbeiro-classificar", path: "/b/classificar", as: "paulo" },
   { name: "barbeiro-importar", path: "/b/importar", as: "paulo" },
@@ -49,6 +58,12 @@ const ALL_SCREENS = [
 let phoneSeq = 0;
 let comandaUrl = null;
 async function runFlow(page, flow) {
+  if (flow === "cliente") {
+    await page.goto(`${base}/b/clientes`, { waitUntil: "networkidle" });
+    await page.locator('main a[href^="/b/clientes/"]').first().click();
+    await page.waitForURL(/\/b\/clientes\/[^/?]+/);
+    return page.url();
+  }
   if (flow === "comanda") {
     // Abre a comanda do primeiro agendamento de hoje (uma vez) e reusa o endereço nas outras larguras.
     if (!comandaUrl) {

@@ -56,3 +56,12 @@ export const feeSchema = z.object({
     return bps;
   }),
 });
+
+/** Combo: nome, duração e os componentes (serviço + preço no combo), vindos dos campos repetidos do formulário. */
+export const comboSchema = z.object({
+  name: nameSchema,
+  duration: durationSchema,
+  components: z
+    .array(z.object({ serviceId: z.string().regex(/^[a-z0-9]{1,64}$/i, "Escolha o serviço de cada parte."), price: priceSchema }))
+    .min(2, "Combo precisa de pelo menos 2 serviços."),
+});

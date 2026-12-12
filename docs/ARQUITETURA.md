@@ -97,9 +97,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -367,6 +367,22 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Exportação: GET `/b/numeros/exportar` (route handler, só OWNER; 401/403), exceljs com 3 abas
   (Indicadores, Mês a mês, Comandas), sem dados de cliente, moeda `"R$" #,##0.00`.
 
+### Telas de entrada (`/b/despesas`, `/b/catalogo`, `/b/horarios`, `/b/taxas`, `/b/clube`, `/b/clientes`, `/b/mais`)
+- Só o dono: Despesas (+ nova, detalhe, comprovante), Catálogo (serviços, combos, produtos), Horários
+  (faixas por dia e por barbeiro, folgas, intervalo dos horários; domingo e segunda configuráveis), Taxas
+  (por forma e por parcela de 2x a 12x; parcela vazia = não oferecida; dinheiro sem taxa) e Clube
+  (assinantes, mensalidade, novo assinante). Equipe: Clientes (busca, assinantes, sumidos ≥ 60 dias, novos;
+  números das comandas fechadas) e Mais. O barbeiro que abre uma tela do dono vai para
+  `/b/mais?sem-permissao=1`.
+- Despesa fixa: `server/expenses.ensureRecurringExpenses` gera o mês inteiro uma vez por mês (índice único
+  recurringExpenseId + date, recupera até 24 meses); roda ao abrir Despesas, Caixa, Números, Mês a mês e
+  na exportação. Excluir uma gerada não a traz de volta.
+- Comissão exige barbeiro (servidor e trigger). Comprovante: aceito pelos bytes (jpg, png, webp, heic,
+  pdf), até 5 MB; `Expense.receiptPath`.
+- Combo: 2 ou mais componentes diferentes; preço = soma dos componentes com o selo "a confirmar".
+- Clube: novo assinante paga a 1ª mensalidade na hora e o ciclo começa hoje; mensalidade atrasada reinicia
+  o ciclo a partir de hoje (`domain/subscription.nextCycle`).
+
 ## 7. Interface e tokens ("Barbearia PH", preto e branco)
 
 Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas aprovado.
@@ -446,6 +462,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
 | `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
 | `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
+| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, Deveria ter), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado | temporário, local |
 
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
   para o Supabase).

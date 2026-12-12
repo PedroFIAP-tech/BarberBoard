@@ -16,6 +16,7 @@ import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
 import { requireStaff } from "@/server/auth/session";
 import { getDayClosingView } from "@/server/closing";
+import { ensureRecurringExpenses } from "@/server/expenses";
 
 export const metadata: Metadata = { title: "Caixa · Barbearia PH" };
 
@@ -42,6 +43,7 @@ async function CashDay({ searchParams }: { searchParams: PageProps<"/b/caixa">["
   await connection(); // "hoje" depende do relógio da requisição
   const today = toDayKeyBR(new Date());
   const dayKey = isValidDayKey(dia) ? dia : today;
+  await ensureRecurringExpenses(getDb(), today); // despesa fixa em dinheiro abate a gaveta
   const view = await getDayClosingView(getDb(), { dayKey });
   const { summary, cash } = view;
   const empty = cash.clients === 0;
@@ -72,7 +74,7 @@ async function CashDay({ searchParams }: { searchParams: PageProps<"/b/caixa">["
           {cash.clubClients > 0 && (
             <p className="rounded-md border border-linha bg-cartao px-4 py-3">
               <span className="font-semibold">{plural(cash.clubClients, "visita de clube", "visitas de clube")}</span>
-              <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket médio. A mensalidade é Recorrência, fora do caixa.</span>
+              <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket de quem pagou. A mensalidade é Recorrência, fora do caixa.</span>
             </p>
           )}
         </>

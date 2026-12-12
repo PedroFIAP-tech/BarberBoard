@@ -25,7 +25,7 @@ export const BARBER_NAV: NavItem[] = [
   { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: true, also: ["/b/comanda"] },
   { href: "/b/caixa", label: "Caixa", icon: ReceiptText, ready: true, also: ["/b/lancar", "/b/visitas"] },
   { href: "/b/numeros", label: "Números", icon: ChartColumn, ready: true, also: ["/b/metas", "/b/mes-a-mes"] },
-  { href: "/b/clientes", label: "Clientes", icon: UsersRound, ready: false },
+  { href: "/b/clientes", label: "Clientes", icon: UsersRound, ready: true },
   {
     href: "/b/mais",
     label: "Mais",

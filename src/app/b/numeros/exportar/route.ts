@@ -7,6 +7,7 @@ import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
 import { getSession } from "@/server/auth/session";
+import { ensureRecurringExpenses } from "@/server/expenses";
 import { buildNumbersWorkbook } from "@/server/export-xlsx";
 import { listActiveBarbers } from "@/server/numbers";
 
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
     const db = getDb();
     const barbers = await listActiveBarbers(db);
     const barberId = barbers.find((b) => b.id === params.get("recorte"))?.id ?? null;
+    await ensureRecurringExpenses(db, today);
     const { buffer, fileName } = await buildNumbersWorkbook(db, { period, barberId, today });
     return new Response(new Uint8Array(buffer), {
       headers: {

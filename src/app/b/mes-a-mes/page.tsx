@@ -13,6 +13,7 @@ import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { requireStaff } from "@/server/auth/session";
+import { ensureRecurringExpenses } from "@/server/expenses";
 import { getMonthlyView, listActiveBarbers, monthsForTable } from "@/server/numbers";
 
 export const metadata: Metadata = { title: "Mês a mês · Barbearia PH" };
@@ -51,6 +52,7 @@ async function Monthly({ searchParams }: { searchParams: PageProps<"/b/mes-a-mes
   const yearParam = typeof params.ano === "string" && /^\d{4}$/.test(params.ano) ? Number(params.ano) : null;
   const year = yearParam !== null && yearParam >= 2000 && yearParam <= currentYear ? yearParam : null;
   const db = getDb();
+  await ensureRecurringExpenses(db, today);
   const barbers = await listActiveBarbers(db);
   const barberId = barbers.find((b) => b.id === params.recorte)?.id ?? null;
   const { table, notes } = await getMonthlyView(db, { months: monthsForTable({ year, currentMonthKey: today.slice(0, 7) }), barberId, today });

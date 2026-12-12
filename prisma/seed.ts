@@ -37,6 +37,7 @@ import { TZ, inBR, toDayKeyBR, toDbDate } from "../src/lib/dates";
 import { formatBRL } from "../src/lib/money";
 import { DEV_USERS } from "../src/server/auth/dev-users";
 import { seedClienteExtra } from "./seed-extra/cliente";
+import { seedEntrada } from "./seed-extra/entrada";
 
 // ─── Trava de segurança ─────────────────────────────────────────────────────
 
@@ -652,6 +653,8 @@ async function main() {
 
       // Histórico e próximo horário do cliente do DevAuth (fase 3).
       await seedClienteExtra(tx, { customerId: customers[4].id, barberIds: [paulo.id, luiz.id], todayKey });
+      // Clientes: liga comandas fechadas a clientes fictícios (fase 6).
+      await seedEntrada(tx, customers, today);
       // Metas do mês corrente (fictícias).
       const monthStart = toDbDate(`${todayKey.slice(0, 7)}-01`);
       await tx.goal.createMany({

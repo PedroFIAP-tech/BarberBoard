@@ -5,7 +5,7 @@ import { after, before, describe, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 import { setAppointmentItems } from "./appointments";
-import { CatalogError, listFees, listProducts, listServices, saveFee, saveProduct, saveService, setProductActive, setServiceActive } from "./catalog";
+import { activeCombosUsing, CatalogError, listCombos, listFees, listProducts, listServices, saveCombo, saveFee, saveProduct, saveService, setProductActive, setServiceActive } from "./catalog";
 import { createRule } from "./rules";
 
 const DB_URL = process.env.TEST_DATABASE_URL;
@@ -80,5 +80,27 @@ describe("catálogo (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente ou 
     assert.equal((await listFees(db)).find((f) => f.method === "CREDIT")?.feeBps, 450);
     assert.equal(await db.paymentFee.count(), 1);
     await assert.rejects(saveFee(db, "DEBIT", 10_001), CatalogError);
+  });
+
+  test("combo: preço = soma das partes; editar troca as partes; combo dentro de combo é recusado", async () => {
+    const barba = await saveService(db, null, { name: "Barba", category: "MAIN", defaultPriceCents: 4000, durationMin: 30 });
+    const combo = await saveCombo(db, null, { name: "Corte e barba", durationMin: 75, components: [{ serviceId: id.corte, priceCents: 4000 }, { serviceId: barba, priceCents: 3500 }] });
+    let combos = await listCombos(db);
+    assert.equal(combos.length, 1);
+    assert.equal(combos[0].defaultPriceCents, 7500);
+    assert.deepEqual(combos[0].components.map((c) => [c.serviceName, c.category, c.priceCents]), [["Corte", "MAIN", 4000], ["Barba", "MAIN", 3500]]);
+    // Combo não aparece na lista de serviços que viram item.
+    assert.equal((await listServices(db)).some((s) => s.id === combo), false);
+
+    await saveCombo(db, combo, { name: "Corte, barba e sobrancelha", durationMin: 90, components: [{ serviceId: id.corte, priceCents: 4000 }, { serviceId: barba, priceCents: 4000 }, { serviceId: id.sobrancelha, priceCents: 1000 }] });
+    combos = await listCombos(db);
+    assert.equal(combos[0].defaultPriceCents, 9000);
+    assert.equal(combos[0].components.length, 3);
+    assert.deepEqual(await activeCombosUsing(db, id.sobrancelha), ["Corte, barba e sobrancelha"]);
+
+    await assert.rejects(saveCombo(db, null, { name: "Duplo", durationMin: null, components: [{ serviceId: combo, priceCents: 1 }, { serviceId: id.corte, priceCents: 1 }] }), /só serviços principais ou extras/);
+    await assert.rejects(saveCombo(db, null, { name: "Um só", durationMin: null, components: [{ serviceId: id.corte, priceCents: 1 }] }), /pelo menos 2/);
+    await assert.rejects(saveCombo(db, null, { name: "Repetido", durationMin: null, components: [{ serviceId: id.corte, priceCents: 1 }, { serviceId: id.corte, priceCents: 1 }] }), /duas vezes/);
+    await assert.rejects(saveService(db, combo, { name: "X", category: "MAIN", defaultPriceCents: 1, durationMin: null }), /pelos componentes/);
   });
 });

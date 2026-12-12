@@ -10,7 +10,7 @@ import { PoleBar, PoleLegend } from "@/components/ui-barber/pole-bar";
 import { PAYMENT_STYLE } from "@/components/ui-barber/payment-style";
 import { SectionTitle } from "@/components/ui-barber/screen-top";
 
-/** Dentro do topo preto: total de 104 px, clientes · ticket médio · líquido, barra do poste e legenda. */
+/** Dentro do topo preto: total de 104 px, clientes · ticket de quem pagou · líquido, barra do poste e legenda. */
 export function CashTop({ cash, segments, isToday }: { cash: CashDayTotals; segments: PoleSegment[]; isToday: boolean }) {
   return (
     <section aria-labelledby="entrou" className="space-y-4 pt-3">
@@ -27,7 +27,7 @@ export function CashTop({ cash, segments, isToday }: { cash: CashDayTotals; segm
         </div>
         <div>
           <MoneyValue cents={cash.ticketCents} size="lg" className="block leading-none font-bold" />
-          <p className="text-sm text-tinta-topo">ticket médio</p>
+          <p className="text-sm text-tinta-topo">ticket de quem pagou</p>
         </div>
         <div>
           <MoneyValue cents={cash.netCents} size="lg" className="block leading-none font-bold" />

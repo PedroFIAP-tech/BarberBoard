@@ -21,9 +21,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     serverActions: {
-      // Upload do Histórico de Comandas do App Barber (o serviço também recusa acima de 4 MB).
-      // 30 dias ≈ 230 KB; o limite da Vercel para o corpo da requisição é 4,5 MB.
-      bodySizeLimit: "4mb",
+      // Uploads por Server Action: Histórico de Comandas do App Barber (o serviço recusa acima de
+      // 4 MB; 30 dias ≈ 230 KB) e comprovante de despesa (até 5 MB, conferido no servidor).
+      // Atenção: na Vercel o corpo da requisição tem limite de 4,5 MB, então lá o comprovante
+      // efetivo fica abaixo disso (ver ARQUITETURA, "Comprovantes").
+      bodySizeLimit: "6mb",
       allowedOrigins: codespaceOrigins,
     },
   },

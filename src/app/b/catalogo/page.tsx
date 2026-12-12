@@ -1,333 +1,290 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
-import {
-  saveFeeAction,
-  saveProductAction,
-  saveServiceAction,
-  toggleProductAction,
-  toggleServiceAction,
-} from "@/app/b/catalogo/actions";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { getDb } from "@/lib/db";
-import { PAYMENT_METHOD_LABELS } from "@/lib/labels";
-import { formatBps, formatBpsForInput, formatBRL, formatCentsForInput } from "@/lib/money";
-import { cn } from "@/lib/utils";
-import { listFees, listProducts, listServices, type ProductRow, type ServiceRow } from "@/server/catalog";
+import { saveProductAction, saveServiceAction, toggleProductAction, toggleServiceAction } from "@/app/b/catalogo/actions";
+import { ComboEditor } from "@/components/catalogo/combo-editor";
+import { Field, FlashNotice } from "@/components/mais/form-parts";
+import { pillClass } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
-import { ScreenTop } from "@/components/ui-barber/screen-top";
-import { Segmented } from "@/components/ui-barber/segmented";
+import { MoneyValue } from "@/components/ui-barber/money-value";
+import { StatusBadge } from "@/components/ui-barber/notice";
+import { ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
+import { TabsNav } from "@/components/ui-barber/segmented";
+import { formatBps, formatCentsForInput } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { getDb } from "@/lib/db";
+import { requireOwner } from "@/server/auth/session";
+import { listCombos, listProducts, listServices, type ComboRow, type ProductRow, type ServiceRow } from "@/server/catalog";
 
-export const metadata: Metadata = { title: "Catálogo · BarberBoard" };
+export const metadata: Metadata = { title: "Catálogo e preços · Barbearia PH" };
 
 const TABS = [
   { key: "servicos", label: "Serviços" },
   { key: "produtos", label: "Produtos" },
-  { key: "taxas", label: "Taxas" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
-const inputClass = fieldClass;
+const GROUP_LABEL = { MAIN: "principal", EXTRA: "extra" } as const;
 
 export default function CatalogoPage({ searchParams }: PageProps<"/b/catalogo">) {
   return (
-    <Suspense
-      fallback={
-        <>
-          <ScreenTop compact title="Catálogo" />
-          <p className="mt-6 text-tinta-2">Carregando o catálogo…</p>
-        </>
-      }
-    >
+    <Suspense fallback={<ScreenTop title="Catálogo e preços" back={{ href: "/b/mais", label: "Mais" }} />}>
       <Catalog searchParams={searchParams} />
     </Suspense>
   );
 }
 
 async function Catalog({ searchParams }: { searchParams: PageProps<"/b/catalogo">["searchParams"] }) {
+  await requireOwner();
   const sp = await searchParams;
+  // As taxas saíram do catálogo (endereço antigo ?aba=taxas).
+  if (sp.aba === "taxas") redirect("/b/taxas");
   const tab: TabKey = TABS.some((t) => t.key === sp.aba) ? (sp.aba as TabKey) : "servicos";
   await connection();
   const db = getDb();
 
   return (
-    <div className="space-y-4">
-      <ScreenTop compact title="Catálogo">
-        <Segmented
-          label="Abas do catálogo"
-          options={TABS.map((t) => ({ href: `/b/catalogo?aba=${t.key}`, label: t.label, active: t.key === tab }))}
-        />
-      </ScreenTop>
+    <div className="space-y-5">
+      <div>
+        <ScreenTop title="Catálogo e preços" back={{ href: "/b/mais", label: "Mais" }}>
+          <p className="text-tinta-2">O que aparece pro cliente e na comanda.</p>
+        </ScreenTop>
+        <TabsNav label="Catálogo" options={TABS.map((t) => ({ href: `/b/catalogo?aba=${t.key}`, label: t.label, active: t.key === tab }))} />
+      </div>
 
-      <Feedback ok={sp.ok} erro={sp.erro} aviso={sp.aviso} />
+      <FlashNotice ok={sp.ok} erro={sp.erro} aviso={sp.aviso} />
 
-      {tab === "servicos" && <ServicesTab services={await listServices(db)} />}
-      {tab === "produtos" && <ProductsTab products={await listProducts(db)} />}
-      {tab === "taxas" && <FeesTab fees={await listFees(db)} />}
+      {tab === "servicos" ? <ServicesTab services={await listServices(db)} combos={await listCombos(db)} /> : <ProductsTab products={await listProducts(db)} />}
     </div>
   );
 }
 
-function Feedback({ ok, erro, aviso }: { ok?: string | string[]; erro?: string | string[]; aviso?: string | string[] }) {
-  const text = (v?: string | string[]) => (typeof v === "string" && v ? v : null);
+/** Linha que abre o editor embaixo (details nativo: funciona sem JavaScript). */
+function EditableRow({ summary, children, muted = false }: { summary: ReactNode; children: ReactNode; muted?: boolean }) {
   return (
-    <>
-      {text(ok) && (
-        <Alert>
-          <AlertDescription>{text(ok)}</AlertDescription>
-        </Alert>
-      )}
-      {text(aviso) && (
-        <Alert variant="warning">
-          <AlertDescription>{text(aviso)}</AlertDescription>
-        </Alert>
-      )}
-      {text(erro) && (
-        <Alert variant="destructive">
-          <AlertDescription>{text(erro)}</AlertDescription>
-        </Alert>
-      )}
-    </>
+    <li className="border-b border-linha">
+      <details className="group">
+        <summary className={cn("flex min-h-12 cursor-pointer list-none items-center gap-2.5 py-1.5 [&::-webkit-details-marker]:hidden", muted && "text-tinta-2")}>
+          {summary}
+          <span className="inline-flex min-h-11 items-center px-1 text-[15px] underline-offset-4 group-open:underline">Editar</span>
+        </summary>
+        <div className="mb-4 space-y-3 rounded-md border border-linha bg-cartao p-4">{children}</div>
+      </details>
+    </li>
   );
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function NewItem({ label, tone = "contorno", children }: { label: string; tone?: "primaria" | "contorno"; children: ReactNode }) {
   return (
-    <label className="block space-y-1">
-      <span className="text-sm text-tinta-2">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function ItemCard({ summary, inactive, children }: { summary: ReactNode; inactive: boolean; children: ReactNode }) {
-  return (
-    <details className={cn("rounded-md border border-linha bg-cartao", inactive && "opacity-60")}>
-      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-        {summary}
-      </summary>
-      <div className="space-y-3 border-t px-4 py-3">{children}</div>
+    <details className="group">
+      <summary className={cn(pillClass(tone), "cursor-pointer list-none [&::-webkit-details-marker]:hidden")}>{label}</summary>
+      <div className="mt-3 space-y-3 rounded-md border border-linha bg-cartao p-4">{children}</div>
     </details>
   );
 }
 
-// ─── Serviços ───────────────────────────────────────────────────────────────
-
-function ServiceFields({ service }: { service?: ServiceRow }) {
+function ServiceForm({ service }: { service?: ServiceRow }) {
   return (
-    <>
+    <form action={saveServiceAction} className="space-y-3">
+      {service && <input type="hidden" name="id" value={service.id} />}
       <Field label="Nome">
-        <input name="name" required maxLength={60} defaultValue={service?.name} className={inputClass} />
+        <input name="name" required maxLength={60} defaultValue={service?.name ?? ""} className={fieldClass} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Tipo">
-          <select name="category" defaultValue={service?.category ?? "MAIN"} className={inputClass}>
-            <option value="MAIN">Principal</option>
-            <option value="EXTRA">Extra</option>
-          </select>
-        </Field>
         <Field label="Preço (R$)">
-          <input
-            name="price"
-            required
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="40,00"
-            defaultValue={service ? formatCentsForInput(service.defaultPriceCents) : ""}
-            className={inputClass}
-          />
+          <input name="price" required inputMode="decimal" defaultValue={service ? formatCentsForInput(service.defaultPriceCents) : ""} className={fieldClass} />
+        </Field>
+        <Field label="Duração (min)">
+          <input name="duration" inputMode="numeric" defaultValue={service?.durationMin ?? ""} className={fieldClass} />
         </Field>
       </div>
-      <Field label="Duração (minutos, opcional)">
-        <input name="duration" inputMode="numeric" autoComplete="off" defaultValue={service?.durationMin ?? ""} className={inputClass} />
+      <Field label="Grupo" hint="Principal conta em Serviço; extra conta em Extra nos números.">
+        <select name="category" defaultValue={service?.category ?? "MAIN"} className={fieldClass}>
+          <option value="MAIN">Principal</option>
+          <option value="EXTRA">Extra</option>
+        </select>
       </Field>
-    </>
+      <button type="submit" className={pillClass("primaria", "w-full min-h-[52px]")}>
+        Salvar
+      </button>
+    </form>
   );
 }
 
-function ServicesTab({ services }: { services: ServiceRow[] }) {
+function ToggleForm({ active, action, what }: { active: boolean; action: () => Promise<void>; what: string }) {
+  return (
+    <form action={action}>
+      <button type="submit" className="min-h-11 w-full text-[15px] text-tinta-2 underline underline-offset-4">
+        {active ? `Desativar ${what}` : `Reativar ${what}`}
+      </button>
+    </form>
+  );
+}
+
+function ServicesTab({ services, combos }: { services: ServiceRow[]; combos: ComboRow[] }) {
+  const comboOptions = services.filter((s) => s.active).map((s) => ({ id: s.id, name: s.name, category: s.category, defaultPriceCents: s.defaultPriceCents }));
   const groups = [
-    { title: "Principais", items: services.filter((s) => s.category === "MAIN") },
-    { title: "Extras", items: services.filter((s) => s.category === "EXTRA") },
+    { title: "Serviço", items: services.filter((s) => s.category === "MAIN") },
+    { title: "Extra", items: services.filter((s) => s.category === "EXTRA") },
   ];
   return (
-    <div className="space-y-4">
-      <details className="rounded-md border border-linha bg-cartao">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">+ Adicionar serviço</summary>
-        <form action={saveServiceAction} className="space-y-3 border-t px-4 py-3">
-          <ServiceFields />
-          <Button type="submit" className="h-11 w-full">
-            Adicionar
-          </Button>
-        </form>
-      </details>
+    <div className="space-y-7">
+      <section aria-labelledby="servicos" className="space-y-2">
+        <SectionTitle id="servicos" action={<NewItem label="+ Serviço"><ServiceForm /></NewItem>}>
+          Serviços
+        </SectionTitle>
+        {groups.map((g) => (
+          <div key={g.title}>
+            <h3 className="pt-2 pb-1 text-sm font-semibold text-tinta-2">{g.title}</h3>
+            <ul className="border-t border-linha">
+              {g.items.map((s) => (
+                <EditableRow
+                  key={s.id}
+                  muted={!s.active}
+                  summary={
+                    <>
+                      <span className="min-w-0 flex-1 leading-tight">
+                        {s.name} <span className="text-[13px] text-tinta-2">{GROUP_LABEL[s.category]}</span>
+                        {s.durationMin && <span className="block text-[13px] text-tinta-2">{s.durationMin} min</span>}
+                        {!s.active && <StatusBadge className="ml-1">desativado</StatusBadge>}
+                      </span>
+                      <MoneyValue cents={s.defaultPriceCents} className="font-semibold" />
+                    </>
+                  }
+                >
+                  <ServiceForm service={s} />
+                  <ToggleForm active={s.active} action={toggleServiceAction.bind(null, s.id, !s.active)} what="serviço" />
+                  <p className="text-sm text-tinta-2">Mudar o preço não muda comandas antigas.</p>
+                </EditableRow>
+              ))}
+              {g.items.length === 0 && <li className="py-3 text-tinta-2">Nenhum.</li>}
+            </ul>
+          </div>
+        ))}
+      </section>
 
-      {groups.map((g) => (
-        <section key={g.title} className="space-y-2">
-          <h2 className="text-sm font-semibold text-tinta-2">{g.title}</h2>
-          {g.items.length === 0 && <p className="text-sm text-tinta-2">Nenhum.</p>}
-          {g.items.map((s) => (
-            <ItemCard
-              key={s.id}
-              inactive={!s.active}
+      <section aria-labelledby="combos" className="space-y-2">
+        <SectionTitle id="combos" action={<NewItem label="+ Combo"><ComboEditor services={comboOptions} /></NewItem>}>
+          Combos
+        </SectionTitle>
+        <ul className="border-t border-linha">
+          {combos.map((c) => (
+            <EditableRow
+              key={c.id}
+              muted={!c.active}
               summary={
                 <>
-                  <span className="min-w-0 truncate font-medium">
-                    {s.name} {!s.active && <Badge variant="outline">desativado</Badge>}
+                  <span className="min-w-0 flex-1 leading-tight">
+                    {c.name} <span className="text-[13px] text-tinta-2">combo</span>
+                    <span className="block text-[13px] text-tinta-2">
+                      {c.components.map((p) => p.serviceName).join(" + ")}
+                      {c.durationMin ? `, ${c.durationMin} min` : ""}
+                    </span>
+                    {!c.active && <StatusBadge className="ml-1">desativado</StatusBadge>}
                   </span>
-                  <span className="shrink-0 tabular-nums">{formatBRL(s.defaultPriceCents)}</span>
+                  <span className="flex flex-col items-end gap-0.5">
+                    <MoneyValue cents={c.defaultPriceCents} className="font-semibold" />
+                    <StatusBadge>a confirmar</StatusBadge>
+                  </span>
                 </>
               }
             >
-              <form action={saveServiceAction} className="space-y-3">
-                <input type="hidden" name="id" value={s.id} />
-                <ServiceFields service={s} />
-                <Button type="submit" className="h-11 w-full">
-                  Salvar
-                </Button>
-              </form>
-              <form action={toggleServiceAction.bind(null, s.id, !s.active)}>
-                <Button type="submit" variant="ghost" className="h-11 w-full text-tinta-2">
-                  {s.active ? "Desativar (some do lançamento, fica no histórico)" : "Reativar"}
-                </Button>
-              </form>
-            </ItemCard>
+              <ComboEditor combo={c} services={comboOptions} />
+              <ToggleForm active={c.active} action={toggleServiceAction.bind(null, c.id, !c.active)} what="combo" />
+            </EditableRow>
           ))}
-        </section>
-      ))}
-      <p className="text-sm text-tinta-2">Mudar um preço não altera visitas já lançadas: o preço fica guardado em cada visita.</p>
+          {combos.length === 0 && <li className="py-3 text-tinta-2">Nenhum combo.</li>}
+        </ul>
+        <p className="pt-1 text-sm text-tinta-2">
+          Combo conta como principal + extra nos números: cada parte do combo entra no grupo dela. Preço dos combos a confirmar.
+        </p>
+      </section>
     </div>
   );
 }
 
-// ─── Produtos ───────────────────────────────────────────────────────────────
-
-function marginText(p: ProductRow) {
-  if (!p.margin) return "sem custo";
-  const pct = p.margin.marginBps === null ? "" : ` (${formatBps(p.margin.marginBps)})`;
-  return `margem ${formatBRL(p.margin.marginCents)}${pct}`;
-}
-
-function ProductFields({ product }: { product?: ProductRow }) {
+function ProductForm({ product }: { product?: ProductRow }) {
   return (
-    <>
+    <form action={saveProductAction} className="space-y-3">
+      {product && <input type="hidden" name="id" value={product.id} />}
       <Field label="Nome">
-        <input name="name" required maxLength={60} defaultValue={product?.name} className={inputClass} />
+        <input name="name" required maxLength={60} defaultValue={product?.name ?? ""} className={fieldClass} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Preço de venda (R$)">
-          <input
-            name="price"
-            required
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="35,00"
-            defaultValue={product ? formatCentsForInput(product.priceCents) : ""}
-            className={inputClass}
-          />
+        <Field label="Preço de venda">
+          <input name="price" required inputMode="decimal" defaultValue={product ? formatCentsForInput(product.priceCents) : ""} className={fieldClass} />
         </Field>
-        <Field label="Custo (R$, opcional)">
-          <input
-            name="cost"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="17,50"
-            defaultValue={product?.costCents != null ? formatCentsForInput(product.costCents) : ""}
-            className={inputClass}
-          />
+        <Field label="Preço de custo" optional>
+          <input name="cost" inputMode="decimal" defaultValue={product?.costCents != null ? formatCentsForInput(product.costCents) : ""} className={fieldClass} />
         </Field>
       </div>
-    </>
+      {product && (
+        <div className="flex items-baseline justify-between gap-2 border-y border-linha py-2.5">
+          <span className="text-tinta-2">Você ganha por unidade</span>
+          {product.margin ? (
+            <span className="font-condensed text-[26px] leading-none font-bold whitespace-nowrap">
+              <MoneyValue cents={product.margin.marginCents} condensed className="text-[26px]" />
+              {product.margin.marginBps !== null && ` (${formatBps(product.margin.marginBps).replace(",00", "")})`}
+            </span>
+          ) : (
+            <span className="text-tinta-2">sem custo, fica fora do lucro</span>
+          )}
+        </div>
+      )}
+      <button type="submit" className={pillClass("primaria", "w-full min-h-[52px]")}>
+        Salvar
+      </button>
+    </form>
   );
 }
+
+const productGrid = "grid grid-cols-[minmax(0,1fr)_4rem_4rem_4.75rem] items-center gap-1.5";
 
 function ProductsTab({ products }: { products: ProductRow[] }) {
   return (
-    <div className="space-y-4">
-      <details className="rounded-md border border-linha bg-cartao">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">+ Adicionar produto</summary>
-        <form action={saveProductAction} className="space-y-3 border-t px-4 py-3">
-          <ProductFields />
-          <Button type="submit" className="h-11 w-full">
-            Adicionar
-          </Button>
-        </form>
-      </details>
-
-      {products.length === 0 && <p className="text-sm text-tinta-2">Nenhum produto cadastrado.</p>}
-      <div className="space-y-2">
-        {products.map((p) => (
-          <ItemCard
-            key={p.id}
-            inactive={!p.active}
-            summary={
-              <>
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">
-                    {p.name} {!p.active && <Badge variant="outline">desativado</Badge>}
-                  </span>
-                  <span className={cn("block text-sm", p.margin && p.margin.marginCents < 0 ? "text-destructive" : "text-tinta-2")}>
-                    {marginText(p)}
-                  </span>
-                </span>
-                <span className="shrink-0 tabular-nums">{formatBRL(p.priceCents)}</span>
-              </>
-            }
-          >
-            <form action={saveProductAction} className="space-y-3">
-              <input type="hidden" name="id" value={p.id} />
-              <ProductFields product={p} />
-              <Button type="submit" className="h-11 w-full">
-                Salvar
-              </Button>
-            </form>
-            <form action={toggleProductAction.bind(null, p.id, !p.active)}>
-              <Button type="submit" variant="ghost" className="h-11 w-full text-tinta-2">
-                {p.active ? "Desativar (some do lançamento, fica no histórico)" : "Reativar"}
-              </Button>
-            </form>
-          </ItemCard>
-        ))}
+    <section aria-labelledby="produtos" className="space-y-2">
+      <SectionTitle id="produtos" action={<NewItem label="+ Produto" tone="primaria"><ProductForm /></NewItem>}>
+        Produtos
+      </SectionTitle>
+      <div className={cn(productGrid, "pb-1 text-[13px] text-tinta-2")}>
+        <span />
+        <span className="text-right">Venda</span>
+        <span className="text-right">Custo</span>
+        <span className="text-right">Margem</span>
       </div>
-      <p className="text-sm text-tinta-2">Produto sem custo fica fora do cálculo de margem.</p>
-    </div>
-  );
-}
-
-// ─── Taxas ──────────────────────────────────────────────────────────────────
-
-function FeesTab({ fees }: { fees: { method: keyof typeof PAYMENT_METHOD_LABELS; feeBps: number }[] }) {
-  return (
-    <div className="space-y-2">
-      {fees.map((f) => (
-        <form key={f.method} action={saveFeeAction} className="flex items-end gap-2 rounded-md border border-linha bg-cartao p-3">
-          <input type="hidden" name="method" value={f.method} />
-          <label className="flex-1 space-y-1">
-            <span className="text-sm font-medium">{PAYMENT_METHOD_LABELS[f.method]}</span>
-            <span className="flex items-center gap-1.5">
-              <input
-                name="percent"
-                required
-                inputMode="decimal"
-                autoComplete="off"
-                defaultValue={formatBpsForInput(f.feeBps)}
-                aria-label={`Taxa de ${PAYMENT_METHOD_LABELS[f.method]} em %`}
-                className={inputClass}
-              />
-              <span className="text-sm text-tinta-2">%</span>
-            </span>
-          </label>
-          <Button type="submit" variant="outline" className="h-11">
-            Salvar
-          </Button>
-        </form>
-      ))}
-      <p className="text-sm text-tinta-2">
-        Taxa da maquininha cobrada sobre o valor da visita. A taxa nova vale para as próximas visitas (inclusive as
-        importadas); as já lançadas guardam a taxa do dia.
-      </p>
-    </div>
+      <ul className="border-t border-linha">
+        {products.map((p) => (
+          <li key={p.id} className="border-b border-linha">
+            <details className="group">
+              <summary className={cn(productGrid, "min-h-14 cursor-pointer list-none py-1.5 text-sm [&::-webkit-details-marker]:hidden", !p.active && "text-tinta-2")}>
+                <span className="min-w-0 leading-tight">
+                  <span className="block text-base font-semibold">{p.name}</span>
+                  {!p.margin && <span className="block text-[13px] text-tinta-2">Sem custo: fica fora do lucro</span>}
+                  {!p.active && <StatusBadge>desativado</StatusBadge>}
+                </span>
+                <MoneyValue cents={p.priceCents} className="text-right" />
+                {p.costCents !== null ? <MoneyValue cents={p.costCents} className="text-right text-tinta-2" /> : <span className="text-right text-tinta-2">—</span>}
+                {p.margin ? (
+                  <span className="text-right leading-tight">
+                    <MoneyValue cents={p.margin.marginCents} className="block font-semibold" />
+                    {p.margin.marginBps !== null && <span className="block text-[13px] text-tinta-2">{formatBps(p.margin.marginBps).replace(",00", "")}</span>}
+                  </span>
+                ) : (
+                  <span className="text-right text-tinta-2">—</span>
+                )}
+              </summary>
+              <div className="mb-4 space-y-3 rounded-md border border-linha bg-cartao p-4">
+                <h2 className="text-[22px] leading-7 font-bold">Editar produto</h2>
+                <ProductForm product={p} />
+                <ToggleForm active={p.active} action={toggleProductAction.bind(null, p.id, !p.active)} what="produto" />
+                <p className="text-sm text-tinta-2">Mudar o preço não muda comandas antigas.</p>
+              </div>
+            </details>
+          </li>
+        ))}
+        {products.length === 0 && <li className="py-3 text-tinta-2">Nenhum produto cadastrado.</li>}
+      </ul>
+    </section>
   );
 }

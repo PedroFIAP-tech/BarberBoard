@@ -13,6 +13,7 @@ import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
 import { requireStaff } from "@/server/auth/session";
+import { ensureRecurringExpenses } from "@/server/expenses";
 import { getMonthGoalsSummary } from "@/server/goals";
 import { getNumbersView, listActiveBarbers } from "@/server/numbers";
 
@@ -51,6 +52,7 @@ async function Numbers({ searchParams }: { searchParams: PageProps<"/b/numeros">
   const barbers = await listActiveBarbers(db);
   const barberId = barbers.find((b) => b.id === params.recorte)?.id ?? null;
   const monthKey = (period.kind === "ano" ? today : period.end < today ? period.end : today).slice(0, 7);
+  await ensureRecurringExpenses(db, today); // despesas fixas do mês antes de somar
   const [view, goals] = await Promise.all([getNumbersView(db, { period, barberId, today }), getMonthGoalsSummary(db, { monthKey, today })]);
   const c = view.current;
   const isUnit = barberId === null;

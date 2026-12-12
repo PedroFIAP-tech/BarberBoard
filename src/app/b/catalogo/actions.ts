@@ -1,18 +1,18 @@
 "use server";
 
-// Catálogo: serviços, produtos e taxas. Cada action verifica a sessão (requireOwner).
-// O retorno vai pela URL (?ok=, ?erro=, ?aviso=), então a tela pode ser 100% Server Component.
+// Catálogo: serviços, combos e produtos. Cada action verifica a sessão (requireOwner).
+// O retorno vai pela URL (?ok=, ?erro=, ?aviso=). As taxas saíram daqui: ficam em /b/taxas.
 
-import { requireOwner } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
-import { feeSchema, productSchema, serviceSchema } from "@/schemas/catalog";
+import { comboSchema, productSchema, serviceSchema } from "@/schemas/catalog";
 import { formText, isId } from "@/server/action-helpers";
-import { CatalogError, saveFee, saveProduct, saveService, setProductActive, setServiceActive } from "@/server/catalog";
+import { requireOwner } from "@/server/auth/session";
+import { activeCombosUsing, CatalogError, saveCombo, saveProduct, saveService, setProductActive, setServiceActive } from "@/server/catalog";
 
-type Tab = "servicos" | "produtos" | "taxas";
+type Tab = "servicos" | "produtos";
 
 function back(tab: Tab, params: Record<string, string>): never {
   redirect(`/b/catalogo?${new URLSearchParams({ aba: tab, ...params })}`);
@@ -24,10 +24,16 @@ function failure(error: unknown, where: string): string {
   return "Não foi possível salvar agora. Tente de novo.";
 }
 
-const rulesWarning = (what: string, rules: string[]) =>
-  rules.length === 0
-    ? null
-    : `Atenção: ${rules.length === 1 ? "a regra" : "as regras"} ${rules.map((r) => `"${r}"`).join(", ")} ainda ${rules.length === 1 ? "usa" : "usam"} este ${what}. Revise em Regras de valor.`;
+const list = (items: string[]) => items.map((r) => `"${r}"`).join(", ");
+
+function usageWarning(what: string, rules: string[], combos: string[]): string | null {
+  const parts: string[] = [];
+  if (rules.length > 0) parts.push(`${rules.length === 1 ? "a regra de valor" : "as regras de valor"} ${list(rules)}`);
+  if (combos.length > 0) parts.push(`${combos.length === 1 ? "o combo" : "os combos"} ${list(combos)}`);
+  if (parts.length === 0) return null;
+  const many = rules.length + combos.length > 1;
+  return `Atenção: ${parts.join(" e ")} ainda ${many ? "usam" : "usa"} este ${what}. Revise para não ficar com uma parte desativada.`;
+}
 
 export async function saveServiceAction(formData: FormData) {
   await requireOwner();
@@ -49,7 +55,32 @@ export async function saveServiceAction(formData: FormData) {
     error = failure(e, "salvar serviço");
   }
   revalidatePath("/", "layout");
-  back("servicos", error ? { erro: error } : { ok: id ? "Serviço atualizado. Visitas já lançadas não mudam." : "Serviço adicionado." });
+  back("servicos", error ? { erro: error } : { ok: id ? "Serviço atualizado. Comandas já fechadas não mudam." : "Serviço adicionado." });
+}
+
+/** Combo: os componentes chegam em campos repetidos (componentServiceId[i] + componentPrice[i]). */
+export async function saveComboAction(formData: FormData) {
+  await requireOwner();
+  const id = formText(formData, "id") || null;
+  if (id !== null && !isId(id)) back("servicos", { erro: "Combo inválido." });
+  const serviceIds = formData.getAll("componentServiceId").map(String);
+  const prices = formData.getAll("componentPrice").map(String);
+  const parsed = comboSchema.safeParse({
+    name: formText(formData, "name"),
+    duration: formText(formData, "duration"),
+    components: serviceIds.map((serviceId, i) => ({ serviceId, price: prices[i] ?? "" })),
+  });
+  if (!parsed.success) back("servicos", { erro: parsed.error.issues[0]?.message ?? "Confira o combo." });
+
+  let error: string | null = null;
+  try {
+    const { name, duration, components } = parsed.data;
+    await saveCombo(getDb(), id, { name, durationMin: duration, components: components.map((c) => ({ serviceId: c.serviceId, priceCents: c.price })) });
+  } catch (e) {
+    error = failure(e, "salvar combo");
+  }
+  revalidatePath("/", "layout");
+  back("servicos", error ? { erro: error } : { ok: id ? "Combo atualizado. Comandas já fechadas não mudam." : "Combo adicionado." });
 }
 
 export async function toggleServiceAction(id: string, active: boolean) {
@@ -57,9 +88,10 @@ export async function toggleServiceAction(id: string, active: boolean) {
   let params: Record<string, string> = {};
   if (isId(id)) {
     try {
-      const { affectedRules } = await setServiceActive(getDb(), id, active);
-      const warning = rulesWarning("serviço", affectedRules);
-      params = warning ? { aviso: warning } : { ok: active ? "Serviço reativado." : "Serviço desativado." };
+      const db = getDb();
+      const { affectedRules } = await setServiceActive(db, id, active);
+      const warning = active ? null : usageWarning("serviço", affectedRules, await activeCombosUsing(db, id));
+      params = warning ? { aviso: warning } : { ok: active ? "Reativado." : "Desativado: some da agenda e da comanda, continua no histórico." };
     } catch (e) {
       params = { erro: failure(e, "ativar/desativar serviço") };
     }
@@ -86,7 +118,7 @@ export async function saveProductAction(formData: FormData) {
     error = failure(e, "salvar produto");
   }
   revalidatePath("/", "layout");
-  back("produtos", error ? { erro: error } : { ok: id ? "Produto atualizado. Vendas já lançadas não mudam." : "Produto adicionado." });
+  back("produtos", error ? { erro: error } : { ok: id ? "Produto atualizado. Vendas já feitas não mudam." : "Produto adicionado." });
 }
 
 export async function toggleProductAction(id: string, active: boolean) {
@@ -95,27 +127,12 @@ export async function toggleProductAction(id: string, active: boolean) {
   if (isId(id)) {
     try {
       const { affectedRules } = await setProductActive(getDb(), id, active);
-      const warning = rulesWarning("produto", affectedRules);
-      params = warning ? { aviso: warning } : { ok: active ? "Produto reativado." : "Produto desativado." };
+      const warning = active ? null : usageWarning("produto", affectedRules, []);
+      params = warning ? { aviso: warning } : { ok: active ? "Produto reativado." : "Produto desativado: some da comanda, continua no histórico." };
     } catch (e) {
       params = { erro: failure(e, "ativar/desativar produto") };
     }
   }
   revalidatePath("/", "layout");
   back("produtos", params);
-}
-
-export async function saveFeeAction(formData: FormData) {
-  await requireOwner();
-  const parsed = feeSchema.safeParse({ method: formText(formData, "method"), percent: formText(formData, "percent") });
-  if (!parsed.success) back("taxas", { erro: parsed.error.issues[0]?.message ?? "Taxa inválida." });
-
-  let error: string | null = null;
-  try {
-    await saveFee(getDb(), parsed.data.method, parsed.data.percent);
-  } catch (e) {
-    error = failure(e, "salvar taxa");
-  }
-  revalidatePath("/", "layout");
-  back("taxas", error ? { erro: error } : { ok: "Taxa salva. Vale para as próximas visitas; as já lançadas não mudam." });
 }

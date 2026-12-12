@@ -16,7 +16,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "screenshots": "bash scripts/screenshots.sh"
+    "screenshots": "bash scripts/screenshots.sh",
+    "e2e": "E2E=1 bash scripts/screenshots.sh"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
