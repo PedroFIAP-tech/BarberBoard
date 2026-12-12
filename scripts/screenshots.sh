@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Prints das telas principais (pnpm screenshots) em 390 e 1280 px, para revisão visual e para o PR.
+#
+# Roda tudo LOCAL: Postgres temporário em Docker com o seed fictício (nunca o Supabase, nunca o
+# arquivo real do App Barber), build de produção do Next e Playwright (Chromium). As imagens vão
+# para /screenshots/ (no .gitignore). O container e o servidor são descartados no fim.
+#
+# Primeira vez numa máquina nova: pnpm exec playwright install --with-deps chromium
+set -euo pipefail
+
+NAME="barberboard-shots-db-$$"
+DB_PORT="${SHOTS_DB_PORT:-54331}"
+APP_PORT="${SHOTS_APP_PORT:-3100}"
+URL="postgresql://postgres:shots@localhost:${DB_PORT}/postgres"
+OUT="${SHOTS_OUT:-screenshots}"
+SERVER_PID=""
+
+cleanup() {
+  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" >/dev/null 2>&1 || true
+  docker stop "$NAME" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+docker run -d --rm --name "$NAME" -e POSTGRES_PASSWORD=shots -p "${DB_PORT}:5432" postgres:17-alpine >/dev/null
+for _ in $(seq 1 60); do
+  docker exec "$NAME" psql -U postgres -h 127.0.0.1 -c "select 1" >/dev/null 2>&1 && break
+  sleep 0.5
+done
+
+# As variáveis daqui têm precedência sobre o .env (dotenv e Next não sobrescrevem o que já existe).
+export DATABASE_URL="$URL" DIRECT_URL="$URL"
+pnpm exec prisma migrate deploy
+SEED_ALLOW_RESET=true pnpm exec tsx prisma/seed.ts >/dev/null
+
+pnpm build
+pnpm exec next start -p "$APP_PORT" >/dev/null 2>&1 &
+SERVER_PID=$!
+for _ in $(seq 1 60); do
+  curl -sf -o /dev/null "http://localhost:${APP_PORT}/fechamento" && break
+  sleep 1
+done
+
+node scripts/screenshots.mjs "http://localhost:${APP_PORT}" "$OUT"

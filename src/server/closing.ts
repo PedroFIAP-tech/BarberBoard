@@ -18,6 +18,7 @@ export type DayVisitView = {
   /** "Corte + Sobrancelha"; null quando a visita está a classificar. */
   itemsLabel: string | null;
   source: "MANUAL" | "APP_BARBER";
+  subscriptionVisit: boolean;
 };
 
 export type SavedClosingView = {
@@ -34,6 +35,8 @@ export type DayClosingView = {
   summary: DaySummary;
   visits: DayVisitView[];
   barberNames: Record<string, string>;
+  /** Barbeiros para os cartões "Por barbeiro": os ativos e quem teve visita no dia. */
+  barbers: { id: string; name: string }[];
   closing: SavedClosingView | null;
   /** O fechamento salvo não bate mais com o dinheiro do dia (entraram ou mudaram visitas). */
   stale: boolean;
@@ -78,6 +81,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
         netCents: true,
         classification: true,
         source: true,
+        subscriptionVisit: true,
         items: {
           orderBy: { totalCents: "desc" },
           select: {
@@ -92,7 +96,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
         },
       },
     }),
-    db.barber.findMany({ select: { id: true, name: true } }),
+    db.barber.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, active: true } }),
     db.cashClosing.findUnique({ where: { date: toDbDate(input.dayKey) } }),
     db.cashClosing.findFirst({
       where: { date: { lt: toDbDate(input.dayKey) } },
@@ -116,6 +120,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
       feeCents: r.feeCents,
       netCents: r.netCents,
       classification: r.classification,
+      subscriptionVisit: r.subscriptionVisit,
       items: r.items.map(
         (i): ReportItem => ({
           serviceId: i.serviceId,
@@ -141,8 +146,10 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
       classification: r.classification,
       itemsLabel: itemsLabel(r.items.map((i) => ({ quantity: i.quantity, name: i.service?.name ?? i.product?.name ?? "?" }))),
       source: r.source,
+      subscriptionVisit: r.subscriptionVisit,
     })),
     barberNames,
+    barbers: barbers.filter((b) => b.active || rows.some((r) => r.barberId === b.id)).map((b) => ({ id: b.id, name: b.name })),
     closing: closing && {
       openingCashCents: closing.openingCashCents,
       expectedCashCents: closing.expectedCashCents,

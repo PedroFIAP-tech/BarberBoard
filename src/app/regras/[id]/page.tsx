@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -9,12 +8,13 @@ import { getDb } from "@/lib/db";
 import { formatCentsForInput } from "@/lib/money";
 import { getEditorCatalog } from "@/server/classify";
 import { getRule } from "@/server/rules";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 
 export const metadata: Metadata = { title: "Editar regra · BarberBoard" };
 
 export default function EditarRegraPage({ params }: PageProps<"/regras/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-navalha-texto">Carregando…</p>}>
       <EditRule params={params} />
     </Suspense>
   );
@@ -33,13 +33,9 @@ async function EditRule({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link href="/regras" className="text-sm text-muted-foreground">
-          ‹ Regras de valor
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold">Editar regra</h1>
-        <p className="text-sm text-muted-foreground">Mudar a regra não altera as visitas já classificadas por ela.</p>
-      </header>
+      <ScreenTop compact title="Editar regra" back={{ href: "/regras", label: "Regras de valor" }}>
+        <p className="text-talco">Mudar a regra não altera as visitas já classificadas por ela.</p>
+      </ScreenTop>
       <RuleForm
         ruleId={rule.id}
         catalog={catalog}

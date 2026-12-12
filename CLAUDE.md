@@ -20,6 +20,10 @@ As visitas têm duas fontes:
   (forma de pagamento, clube ou "não veio") e lança à mão quem veio sem agendamento.
 
 Interface em português (pt-BR), valores em R$, mobile-first (o barbeiro usa no celular).
+Visual "Balcão da barbearia": cores só pelos tokens de src/app/globals.css (nunca hex nem cor padrão
+do Tailwind em outro arquivo; há teste), peças em src/components/ui-barber/, toques de 44 px ou mais,
+títulos com só a primeira letra maiúscula, sem emoji. Detalhes em docs/ARQUITETURA.md ("Interface e
+tokens").
 
 As planilhas de referência ficam em docs/referencia/ e não são versionadas:
 - RELATORIO-DIARIO.xlsx e PLANILHA-INDICADORES.xlsx: modelos de outras barbearias, com nomes e valores
@@ -115,8 +119,9 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   regra de valor ou "a classificar" e taxa congelada), clube (vira visita de assinante), não veio,
   cancelada. Confirmar e "não veio" podem ser desfeitos.
 - O Fechamento do dia mostra "X comandas do Paulo a confirmar (R$ Y)" fora do bruto e do caixa.
-- A confirmação acontece na tela Lançar (Parte B): primeiro as comandas a confirmar do dia, com os 4
-  botões de pagamento, "Clube" e "Não veio"; em dias passados, confirmação em lote.
+- A confirmação acontece na tela Lançar (/lancar): primeiro as comandas a confirmar do dia, com os 4
+  botões de pagamento, "Clube" e "Não veio"; em dias passados, confirmação em lote. Cada ação pode ser
+  desfeita pelo toast ("Desfazer", ~6 s) ou pela lista "Lançados".
 
 ### Clube de assinatura
 - O assinante já pagou a mensalidade: a comanda dele vem com valor cheio (ex.: R$ 40/80), mas a visita
@@ -129,6 +134,8 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
 
 ### Lançamento manual
 - Para visita que não passou pelo App Barber (ex.: cliente do Paulo sem agendamento). Total = soma dos itens.
+- No /lancar: um toque no serviço (regra de valor ou serviço sem regra) e um no pagamento (ou Clube).
+  Outro valor ou vários itens: /visitas/nova. Toque duplo nunca cria duas visitas.
 - Horário: hoje = hora do lançamento. Dia passado = hora opcional; sem hora escolhida, a visita fica
   com horário aproximado: conta em TODOS os totais, mas fica FORA do mapa de dias/horários do dashboard.
 - Só visita lançada manualmente pode ser editada por inteiro ou excluída; a importada só tem os itens
@@ -151,6 +158,7 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
 - [x] Etapa 3: Catálogo e taxas (/catalogo)
 - [x] Etapa 4: Despesas (/despesas)
 - [x] Etapa 5: Lançamento manual de visita (/visitas/nova)
+- [x] Visual "Balcão da barbearia" + Lançar (/lancar): comandas a confirmar do Paulo e cliente sem agendamento
 - [ ] Etapa 6: Dashboard (/dashboard)
 - [ ] Etapa 7: Login (obrigatório antes de produção)
 - [ ] Etapa 8: Produção (Supabase de produção, Vercel, PWA, backup)

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -19,6 +18,8 @@ import { formatBps, formatBRL } from "@/lib/money";
 import { listFees } from "@/server/catalog";
 import { getEditorCatalog, getOptionsForAmount, hasActiveRuleFor } from "@/server/classify";
 import { getVisitDetail } from "@/server/visits";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
+import { MoneyValue } from "@/components/ui-barber/money-value";
 
 export const metadata: Metadata = { title: "Visita · BarberBoard" };
 
@@ -26,7 +27,7 @@ const KIND_LABEL = { MAIN: "Serviço", EXTRA: "Extra", PRODUCT: "Produto" } as c
 
 export default function VisitPage({ params, searchParams }: PageProps<"/visitas/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando a visita…</p>}>
+    <Suspense fallback={<p className="text-sm text-navalha-texto">Carregando a visita…</p>}>
       <VisitDetail params={params} searchParams={searchParams} />
     </Suspense>
   );
@@ -72,21 +73,17 @@ async function VisitDetail({
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link href={`/fechamento?dia=${dayKey}`} className="text-sm text-muted-foreground">
-          ‹ Fechamento do dia
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold tabular-nums">{formatBRL(visit.totalCents)}</h1>
-        <p className="text-sm text-muted-foreground">
+      <ScreenTop compact title={<MoneyValue cents={visit.totalCents} size="xl" />} back={{ href: `/fechamento?dia=${dayKey}`, label: "Fechamento do dia" }}>
+        <p className="text-talco">
           {formatDateTimeBR(visit.performedAt, { withYear: true })} · {visit.barberName}
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {pending ? <Badge variant="outline">a classificar</Badge> : visit.ruleLabel && <Badge variant="secondary">{visit.ruleLabel}</Badge>}
-          <Badge variant="outline">
+        <div className="flex flex-wrap gap-1.5">
+          {pending ? <Badge variant="warning">a classificar</Badge> : visit.ruleLabel && <Badge variant="secondary">{visit.ruleLabel}</Badge>}
+          <Badge variant="secondary">
             {visit.source === "APP_BARBER" ? `App Barber · comanda ${visit.externalId}` : "Lançada manualmente"}
           </Badge>
         </div>
-      </header>
+      </ScreenTop>
 
       {salvo === "1" && (
         <Alert>
@@ -99,7 +96,7 @@ async function VisitDetail({
         </Alert>
       )}
 
-      <section className="rounded-xl border bg-card px-4 py-2">
+      <section className="rounded-md border border-linha bg-toalha px-4 py-2">
         <RowList>
           <Row title="Pagamento" value={PAYMENT_METHOD_LABELS[visit.paymentMethod]} />
           <Row title={`Taxa da maquininha (${formatBps(visit.feeBps)})`} value={formatBRL(visit.feeCents)} />
@@ -108,9 +105,9 @@ async function VisitDetail({
       </section>
 
       {pending ? (
-        <section className="space-y-3 rounded-xl border bg-card p-4">
+        <section className="space-y-3 rounded-md border border-linha bg-toalha p-4">
           <h2 className="text-sm font-medium">Classificar esta visita</h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-navalha-texto">
             Veio do App Barber só com o total. Escolha o que foi feito para separar em Serviço, Extra e Produto.
           </p>
           {options.length > 0 && (
@@ -119,12 +116,12 @@ async function VisitDetail({
             </div>
           )}
           <details open={options.length === 0}>
-            <summary className="cursor-pointer py-2 text-sm text-muted-foreground">Escolher os itens…</summary>
+            <summary className="cursor-pointer py-2 text-sm text-navalha-texto">Escolher os itens…</summary>
             <div className="pt-2">{editor}</div>
           </details>
         </section>
       ) : (
-        <section className="rounded-xl border bg-card px-4 py-2">
+        <section className="rounded-md border border-linha bg-toalha px-4 py-2">
           <h2 className="pt-1 text-sm font-medium">Itens</h2>
           <RowList>
             {visit.items.map((item) => (
@@ -178,7 +175,7 @@ async function VisitDetail({
               {editor}
               {visit.source === "APP_BARBER" && (
                 <form action={unclassifyVisitAction.bind(null, visit.id)}>
-                  <Button type="submit" variant="ghost" className="h-11 w-full text-muted-foreground">
+                  <Button type="submit" variant="ghost" className="h-11 w-full text-navalha-texto">
                     Voltar para &quot;a classificar&quot;
                   </Button>
                 </form>
@@ -190,9 +187,9 @@ async function VisitDetail({
       )}
 
       {visit.notes && (
-        <section className="rounded-xl border bg-card p-4">
+        <section className="rounded-md border border-linha bg-toalha p-4">
           <h2 className="text-sm font-medium">Observação</h2>
-          <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">{visit.notes}</p>
+          <p className="mt-1 text-sm whitespace-pre-line text-navalha-texto">{visit.notes}</p>
         </section>
       )}
     </div>

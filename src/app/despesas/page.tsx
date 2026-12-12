@@ -11,21 +11,23 @@ import {
 } from "@/app/despesas/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { formatDayKeyBR, formatMonthLongBR, isValidMonthKey, monthKeyOf, shiftMonthKey, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { formatBRL, formatCentsForInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { getMonthExpenses, type CategoryRow, type ExpenseRow } from "@/server/expenses";
+import { fieldClass } from "@/components/ui-barber/money-field";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 
 export const metadata: Metadata = { title: "Despesas · BarberBoard" };
 
-const inputClass = "h-11 w-full rounded-lg border bg-background px-3 text-base";
-const arrow = cn(buttonVariants({ variant: "outline" }), "size-11 shrink-0 p-0");
+const inputClass = fieldClass;
+const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-talco/60 text-espuma hover:bg-espuma/10";
 
 export default function DespesasPage({ searchParams }: PageProps<"/despesas">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando as despesas…</p>}>
+    <Suspense fallback={<p className="text-sm text-navalha-texto">Carregando as despesas…</p>}>
       <Expenses searchParams={searchParams} />
     </Suspense>
   );
@@ -34,7 +36,7 @@ export default function DespesasPage({ searchParams }: PageProps<"/despesas">) {
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="text-sm text-navalha-texto">{label}</span>
       {children}
     </label>
   );
@@ -113,21 +115,23 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/despesas">
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Link href={`/despesas?mes=${shiftMonthKey(month, -1)}`} aria-label="Mês anterior" className={arrow}>
-          <ChevronLeft aria-hidden />
-        </Link>
-        <h1 className="flex-1 text-center text-base font-semibold first-letter:uppercase">Despesas · {formatMonthLongBR(month)}</h1>
-        {month < currentMonth ? (
-          <Link href={`/despesas?mes=${shiftMonthKey(month, 1)}`} aria-label="Próximo mês" className={arrow}>
-            <ChevronRight aria-hidden />
+      <ScreenTop compact title="Despesas">
+        <div className="flex items-center gap-2">
+          <Link href={`/despesas?mes=${shiftMonthKey(month, -1)}`} aria-label="Mês anterior" className={arrow}>
+            <ChevronLeft aria-hidden className="size-5" />
           </Link>
-        ) : (
-          <span aria-hidden className={cn(arrow, "pointer-events-none opacity-30")}>
-            <ChevronRight />
-          </span>
-        )}
-      </div>
+          <p className="flex-1 text-center text-lg font-semibold first-letter:uppercase">{formatMonthLongBR(month)}</p>
+          {month < currentMonth ? (
+            <Link href={`/despesas?mes=${shiftMonthKey(month, 1)}`} aria-label="Próximo mês" className={arrow}>
+              <ChevronRight aria-hidden className="size-5" />
+            </Link>
+          ) : (
+            <span aria-hidden className={cn(arrow, "pointer-events-none opacity-30")}>
+              <ChevronRight className="size-5" />
+            </span>
+          )}
+        </div>
+      </ScreenTop>
 
       {text(sp.ok) && (
         <Alert>
@@ -140,9 +144,9 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/despesas">
         </Alert>
       )}
 
-      <section className="rounded-xl border bg-card p-4">
+      <section className="rounded-md border border-linha bg-toalha p-4">
         <div className="flex items-baseline justify-between">
-          <span className="text-sm text-muted-foreground">Total do mês</span>
+          <span className="text-sm text-navalha-texto">Total do mês</span>
           <span className="text-xl font-semibold tabular-nums">{formatBRL(data.totalCents)}</span>
         </div>
         {data.byCategory.length > 0 && (
@@ -157,7 +161,7 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/despesas">
         )}
       </section>
 
-      <details className="rounded-xl border bg-card" open={data.expenses.length === 0}>
+      <details className="rounded-md border border-linha bg-toalha" open={data.expenses.length === 0}>
         <summary className="flex min-h-12 cursor-pointer items-center px-4 font-medium">+ Lançar despesa</summary>
         <form action={saveExpenseAction} className="space-y-3 border-t px-4 py-3">
           <input type="hidden" name="mes" value={month} />
@@ -169,16 +173,16 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/despesas">
       </details>
 
       {data.expenses.length === 0 ? (
-        <p className="text-center text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>
+        <p className="text-center text-sm text-navalha-texto">Nenhuma despesa neste mês.</p>
       ) : (
         <ul className="space-y-2">
           {data.expenses.map((e) => (
             <li key={e.id}>
-              <details className="rounded-xl border bg-card">
+              <details className="rounded-md border border-linha bg-toalha">
                 <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{e.description ?? e.categoryName}</span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block text-sm text-navalha-texto">
                       {formatDayKeyBR(e.dayKey)} · {e.categoryName}
                       {e.barberName && ` · ${e.barberName}`}
                     </span>
@@ -211,13 +215,13 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/despesas">
         </ul>
       )}
 
-      <details className="rounded-xl border bg-card">
+      <details className="rounded-md border border-linha bg-toalha">
         <summary className="flex min-h-12 cursor-pointer items-center px-4 text-sm font-medium">Categorias de despesa</summary>
         <div className="space-y-3 border-t px-4 py-3">
           <ul className="divide-y">
             {data.categories.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3 py-1.5">
-                <span className={cn("text-sm", !c.active && "text-muted-foreground")}>
+                <span className={cn("text-sm", !c.active && "text-navalha-texto")}>
                   {c.name} {!c.active && <Badge variant="outline">desativada</Badge>}
                 </span>
                 <form action={toggleCategoryAction.bind(null, c.id, !c.active, month)}>

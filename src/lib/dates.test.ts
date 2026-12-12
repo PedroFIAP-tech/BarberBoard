@@ -144,3 +144,10 @@ test("instantFromDayAndTime", () => {
   assert.equal(instantFromDayAndTime("2026-02-30", "10:00"), null);
   assert.equal(instantFromDayAndTime("2026-11-04", "9:00"), null);
 });
+
+test("formatDayShortBR: dia da semana e mês abreviados", async () => {
+  const { formatDayShortBR } = await import("./dates");
+  assert.equal(formatDayShortBR("2026-11-03"), "ter 3 de nov");
+  assert.equal(formatDayShortBR("2026-11-07"), "sáb 7 de nov");
+  assert.equal(formatDayShortBR("2026-12-13"), "dom 13 de dez");
+});

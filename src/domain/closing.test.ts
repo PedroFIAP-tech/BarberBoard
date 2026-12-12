@@ -88,6 +88,49 @@ describe("summarizeDay", () => {
   });
 });
 
+describe("visitas de clube e ticket por barbeiro", () => {
+  const club = (barberId = "paulo") =>
+    visit({ barberId, totalCents: 0, netCents: 0, subscriptionVisit: true, items: [{ ...corte, totalCents: 0 }] });
+
+  test("visita de clube conta em clientes, mas fica FORA do ticket médio", () => {
+    const s = summarizeDay([visit(), visit({ totalCents: 8000, netCents: 8000, items: [corte, { ...corte, totalCents: 4000 }] }), club(), club()]);
+    assert.equal(s.visitCount, 4);
+    assert.equal(s.paidVisitCount, 2);
+    assert.equal(s.clubVisitCount, 2);
+    assert.equal(s.groups.grossCents, 12000);
+    assert.equal(s.tickets.generalCents, 6000); // 12000 / 2 visitas pagas (não / 4)
+    assert.equal(s.tickets.serviceCents, 6000);
+  });
+
+  test("só visitas de clube: ticket 0, sem dividir por zero", () => {
+    const s = summarizeDay([club(), club()]);
+    assert.equal(s.visitCount, 2);
+    assert.equal(s.paidVisitCount, 0);
+    assert.equal(s.tickets.generalCents, 0);
+  });
+
+  test("visita de clube não entra nas formas de pagamento (nem na contagem)", () => {
+    const s = summarizeDay([visit({ paymentMethod: "CASH", totalCents: 4000, netCents: 4000 }), { ...club(), paymentMethod: "CASH" }]);
+    const cash = s.byPayment.find((p) => p.method === "CASH")!;
+    assert.equal(cash.count, 1);
+    assert.equal(cash.grossCents, 4000);
+    assert.equal(s.cashSalesCents, 4000);
+  });
+
+  test("ticket por barbeiro = bruto dele / visitas pagas dele", () => {
+    const s = summarizeDay([
+      visit({ barberId: "luiz" }),
+      visit({ barberId: "luiz", totalCents: 5000, netCents: 5000, items: [corte, sobrancelha] }),
+      visit({ barberId: "paulo", totalCents: 8000, netCents: 8000, items: [corte, { ...corte, totalCents: 4000 }] }),
+      club("paulo"),
+    ]);
+    const luiz = s.byBarber.find((b) => b.barberId === "luiz")!;
+    const paulo = s.byBarber.find((b) => b.barberId === "paulo")!;
+    assert.deepEqual([luiz.count, luiz.paidCount, luiz.clubCount, luiz.grossCents, luiz.ticketCents], [2, 2, 0, 9000, 4500]);
+    assert.deepEqual([paulo.count, paulo.paidCount, paulo.clubCount, paulo.grossCents, paulo.ticketCents], [2, 1, 1, 8000, 8000]);
+  });
+});
+
 describe("conferência de caixa", () => {
   test("esperado = fundo de troco + dinheiro do dia", () => {
     assert.equal(expectedCash(10000, 9000), 19000);

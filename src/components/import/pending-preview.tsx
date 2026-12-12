@@ -1,11 +1,13 @@
-import Link from "next/link";
 import { discardImportAction } from "@/app/importar/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateBR, formatDateTimeBR } from "@/lib/dates";
-import { PAYMENT_METHOD_LABELS, plural } from "@/lib/labels";
+import { plural } from "@/lib/labels";
 import { formatBRL } from "@/lib/money";
 import type { PendingImportView, Period } from "@/server/import/queries";
+import { MoneyValue } from "@/components/ui-barber/money-value";
+import { PaymentBadge } from "@/components/ui-barber/payment";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { ConfirmForm } from "./confirm-form";
 import { Row, RowList, Section, Stat } from "@/components/parts";
 
@@ -21,15 +23,11 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
 
   return (
     <div className="space-y-4">
-      <header>
-        <Link href="/importar" className="text-sm text-muted-foreground">
-          ‹ Importações
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold">Prévia da importação</h1>
-        <p className="truncate text-sm text-muted-foreground">
+      <ScreenTop compact title="Prévia da importação" back={{ href: "/importar", label: "Importações" }}>
+        <p className="truncate text-talco">
           {view.batch.fileName} · <PeriodText period={view.period} />
         </p>
-      </header>
+      </ScreenTop>
 
       <div className="grid grid-cols-2 gap-2">
         <Stat label="Visitas novas" value={summary.total.count} hint={formatBRL(summary.total.totalCents)} />
@@ -42,7 +40,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
 
       {summary.total.count > 0 && (
         <Section title="Vão entrar" count={summary.total.count}>
-          <p className="mb-2 text-xs text-muted-foreground">
+          <p className="mb-2 text-sm text-navalha-texto">
             {plural(summary.classified.count, "visita")} com itens pela regra de valor (
             {formatBRL(summary.classified.totalCents)}) · {summary.unclassified.count} a classificar depois (
             {formatBRL(summary.unclassified.totalCents)})
@@ -52,16 +50,12 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
               <Row
                 key={v.comanda}
                 title={`${formatDateTimeBR(v.performedAt)} · ${v.barberName}`}
-                value={formatBRL(v.valueCents)}
+                value={<MoneyValue cents={v.valueCents} />}
                 detail={
-                  <>
-                    {PAYMENT_METHOD_LABELS[v.paymentMethod]} ·{" "}
-                    {v.ruleLabel ?? (
-                      <Badge variant="outline" className="h-4 px-1.5 text-[0.65rem]">
-                        a classificar
-                      </Badge>
-                    )}
-                  </>
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <PaymentBadge method={v.paymentMethod} />
+                    {v.ruleLabel ?? <Badge variant="warning">a classificar</Badge>}
+                  </span>
                 }
               />
             ))}
@@ -70,7 +64,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       )}
 
       {view.openTodayByBarber.length > 0 && (
-        <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p className="px-1 text-navalha-texto">
           Em andamento hoje (ainda abertas, fecham no fim do dia):{" "}
           {view.openTodayByBarber.map((b) => `${b.name}: ${b.count}`).join(" · ")}
         </p>
@@ -78,14 +72,14 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
 
       {view.openPast.length > 0 && (
         <Section title="Pendentes de dias anteriores" count={view.openPast.length} defaultOpen tone="warning">
-          <p className="text-sm font-medium">
+          <p className="font-medium">
             {view.openPastByBarber.map((b) => `${b.name}: ${b.count}`).join(" · ")}
           </p>
-          <p className="mt-1 mb-2 text-xs text-muted-foreground">
+          <p className="mt-1 mb-2 text-sm text-navalha-texto">
             Comandas de dias anteriores ainda abertas. Finalize estas comandas no App Barber e importe de novo.
           </p>
           <details>
-            <summary className="cursor-pointer text-xs text-muted-foreground">Ver comandas</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-latao-texto underline underline-offset-4">Ver comandas</summary>
             <RowList>
               {view.openPast.map((r) => (
                 <Row
@@ -124,27 +118,30 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       )}
 
       {view.toConfirmByBarber.map((b) => (
-        <p key={b.name} className="rounded-xl border bg-card px-4 py-3 text-sm">
-          <span className="font-medium">
+        <p key={b.name} className="rounded-md border border-linha bg-toalha px-4 py-3">
+          <span className="font-semibold">
             {plural(b.count, `comanda do ${b.name}`, `comandas do ${b.name}`)} a confirmar ({formatBRL(b.totalCents)})
           </span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
+          <span className="mt-0.5 block text-sm text-navalha-texto">
             Não entram no faturamento agora: o {b.name} confirma cada uma (pagamento, clube ou &quot;não veio&quot;) no
             lançamento do dia.
           </span>
         </p>
       ))}
       {(view.confirmUpdatedCount > 0 || view.confirmCancelledCount > 0) && (
-        <p className="px-1 text-xs text-muted-foreground">
+        <p className="px-1 text-sm text-navalha-texto">
           Comandas a confirmar que mudaram no App Barber: {plural(view.confirmUpdatedCount, "atualizada", "atualizadas")} ·{" "}
           {plural(view.confirmCancelledCount, "cancelada", "canceladas")}
         </p>
       )}
 
-      <p className="px-1 text-xs text-muted-foreground">
-        Fora da importação: {plural(view.duplicateCount, "já importada", "já importadas")} ·{" "}
-        {plural(view.openFutureCount, "agendada", "agendadas")} · {plural(view.cancelledCount, "cancelada", "canceladas")}
-      </p>
+      <Section title="Fora da importação" count={view.duplicateCount + view.openFutureCount + view.cancelledCount} tone="muted">
+        <RowList>
+          <Row title="Já importadas antes" value={view.duplicateCount} />
+          <Row title="Agendadas (datas futuras)" value={view.openFutureCount} />
+          <Row title="Canceladas" value={view.cancelledCount} />
+        </RowList>
+      </Section>
 
       <ConfirmForm
         batchId={view.batch.id}
@@ -156,7 +153,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       />
 
       <form action={discardImportAction.bind(null, view.batch.id)} className="pb-2 text-center">
-        <Button type="submit" variant="ghost" className="text-muted-foreground">
+        <Button type="submit" variant="ghost" className="text-navalha-texto underline underline-offset-4">
           Descartar prévia
         </Button>
       </form>

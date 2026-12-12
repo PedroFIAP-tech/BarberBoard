@@ -11,12 +11,13 @@ import { plural } from "@/lib/labels";
 import { formatBRL } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { listRules } from "@/server/rules";
+import { ScreenTop } from "@/components/ui-barber/screen-top";
 
 export const metadata: Metadata = { title: "Regras de valor · BarberBoard" };
 
 export default function RegrasPage({ searchParams }: PageProps<"/regras">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Carregando…</p>}>
+    <Suspense fallback={<p className="text-sm text-navalha-texto">Carregando…</p>}>
       <Rules searchParams={searchParams} />
     </Suspense>
   );
@@ -30,21 +31,15 @@ async function Rules({ searchParams }: { searchParams: PageProps<"/regras">["sea
 
   return (
     <div className="space-y-4">
-      <header className="space-y-1">
-        <Link href="/classificar" className="text-sm text-muted-foreground">
-          ‹ Classificar
-        </Link>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-xl font-semibold">Regras de valor</h1>
-          <Link href="/regras/nova" className={buttonVariants({ className: "h-11 shrink-0" })}>
-            Nova regra
-          </Link>
-        </div>
-        <p className="text-sm text-muted-foreground">
+      <ScreenTop compact title="Regras de valor" back={{ href: "/classificar", label: "Classificar" }}>
+        <p className="text-talco">
           Comanda de R$ X no App Barber = estes itens. Valor com uma regra ativa entra classificado na importação; sem
           regra (ou com mais de uma), fica a classificar.
         </p>
-      </header>
+      </ScreenTop>
+      <Link href="/regras/nova" className={buttonVariants({ className: "w-full" })}>
+        Nova regra
+      </Link>
 
       {typeof salva === "string" && (
         <Alert>
@@ -64,12 +59,12 @@ async function Rules({ searchParams }: { searchParams: PageProps<"/regras">["sea
 
       <ul className="space-y-2">
         {rules.map((r) => (
-          <li key={r.id} className={cn("space-y-2 rounded-xl border bg-card p-4", !r.active && "opacity-60", salva === r.id && "ring-2 ring-ring/40")}>
+          <li key={r.id} className={cn("space-y-2 rounded-md border border-linha bg-toalha p-4", !r.active && "opacity-60", salva === r.id && "ring-2 ring-ring/40")}>
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-semibold tabular-nums">{formatBRL(r.amountCents)}</span>
               <span className="min-w-0 truncate text-sm">{r.label}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{r.itemsText}</p>
+            <p className="text-sm text-navalha-texto">{r.itemsText}</p>
             <div className="flex flex-wrap gap-1.5">
               {!r.active && <Badge variant="outline">desativada</Badge>}
               {r.active && r.sameAmountActiveCount > 0 && (

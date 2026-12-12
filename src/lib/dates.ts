@@ -163,3 +163,12 @@ export function instantFromDayAndTime(dayKey: string, time: string): Date | null
   const [y, m, d] = dayKey.split("-");
   return parseDateTimeBR(`${d}/${m}/${y} ${time}`);
 }
+
+const WEEKDAY_SHORT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "2026-11-03" → "ter 3 de nov". */
+export function formatDayShortBR(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const month = format(new TZDate(y, m - 1, d, 12, 0, 0, 0, TZ), "MMM", { locale: ptBR });
+  return `${WEEKDAY_SHORT[weekdayOfDayKey(key)]} ${d} de ${month}`;
+}

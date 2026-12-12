@@ -116,3 +116,20 @@ export async function updateRule(db: PrismaClient, id: string, data: RuleData): 
 export async function setRuleActive(db: Db, id: string, active: boolean) {
   await db.priceRule.update({ where: { id }, data: { active } });
 }
+
+/** Regras ativas no formato do domínio (para sugerir itens pelo valor). */
+export async function activeRuleInputs(db: Db) {
+  const rules = await db.priceRule.findMany({
+    where: { active: true },
+    orderBy: [{ sortOrder: "asc" }, { amountCents: "asc" }],
+    include: { items: { orderBy: { sortOrder: "asc" } } },
+  });
+  return rules.map((r) => ({
+    id: r.id,
+    label: r.label,
+    amountCents: r.amountCents,
+    active: r.active,
+    sortOrder: r.sortOrder,
+    items: r.items.map((i) => ({ serviceId: i.serviceId, productId: i.productId, quantity: i.quantity, unitPriceCents: i.unitPriceCents })),
+  }));
+}
