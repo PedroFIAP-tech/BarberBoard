@@ -204,9 +204,9 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
   - [x] Fase 2: visual (preto e branco, Barlow Condensed em caixa alta, barra de baixo)
   - [x] Fase 3: visão do cliente e agendamento (Supabase Auth: Google e código por telefone)
   - [x] Fase 4: Agenda, Comanda e Caixa
-  - [ ] Fase 5: Números, Metas, Mês a mês e exportação .xlsx
+  - [x] Fase 5: Números, Metas, Mês a mês e exportação .xlsx
   - [ ] Fase 6: telas de entrada (despesas, catálogo, horários, taxas, clube, clientes) e Mais
-- [ ] Etapa 6: Dashboard (/dashboard): substituída pelos Números da fase 5
+- [x] Etapa 6: Dashboard (/dashboard): substituída pelos Números da fase 5 (/b/numeros)
 - [ ] Etapa 7: Login (obrigatório antes de produção)
 - [ ] Etapa 8: Produção (Supabase de produção, Vercel, PWA, backup)
 

@@ -97,9 +97,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -351,10 +351,21 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Comandas a confirmar do dia aparecem num aviso latão à parte ("Paulo tem X comandas do App Barber para
   confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/b/lancar?dia=…`).
 
-### Dashboard (`/dashboard`, Etapa 6, ainda não implementado)
-- Planejado em `domain/periods.ts`: resumo do período, comparativo com os mesmos dias do mês anterior,
-  média dos últimos N meses, rankings e mapa de dias × horários. Ver PLANO-MVP.md.
-- O mapa de dias × horários exclui visitas com `performedAtApproximate = true`; os totais as incluem.
+### Números, Metas e Mês a mês (`/b/numeros`, `/b/metas`, `/b/mes-a-mes`)
+- `/b/numeros?periodo=dia|semana|mes|ano&data=&recorte=unidade|<barberId>`: `server/numbers.loadPeriodDataset`
+  lê o intervalo uma vez (comandas CLOSED pelo dia de `performedAt` em Brasília, mensalidades por
+  `paidAt`, despesas, Horários e bloqueios); `domain/period-indicators.indicatorsInRange` recorta
+  período, comparação, barbeiro e mês e chama `indicators.computeIndicators`.
+- Comparação: com o período em andamento, usa os mesmos dias do anterior ("20% a mais que novembro até o
+  dia 12"); o Dia compara com o mesmo dia da semana anterior (segunda é fechada).
+- Ocupação = atendido dentro de (faixas − folgas/bloqueios), só até hoje; meses passados usam os
+  Horários de hoje (não há histórico de horários).
+- Metas (`server/goals`): Goal com upsert por barbeiro + mês; dias de trabalho pelos Horários menos as
+  folgas que cobrem o dia; Unidade = soma; o Serviço da Unidade inclui a Recorrência. Editar e copiar do
+  mês anterior: só o dono.
+- Mês a mês: `monthly.monthlyTable` (média só dos meses fechados), sem os meses vazios do começo.
+- Exportação: GET `/b/numeros/exportar` (route handler, só OWNER; 401/403), exceljs com 3 abas
+  (Indicadores, Mês a mês, Comandas), sem dados de cliente, moeda `"R$" #,##0.00`.
 
 ## 7. Interface e tokens ("Barbearia PH", preto e branco)
 
@@ -423,6 +434,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | Cortes usados do clube contados, não guardados | Um contador gravado divergiria ao desfazer comanda; a contagem das comandas de clube no ciclo nunca diverge. |
 | Agendamento sem conta por chave no aparelho | O banco guarda só o hash; o cookie httpOnly guarda as chaves. Quem não tem conta vê e muda só os horários daquele aparelho, sem senha e sem cadastro. |
 | DevAuth travado pelo banco local | Prints e testes de ponta a ponta precisam de sessão sem o Supabase; a trava (variável + banco local + fora da Vercel) impede que um deploy aceite o cookie. |
+| Exportação por route handler | Download direto com Content-Disposition; uma Server Action não devolve arquivo. |
 | Seed só em banco local | O seed apaga tudo e grava dados fictícios: recusa qualquer host que não seja local (Supabase, produção). |
 | Formulários por Server Action, retorno pela URL ou `useActionState` | Funcionam sem JavaScript e permitem testar as telas por HTTP, sem navegador. |
 | `allowedOrigins` só dentro do Codespace | O proxy do Codespace reescreve o Origin para `localhost:3000`; fora do Codespace a proteção CSRF padrão continua. |
