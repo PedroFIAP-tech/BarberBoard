@@ -16,7 +16,8 @@ OUT="${SHOTS_OUT:-screenshots}"
 SERVER_PID=""
 
 cleanup() {
-  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" >/dev/null 2>&1 || true
+  # O pnpm exec deixa o next-server como filho: encerra o grupo inteiro do servidor.
+  [ -n "$SERVER_PID" ] && kill -- -"$SERVER_PID" >/dev/null 2>&1 || true
   docker stop "$NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -29,14 +30,18 @@ done
 
 # As variáveis daqui têm precedência sobre o .env (dotenv e Next não sobrescrevem o que já existe).
 export DATABASE_URL="$URL" DIRECT_URL="$URL"
+# DevAuth: sessão fictícia por cookie (só liga com banco local; ver src/server/auth/dev-auth.ts).
+export BARBERBOARD_DEV_AUTH=1
 pnpm exec prisma migrate deploy
 SEED_ALLOW_RESET=true pnpm exec tsx prisma/seed.ts >/dev/null
 
 pnpm build
-pnpm exec next start -p "$APP_PORT" >/dev/null 2>&1 &
+# Porta ocupada (servidor esquecido de outra rodada) daria prints de um build antigo.
+if curl -s -o /dev/null "http://localhost:${APP_PORT}/"; then echo "A porta ${APP_PORT} já está em uso." >&2; exit 1; fi
+setsid pnpm exec next start -p "$APP_PORT" >/dev/null 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 60); do
-  curl -sf -o /dev/null "http://localhost:${APP_PORT}/b/caixa" && break
+  curl -sf -o /dev/null "http://localhost:${APP_PORT}/" && break
   sleep 1
 done
 

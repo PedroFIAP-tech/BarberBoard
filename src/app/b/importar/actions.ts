@@ -1,9 +1,10 @@
 "use server";
 
 // Server Actions da importação. Ficam finas: validam a entrada, chamam o serviço e redirecionam.
-// TODO(login): verificar a sessão em cada action antes do deploy de produção.
+// Cada action verifica a sessão (requireStaff/requireOwner).
 // Erros inesperados vão para o log só pelo nome/código (ver src/lib/log.ts).
 
+import { requireStaff } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -25,6 +26,7 @@ const logUnexpected = (where: string, error: unknown) => logActionError("importa
 const batchIdOk = (id: unknown): id is string => typeof id === "string" && /^[a-z0-9]{1,64}$/i.test(id);
 
 export async function uploadImportAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireStaff();
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Escolha o arquivo .xlsx exportado do App Barber." };
@@ -49,6 +51,7 @@ export async function uploadImportAction(_prev: ActionState, formData: FormData)
 }
 
 export async function confirmImportAction(batchId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireStaff();
   if (!batchIdOk(batchId)) return { error: "Importação inválida." };
   try {
     await confirmImport(getDb(), { batchId, now: new Date(), reviewChoices: parseReviewChoices(formData.entries()) });
@@ -62,6 +65,7 @@ export async function confirmImportAction(batchId: string, _prev: ActionState, f
 }
 
 export async function discardImportAction(batchId: string): Promise<void> {
+  await requireStaff();
   if (batchIdOk(batchId)) await discardImport(getDb(), batchId);
   redirect("/b/importar");
 }

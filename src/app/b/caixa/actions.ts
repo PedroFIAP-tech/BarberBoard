@@ -1,7 +1,8 @@
 "use server";
 
-// Server Actions do fechamento. TODO(login): verificar a sessão antes do deploy de produção.
+// Server Actions do fechamento. Cada action verifica a sessão (requireStaff).
 
+import { requireStaff } from "@/server/auth/session";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isValidDayKey } from "@/lib/dates";
@@ -24,6 +25,7 @@ const text = (formData: FormData, name: string) => {
 };
 
 export async function saveCashClosingAction(dayKey: string, _prev: CashActionState, formData: FormData): Promise<CashActionState> {
+  await requireStaff();
   if (!isValidDayKey(dayKey)) return { error: "Dia inválido." };
 
   const parsed = cashSchema.safeParse({

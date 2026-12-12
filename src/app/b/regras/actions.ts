@@ -1,7 +1,8 @@
 "use server";
 
-// Regras de valor. TODO(login): verificar a sessão antes do deploy de produção.
+// Regras de valor. Cada action verifica a sessão (requireOwner).
 
+import { requireOwner } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -22,6 +23,7 @@ const ruleSchema = z.object({
 });
 
 export async function saveRuleAction(ruleId: string | null, _prev: RuleActionState, formData: FormData): Promise<RuleActionState> {
+  await requireOwner();
   if (ruleId !== null && !isId(ruleId)) return { error: "Regra inválida." };
   const parsed = ruleSchema.safeParse({
     label: formText(formData, "label"),
@@ -44,6 +46,7 @@ export async function saveRuleAction(ruleId: string | null, _prev: RuleActionSta
 }
 
 export async function toggleRuleAction(ruleId: string, active: boolean) {
+  await requireOwner();
   if (isId(ruleId)) {
     try {
       await setRuleActive(getDb(), ruleId, active);
@@ -56,6 +59,7 @@ export async function toggleRuleAction(ruleId: string, active: boolean) {
 }
 
 export async function applyRuleToPendingAction(ruleId: string) {
+  await requireOwner();
   let count = 0;
   let error: string | null = null;
   if (isId(ruleId)) {

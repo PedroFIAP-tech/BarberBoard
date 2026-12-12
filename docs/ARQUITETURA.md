@@ -82,7 +82,7 @@ scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Pla
 docs/                ARQUITETURA.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
 src/
   app/               rotas e Server Actions: (cliente)/ = visão do cliente na raiz; b/ = visão do barbeiro
-  components/        componentes de tela, por área: closing/, classify/, import/, items/, launch/, nav/;
+  components/        componentes de tela, por área: client/ (visão do cliente), closing/, classify/, import/, items/, launch/, nav/;
                      ui-barber/ = peças visuais do "Balcão" (sem regra de negócio); ui/ = shadcn
                      remapeado para os tokens; parts.tsx e route-error.tsx = peças comuns
   domain/            cálculos e regras puras (sem Prisma, sem React, sem I/O)
@@ -274,6 +274,46 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   CLASSIFIED. Só visita MANUAL pode ser editada por inteiro ou excluída (a importada voltaria na
   próxima importação). Aceita `?dia=` e `?barbeiro=` (vindo do Lançar).
 
+### Agendar (cliente: `/agendar` → `/agendar/confirmar` → `/agendar/pronto`)
+- Tudo pela URL (`?servico=&barbeiro=&dia=&hora=`; `?remarcar=<id>` para remarcar): funciona por link.
+- `server/booking.ts` `getBookingPicker`: os dias vêm de `server/shop.ts` `openRangesByDay` (faixas − folgas −
+  bloqueios; dia aberto = há trecho em que o serviço cabe), até `ShopSettings.bookingHorizonDays`; os
+  horários, de `server/availability.ts` `freeSlotsByBarber` (passo `slotIntervalMin`). "Tanto faz" =
+  `domain/availability.anyBarberSlots`, com o barbeiro menos ocupado primeiro.
+- `createBooking` revalida o horário, faz o upsert do `Customer` pelo WhatsApp (o nome já cadastrado não
+  muda; origin BOOKING) e cria o `Booking` (preço e duração congelados, CLIENT_APP, `requestId`) numa
+  transação. A EXCLUDE (23P01) vira "Esse horário acabou de ser ocupado. Escolha outro." Toque duplo
+  (mesmo `requestId` e mesma chave/conta) devolve o mesmo agendamento, inclusive em paralelo.
+- **Sem conta**: a tela Confirmar gera (depois de `connection()`, nunca no cache) o `requestId` e uma chave
+  aleatória; o banco guarda só `sha256(chave)` em `accessTokenHash` e a chave vai para o cookie httpOnly
+  `bb_horarios` (até 40 chaves, 400 dias) — `server/booking-access.ts`.
+- **Meus horários**: agendamentos das chaves do aparelho OU do `customerId` da sessão CLIENT. Remarcar e
+  cancelar exigem esse acesso e status SCHEDULED antes do início (`domain/booking-rules`). Remarcar
+  ignora o próprio horário na disponibilidade e só grava se o agendamento não mudou desde a leitura.
+
+### Login (`/entrar`, `/auth/callback`, `/sair`)
+- Sessão: `server/auth/session.ts` (`getSession`, `requireStaff`, `requireOwner`). Toda página e action de
+  `/b` chama `requireStaff`/`requireOwner`; o layout de `/b` também. O `src/proxy.ts` renova a sessão do
+  Supabase e manda para `/entrar` quem abre `/b` sem cookie de sessão (só atalho).
+- Google (`signInWithOAuth`, volta em `/auth/callback`, que faz `exchangeCodeForSession`) ou código por
+  telefone sem senha (`signInWithOtp` + `verifyOtp` type sms; o telefone digitado fica num cookie curto,
+  nunca na URL). Os dois passam por `server/auth/link-profile.ts`: cria ou liga o `Profile` CLIENT a um
+  `Customer` (pelo telefone; no Google, cliente sem WhatsApp), **nunca rebaixa BARBER/OWNER**, e se o
+  WhatsApp já é de outra conta cria um cadastro sem WhatsApp (sem mesclar).
+- Depois do login: staff vai para `/b/agenda`, cliente para `/meus-horarios` (ou um `?volta=` seguro).
+- Send SMS Hook (`/api/auth/otp-hook`): assinatura Standard Webhooks (HMAC-SHA256 de
+  `id.timestamp.corpo`, tolerância de 5 min; segredo `SUPABASE_SMS_HOOK_SECRET="v1,whsec_..."`) e a
+  interface `OtpSender`: `ConsoleOtpSender` só fora de produção e da Vercel (loga só os 2 últimos
+  dígitos), `NotConfiguredOtpSender` nos demais até a escolha do canal (WhatsApp ou SMS).
+- **DevAuth** (`server/auth/dev-auth.ts`): cookie `bb_dev_session` com o uuid de um perfil fictício do seed
+  (`dev-users.ts`: Paulo OWNER, Luiz BARBER, um cliente assinante). Liga só com `BARBERBOARD_DEV_AUTH=1`
+  **e** banco local **e** fora da Vercel (o `next start` dos prints roda com NODE_ENV=production, por isso
+  a trava é o banco, não o NODE_ENV). `/entrar` mostra os botões só nesse caso.
+- **Configurar no painel do Supabase (dono)**: Auth → Providers: Google (client id/secret do Google
+  Cloud) e Phone; Auth → URL Configuration: Site URL e Redirect URL `https://<app>/auth/callback`;
+  Auth → Hooks → Send SMS: `https://<app>/api/auth/otp-hook` e o segredo em `SUPABASE_SMS_HOOK_SECRET` na
+  Vercel. Sem `NEXT_PUBLIC_SUPABASE_URL/PUBLISHABLE_KEY`, os botões de login aparecem desligados.
+
 ### Fechamento do dia (`/b/caixa`; antes /fechamento)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
 - `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket (bruto /
@@ -354,6 +394,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | Sobreposição de agendamento impedida no banco (EXCLUDE com btree_gist) | Dois clientes agendando o mesmo horário ao mesmo tempo: o segundo é recusado pelo Postgres, sem depender de lock no código. |
 | Pagamentos da comanda numa tabela própria, com backfill | Uma comanda pode ser paga em 2 formas. As visitas antigas ganharam 1 pagamento cada; os relatórios leem dos pagamentos. As colunas antigas continuam até a fase 4 (transição sem quebrar os fluxos atuais). |
 | Cortes usados do clube contados, não guardados | Um contador gravado divergiria ao desfazer comanda; a contagem das comandas de clube no ciclo nunca diverge. |
+| Agendamento sem conta por chave no aparelho | O banco guarda só o hash; o cookie httpOnly guarda as chaves. Quem não tem conta vê e muda só os horários daquele aparelho, sem senha e sem cadastro. |
+| DevAuth travado pelo banco local | Prints e testes de ponta a ponta precisam de sessão sem o Supabase; a trava (variável + banco local + fora da Vercel) impede que um deploy aceite o cookie. |
 | Seed só em banco local | O seed apaga tudo e grava dados fictícios: recusa qualquer host que não seja local (Supabase, produção). |
 | Formulários por Server Action, retorno pela URL ou `useActionState` | Funcionam sem JavaScript e permitem testar as telas por HTTP, sem navegador. |
 | `allowedOrigins` só dentro do Codespace | O proxy do Codespace reescreve o Origin para `localhost:3000`; fora do Codespace a proteção CSRF padrão continua. |
@@ -364,7 +406,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 |---|---|---|
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
 | `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
-| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: Fechamento, Lançar, Classificar e Importar em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
+| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
 
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
   para o Supabase).

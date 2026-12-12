@@ -177,6 +177,10 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   produto nunca é despesa.
 - Despesa em dinheiro abate o "Deveria ter" da gaveta do dia. Comissão exige barbeiro. Comprovante
   opcional no bucket privado "receipts".
+- Sem conta, os agendamentos ficam ligados ao aparelho por uma chave (o banco guarda só o hash). Mesmo
+  WhatsApp = mesmo cliente (o nome já cadastrado não muda).
+- Login: Google ou código por telefone, sem senha; barbeiro e dono usam o mesmo login e o papel nunca é
+  rebaixado. DevAuth (login fictício) só no ambiente local.
 - Taxa de crédito parcelado (2x a 12x), cada parcela com a sua taxa.
 - Recorrência e despesas só existem na Unidade: no recorte por barbeiro, Recorrência = 0 e não há lucro.
 
@@ -198,7 +202,7 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
 - [ ] Ecossistema (docs/PLANO-ECOSSISTEMA.md), em fases na branch `ecossistema`:
   - [x] Fase 1: modelo de dados, papéis, RLS e domain (indicadores, metas, clube)
   - [x] Fase 2: visual (preto e branco, Barlow Condensed em caixa alta, barra de baixo)
-  - [ ] Fase 3: visão do cliente e agendamento (Supabase Auth: Google e código por telefone)
+  - [x] Fase 3: visão do cliente e agendamento (Supabase Auth: Google e código por telefone)
   - [ ] Fase 4: Agenda, Comanda e Caixa
   - [ ] Fase 5: Números, Metas, Mês a mês e exportação .xlsx
   - [ ] Fase 6: telas de entrada (despesas, catálogo, horários, taxas, clube, clientes) e Mais

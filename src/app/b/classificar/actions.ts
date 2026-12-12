@@ -1,8 +1,9 @@
 "use server";
 
 // Classificar com um toque: uma visita ou todas as de um valor.
-// TODO(login): verificar a sessão antes do deploy de produção.
+// Cada action verifica a sessão (requireStaff).
 
+import { requireStaff } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -24,6 +25,7 @@ function fail(error: unknown, returnTo: string): never {
 
 /** Uma visita: aplica a regra ou o serviço escolhido. */
 export async function classifyOneAction(formData: FormData) {
+  await requireStaff();
   const appointmentId = formText(formData, "appointmentId");
   const option = parseOption(formText(formData, "option"));
   const returnTo = safeReturnPath(formText(formData, "returnTo"), "/b/classificar");
@@ -42,6 +44,7 @@ export async function classifyOneAction(formData: FormData) {
 
 /** Todas as visitas a classificar de um valor, com a mesma opção. */
 export async function classifyAllAction(formData: FormData) {
+  await requireStaff();
   const amountCents = Number(formText(formData, "amountCents"));
   const option = parseOption(formText(formData, "option"));
   if (!Number.isInteger(amountCents) || amountCents < 0 || !option) fail(new VisitItemsError("Escolha inválida."), "/b/classificar");

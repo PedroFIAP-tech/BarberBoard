@@ -1,7 +1,8 @@
 "use server";
 
-// Despesas. TODO(login): verificar a sessão antes do deploy de produção.
+// Despesas. Cada action verifica a sessão (requireOwner).
 
+import { requireOwner } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isValidMonthKey, monthKeyOf } from "@/lib/dates";
@@ -23,6 +24,7 @@ function failure(error: unknown, where: string): string {
 }
 
 export async function saveExpenseAction(formData: FormData) {
+  await requireOwner();
   const id = formText(formData, "id") || null;
   const month = formText(formData, "mes");
   if (id !== null && !isId(id)) back(month, { erro: "Despesa inválida." });
@@ -48,6 +50,7 @@ export async function saveExpenseAction(formData: FormData) {
 }
 
 export async function deleteExpenseAction(id: string, month: string) {
+  await requireOwner();
   let params: Record<string, string> = { ok: "Despesa excluída." };
   if (isId(id)) {
     try {
@@ -61,6 +64,7 @@ export async function deleteExpenseAction(id: string, month: string) {
 }
 
 export async function createCategoryAction(formData: FormData) {
+  await requireOwner();
   const month = formText(formData, "mes");
   const parsed = categorySchema.safeParse({ name: formText(formData, "name") });
   if (!parsed.success) back(month, { erro: parsed.error.issues[0]?.message ?? "Nome inválido." });
@@ -74,6 +78,7 @@ export async function createCategoryAction(formData: FormData) {
 }
 
 export async function toggleCategoryAction(id: string, active: boolean, month: string) {
+  await requireOwner();
   let params: Record<string, string> = { ok: active ? "Categoria reativada." : "Categoria desativada (as despesas antigas continuam)." };
   if (isId(id)) {
     try {

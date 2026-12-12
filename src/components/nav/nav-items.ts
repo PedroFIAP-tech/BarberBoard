@@ -15,9 +15,9 @@ export type NavItem = {
 /** Visão do cliente: Barbearia · Agendar · Meus horários · Conta. */
 export const CLIENT_NAV: NavItem[] = [
   { href: "/", label: "Barbearia", icon: House, ready: true, also: ["/clube"] },
-  { href: "/agendar", label: "Agendar", icon: CirclePlus, ready: false },
-  { href: "/meus-horarios", label: "Meus horários", icon: CalendarDays, ready: false },
-  { href: "/conta", label: "Conta", icon: UserRound, ready: false, also: ["/entrar"] },
+  { href: "/agendar", label: "Agendar", icon: CirclePlus, ready: true },
+  { href: "/meus-horarios", label: "Meus horários", icon: CalendarDays, ready: true },
+  { href: "/conta", label: "Conta", icon: UserRound, ready: true, also: ["/entrar"] },
 ];
 
 /** Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. */

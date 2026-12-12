@@ -1,8 +1,9 @@
 "use server";
 
-// Catálogo: serviços, produtos e taxas. TODO(login): verificar a sessão antes do deploy de produção.
+// Catálogo: serviços, produtos e taxas. Cada action verifica a sessão (requireOwner).
 // O retorno vai pela URL (?ok=, ?erro=, ?aviso=), então a tela pode ser 100% Server Component.
 
+import { requireOwner } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
@@ -29,6 +30,7 @@ const rulesWarning = (what: string, rules: string[]) =>
     : `Atenção: ${rules.length === 1 ? "a regra" : "as regras"} ${rules.map((r) => `"${r}"`).join(", ")} ainda ${rules.length === 1 ? "usa" : "usam"} este ${what}. Revise em Regras de valor.`;
 
 export async function saveServiceAction(formData: FormData) {
+  await requireOwner();
   const id = formText(formData, "id") || null;
   if (id !== null && !isId(id)) back("servicos", { erro: "Serviço inválido." });
   const parsed = serviceSchema.safeParse({
@@ -51,6 +53,7 @@ export async function saveServiceAction(formData: FormData) {
 }
 
 export async function toggleServiceAction(id: string, active: boolean) {
+  await requireOwner();
   let params: Record<string, string> = {};
   if (isId(id)) {
     try {
@@ -66,6 +69,7 @@ export async function toggleServiceAction(id: string, active: boolean) {
 }
 
 export async function saveProductAction(formData: FormData) {
+  await requireOwner();
   const id = formText(formData, "id") || null;
   if (id !== null && !isId(id)) back("produtos", { erro: "Produto inválido." });
   const parsed = productSchema.safeParse({
@@ -86,6 +90,7 @@ export async function saveProductAction(formData: FormData) {
 }
 
 export async function toggleProductAction(id: string, active: boolean) {
+  await requireOwner();
   let params: Record<string, string> = {};
   if (isId(id)) {
     try {
@@ -101,6 +106,7 @@ export async function toggleProductAction(id: string, active: boolean) {
 }
 
 export async function saveFeeAction(formData: FormData) {
+  await requireOwner();
   const parsed = feeSchema.safeParse({ method: formText(formData, "method"), percent: formText(formData, "percent") });
   if (!parsed.success) back("taxas", { erro: parsed.error.issues[0]?.message ?? "Taxa inválida." });
 

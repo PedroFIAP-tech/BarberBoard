@@ -2,8 +2,9 @@
 
 // Server Actions da tela Lançar. Chamadas pelo cliente com objetos (não formulários): tudo passa
 // pelos schemas de src/schemas/launch.ts. Devolvem o texto do toast e o que "Desfazer" precisa.
-// TODO(login): verificar a sessão antes do deploy de produção.
+// Cada action verifica a sessão (requireStaff).
 
+import { requireStaff } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { launchedMessage } from "@/domain/quick-launch";
 import { instantFromDayAndTime, toDayKeyBR } from "@/lib/dates";
@@ -26,6 +27,7 @@ function known(error: unknown): string | null {
 
 /** Confirma uma ou várias comandas a confirmar: forma de pagamento, Clube ou "não veio". */
 export async function confirmAction(input: ConfirmInput): Promise<LaunchActionResult> {
+  await requireStaff();
   const parsed = confirmSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Confira a escolha.");
   const { ids, choice } = parsed.data;
@@ -60,6 +62,7 @@ export async function confirmAction(input: ConfirmInput): Promise<LaunchActionRe
 
 /** Cliente sem agendamento: serviço + pagamento = visita MANUAL. */
 export async function quickLaunchAction(input: QuickLaunchInput): Promise<LaunchActionResult> {
+  await requireStaff();
   const parsed = quickLaunchSchema.safeParse(input);
   if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Confira o lançamento.");
   const { requestId, barberId, option, payment, dayKey, time } = parsed.data;
@@ -95,6 +98,7 @@ export async function quickLaunchAction(input: QuickLaunchInput): Promise<Launch
 
 /** Desfazer: apaga a visita criada no lançamento rápido ou volta a comanda para "a confirmar". */
 export async function undoAction(input: UndoInput): Promise<LaunchActionResult> {
+  await requireStaff();
   const parsed = undoSchema.safeParse(input);
   if (!parsed.success) return fail("Nada para desfazer.");
   try {

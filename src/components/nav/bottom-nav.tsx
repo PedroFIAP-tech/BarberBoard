@@ -53,7 +53,7 @@ export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathn
                   <Icon aria-hidden strokeWidth={2} className="size-6" />
                   <Counter count={badges?.[item.href]} />
                 </span>
-                {item.label}
+                <span className="whitespace-nowrap">{item.label}</span>
               </Link>
             </li>
           );

@@ -1,8 +1,9 @@
 "use server";
 
 // Visitas: corrigir itens, lançar/editar/excluir visita manual.
-// TODO(login): verificar a sessão antes do deploy de produção.
+// Cada action verifica a sessão (requireStaff).
 
+import { requireStaff } from "@/server/auth/session";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { instantFromDayAndTime } from "@/lib/dates";
@@ -18,6 +19,7 @@ import { createManualVisit, deleteManualVisit, updateManualVisit, type ManualVis
 export type ItemsActionState = { error: string | null };
 
 export async function saveVisitItemsAction(appointmentId: string, _prev: ItemsActionState, formData: FormData): Promise<ItemsActionState> {
+  await requireStaff();
   if (!isId(appointmentId)) return { error: "Visita inválida." };
   const items = itemsJsonSchema.safeParse(formText(formData, "items"));
   if (!items.success) return { error: items.error.issues[0]?.message ?? "Confira os itens." };
@@ -42,6 +44,7 @@ export async function saveVisitItemsAction(appointmentId: string, _prev: ItemsAc
 }
 
 export async function unclassifyVisitAction(appointmentId: string) {
+  await requireStaff();
   if (isId(appointmentId)) {
     try {
       await unclassifyVisit(getDb(), appointmentId);
@@ -76,6 +79,7 @@ function parseManualVisit(formData: FormData): ParsedVisit {
 }
 
 export async function createManualVisitAction(_prev: ManualVisitActionState, formData: FormData): Promise<ManualVisitActionState> {
+  await requireStaff();
   const parsed = parseManualVisit(formData);
   if (!parsed.ok) return { error: parsed.error };
   try {
@@ -90,6 +94,7 @@ export async function createManualVisitAction(_prev: ManualVisitActionState, for
 }
 
 export async function updateManualVisitAction(id: string, _prev: ManualVisitActionState, formData: FormData): Promise<ManualVisitActionState> {
+  await requireStaff();
   if (!isId(id)) return { error: "Visita inválida." };
   const parsed = parseManualVisit(formData);
   if (!parsed.ok) return { error: parsed.error };
@@ -105,6 +110,7 @@ export async function updateManualVisitAction(id: string, _prev: ManualVisitActi
 }
 
 export async function deleteManualVisitAction(id: string, dayKey: string) {
+  await requireStaff();
   let error: string | null = null;
   if (isId(id)) {
     try {

@@ -35,6 +35,8 @@ import {
 } from "../src/domain/reports";
 import { TZ, inBR, toDayKeyBR, toDbDate } from "../src/lib/dates";
 import { formatBRL } from "../src/lib/money";
+import { DEV_USERS } from "../src/server/auth/dev-users";
+import { seedClienteExtra } from "./seed-extra/cliente";
 
 // ─── Trava de segurança ─────────────────────────────────────────────────────
 
@@ -604,11 +606,27 @@ async function main() {
         });
       }
 
-      // Agenda: amanhã e depois (quando a barbearia abre), alguns horários marcados sem sobreposição.
+      // Usuários fictícios do DevAuth (src/server/auth/dev-users.ts): Paulo dono, Luiz barbeiro e
+      // um cliente assinante em dia. No Postgres de teste existe a imitação de auth.users (FK).
+      const hasAuthUsers = await tx.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('auth.users') IS NOT NULL AS ok`;
+      if (hasAuthUsers[0]?.ok) {
+        for (const user of Object.values(DEV_USERS)) {
+          await tx.$executeRawUnsafe(`INSERT INTO auth.users (id) VALUES ('${user.id}'::uuid) ON CONFLICT DO NOTHING`);
+        }
+      }
+      await tx.profile.createMany({
+        data: [
+          { id: DEV_USERS.paulo.id, role: "OWNER", barberId: paulo.id },
+          { id: DEV_USERS.luiz.id, role: "BARBER", barberId: luiz.id },
+          { id: DEV_USERS.cliente.id, role: "CLIENT", customerId: customers[4].id },
+        ],
+      });
+
+      // Agenda: hoje e os próximos dias (quando a barbearia abre), horários marcados sem sobreposição.
       const bookable = await tx.service.findMany({ where: { name: { in: ["Corte", "Corte e sobrancelha", "Corte e barba"] } } });
       const bookingRows: Prisma.BookingCreateManyInput[] = [];
       let customerIndex = 6;
-      for (let d = 1; d <= 3; d++) {
+      for (let d = 0; d <= 3; d++) {
         const day = addDays(today, d);
         if (!WORK_WEEKDAYS.includes(getDay(inBR(day)))) continue;
         for (const barber of [luiz, paulo]) {
@@ -632,6 +650,8 @@ async function main() {
       }
       await tx.booking.createMany({ data: bookingRows });
 
+      // Histórico e próximo horário do cliente do DevAuth (fase 3).
+      await seedClienteExtra(tx, { customerId: customers[4].id, barberIds: [paulo.id, luiz.id], todayKey });
       // Metas do mês corrente (fictícias).
       const monthStart = toDbDate(`${todayKey.slice(0, 7)}-01`);
       await tx.goal.createMany({
