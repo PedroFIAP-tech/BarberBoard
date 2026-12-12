@@ -14,7 +14,7 @@ export type NavItem = {
 /** Barra principal: Fechamento · Lançar · Classificar · Importar (+ "Mais"). */
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/fechamento", label: "Fechamento", icon: Calculator, ready: true },
-  { href: "/lancar", label: "Lançar", icon: SquarePen, ready: false },
+  { href: "/lancar", label: "Lançar", icon: SquarePen, ready: true },
   { href: "/classificar", label: "Classificar", icon: ListChecks, ready: true },
   { href: "/importar", label: "Importar", icon: Upload, ready: true },
 ];

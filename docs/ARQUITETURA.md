@@ -17,9 +17,9 @@ As visitas têm duas fontes:
   Como o arquivo só traz o total, a visita entra com itens pela regra de valor ou fica "a classificar".
 - **Comandas a confirmar** (Paulo, que nunca fecha comanda no App Barber): as comandas dele vêm na
   mesma importação, mas viram `PendingConfirmation`, não visita. Ele confirma cada uma (pagamento,
-  clube ou "não veio") na tela Lançar (Parte B); só então nasce o `Appointment`.
-- **Lançamento manual** (cliente sem agendamento, ou qualquer visita que não passou pelo App Barber):
-  `/visitas/nova`, já com os itens (source MANUAL).
+  clube ou "não veio") na tela `/lancar`; só então nasce o `Appointment`.
+- **Lançamento manual** (cliente sem agendamento): no `/lancar`, um toque no serviço e um no pagamento
+  (source MANUAL); para outro valor ou vários itens, `/visitas/nova`.
 
 Fechamento e dashboard leem só `Appointment`, sem distinguir a fonte. `PendingConfirmation` nunca
 entra em nenhuma soma (por isso é uma tabela à parte, e não um status de `Appointment`: um filtro
@@ -30,9 +30,9 @@ esquecido inflaria o faturamento).
         │                                            │
         ▼                                            ▼
   /importar ── leitor .xlsx ── prévia ──┬──────────────► PendingConfirmation (Paulo, "a confirmar")
-  (importers/)   (domain/)    confirmar │                     │ confirmar / clube (Lançar, Parte B)
+  (importers/)   (domain/)    confirmar │                     │ confirmar / clube (/lancar)
                                         │            ┌────────┘
-                                        │            │     /visitas/nova (lançamento manual)
+                                        │            │     /lancar (sem agendamento) · /visitas/nova
                                         ▼            ▼            │
                                         ┌─────────────────────────┘
                          ┌──────────────────────────────────┐
@@ -65,6 +65,8 @@ esquecido inflaria o faturamento).
 | fflate / fast-xml-parser | 0.8.3 / 5.11.2 (fixados) | leitor .xlsx próprio |
 | Recharts | 3 | gráficos do dashboard (Etapa 6) |
 | tsx | 4 | seed e test runner |
+| Playwright | 1.63.0 (fixado) | só `pnpm screenshots` (dev); fixado na versão do Chromium instalado |
+| Fontes | Barlow e Barlow Condensed | `next/font/google` (baixadas no build; nada em runtime) |
 
 Versões com número exato (sem `^`) foram fixadas de propósito: Prisma porque a tag `latest` do npm
 apontou para uma versão de teste (8.0 RC), e o leitor .xlsx para não mudar de comportamento sem aviso.
@@ -76,11 +78,13 @@ prisma/              schema.prisma, migrations/, seed.ts
 prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
 next.config.ts       redirect "/" → /fechamento, limite de upload, origens do Codespace
 scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db
+scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
 docs/                ARQUITETURA.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
 src/
   app/               rotas (páginas, error.tsx) e Server Actions (actions.ts por rota)
-  components/        componentes de tela, por área: closing/, classify/, import/, items/, nav/;
-                     ui/ = shadcn; parts.tsx e route-error.tsx = peças comuns
+  components/        componentes de tela, por área: closing/, classify/, import/, items/, launch/, nav/;
+                     ui-barber/ = peças visuais do "Balcão" (sem regra de negócio); ui/ = shadcn
+                     remapeado para os tokens; parts.tsx e route-error.tsx = peças comuns
   domain/            cálculos e regras puras (sem Prisma, sem React, sem I/O)
   schemas/           schemas zod dos formulários (texto do form → dados tipados)
   server/            acesso ao banco (Prisma): leituras para as telas e escritas com regras
@@ -93,9 +97,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), catálogo, despesas. Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -153,7 +157,7 @@ Convenções de todas as tabelas:
 | `Service` | Serviço do catálogo: `category` MAIN (Serviço) ou EXTRA (Extra), preço padrão. | nome único |
 | `Product` | Produto vendido; `costCents` opcional. | nome único; sem custo = fora da margem |
 | `PaymentFee` | Taxa da maquininha por forma de pagamento (PIX, CASH, DEBIT, CREDIT). | uma linha por forma |
-| `Appointment` | Visita (um cliente atendido). `source` MANUAL ou APP_BARBER; `externalId` = nº da comanda. `performedAtApproximate = true` quando o horário não foi informado (lançamento de dia passado sem hora): conta em todos os totais, mas o dashboard o exclui do mapa de dias/horários. `subscriptionVisit = true` = visita de clube: total 0, itens da regra a preço 0; conta em clientes e no ranking, fica fora do ticket médio (Parte B). | `totalCents` nunca muda depois de criada (exceto edição de visita MANUAL); `feeBps/feeCents/netCents` congelados; `@@unique([source, externalId])` impede importar duas vezes; **CLASSIFIED ⇒ itens somam o total; PENDING ⇒ nenhum item** |
+| `Appointment` | Visita (um cliente atendido). `source` MANUAL ou APP_BARBER; `externalId` = nº da comanda (APP_BARBER) ou o `requestId` do toque no lançamento rápido (MANUAL, contra toque duplo). `performedAtApproximate = true` quando o horário não foi informado (lançamento de dia passado sem hora): conta em todos os totais, mas o dashboard o exclui do mapa de dias/horários. `subscriptionVisit = true` = visita de clube: total 0, itens da regra a preço 0; conta em clientes e no ranking, fica fora do ticket médio, das formas de pagamento e da barra do poste (a `paymentMethod` gravada é só um valor de preenchimento). | `totalCents` nunca muda depois de criada (exceto edição de visita MANUAL); `feeBps/feeCents/netCents` congelados; `@@unique([source, externalId])` impede importar duas vezes; **CLASSIFIED ⇒ itens somam o total; PENDING ⇒ nenhum item** |
 | `AppointmentItem` | Serviço ou produto da visita. | **CHECK escrita à mão**: exatamente um entre `service_id` e `product_id`; `unitPriceCents` e `unitCostCents` congelados |
 | `PriceRule` / `PriceRuleItem` | Regra de valor: "comanda de R$ X = estes itens". Uma regra ativa para o valor → itens automáticos. | soma dos itens = `amountCents` (validado em `domain/price-rules.ts`); **CHECK escrita à mão** em `price_rule_items` (serviço XOR produto); editar regra não muda visitas já classificadas |
 | `ExpenseCategory` | Categoria de despesa (Aluguel, Produtos, Luz, Comissão, Outros...). | nome único; desativar em vez de apagar |
@@ -195,26 +199,96 @@ testes de banco.
   `updateManyAndReturn` filtrando PENDING, então cliques simultâneos não duplicam itens.
 - "Salvar como regra" é recusado se o valor já tem regra ativa (evita ambiguidade na importação).
 
-### Lançamento manual (`/visitas/nova`)
+### Lançar (`/lancar?dia=aaaa-mm-dd&barbeiro=<id>`)
+Padrão: hoje e o primeiro barbeiro ativo que não fecha comanda (Paulo). Leitura em
+`server/launch.ts` (`getLaunchView`); interação em `components/launch/launch-board.tsx` (Client
+Component), que chama as actions de `app/lancar/actions.ts` com objetos validados por
+`schemas/launch.ts` (`quickLaunchSchema`, `confirmSchema`, `undoSchema`). As actions devolvem o texto
+do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
+
+1. **Agendados no App Barber**: `PendingConfirmation` PENDING do barbeiro no dia, por horário. Cada
+   cartão: horário, serviço sugerido pela regra de valor, valor e 5 botões (Pix, Dinheiro, Débito,
+   Crédito, Clube) + "Cliente não veio". Sugestão (borda couro, `domain/quick-launch.ts`
+   `suggestedPayment`): Clube se a Obs contém "club"; senão a forma com que a comanda veio Fechada.
+   A Obs nunca vai para o cliente.
+2. **Confirmar** (`server/confirmations.ts`): numa transação com a pendência travada (`FOR UPDATE`),
+   `planConfirmation` decide total, itens e classificação; cria a visita (APP_BARBER, `externalId` =
+   comanda, `performedAt` = horário da comanda, itens pela regra ou "a classificar", taxa congelada) e
+   marca CONFIRMED com `appointmentId`. Clube: CLUB, total 0, `subscriptionVisit`, itens da regra a
+   preço 0. Não veio: NO_SHOW. Dois toques simultâneos: o segundo encontra a pendência resolvida e é
+   recusado (`ConfirmationError`).
+3. **Lote** (dias passados): seleção múltipla + mesma forma, Clube ou "não veio" (`resolveMany`), numa
+   transação, travando as pendências em ordem de id; as já resolvidas são puladas e contadas.
+4. **Cliente sem agendamento**: grade de serviços (`launchOptions`: regras ativas primeiro, depois
+   serviços que não são item único de nenhuma regra, ex.: Barba) + "Outro valor ou mais itens"
+   (`/visitas/nova` com dia e barbeiro). Serviço + pagamento = `createQuickVisit` (usa
+   `createManualVisit`: MANUAL, sempre CLASSIFIED; Clube = mesmos itens a preço 0).
+5. **Toque duplo**: botões desabilitados enquanto salva; cada lançamento leva um `requestId` (UUID,
+   criado ao escolher o serviço) gravado em `externalId`; a restrição única (source, externalId)
+   recusa o repetido, tratado como sucesso (devolve a visita já criada).
+6. **Horário**: hoje = hora do toque; dia passado = hora opcional; sem hora, 12:00 com
+   `performedAtApproximate = true`.
+7. **Desfazer** (toast carvão, ~6 s, `aria-live`): lançamento rápido = apaga a visita; confirmação,
+   clube ou não veio = apaga a visita (se houver) e a comanda volta para PENDING. Na lista "Lançados"
+   as comandas confirmadas e os "não veio" têm "Desfazer"; as visitas abrem `/visitas/[id]`.
+
+### Lançamento detalhado (`/visitas/nova`)
 - `server/manual-visits.ts`: total = soma dos itens; taxa do catálogo congelada; source MANUAL e
   CLASSIFIED. Só visita MANUAL pode ser editada por inteiro ou excluída (a importada voltaria na
-  próxima importação).
+  próxima importação). Aceita `?dia=` e `?barbeiro=` (vindo do Lançar).
 
 ### Fechamento do dia (`/fechamento`, tela inicial)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
-- `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket, totais
-  por forma de pagamento e por barbeiro.
+- `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket (bruto /
+  visitas pagas: visita de clube fora), totais por forma de pagamento (sem clube) e por barbeiro
+  (valor, clientes e ticket). `domain/pole.ts` transforma as formas de pagamento na barra do poste.
 - Conferência de caixa: esperado = fundo de troco + dinheiro do dia, recalculado no servidor; se o
   dinheiro do dia mudar depois, a tela avisa "fechamento desatualizado".
-- Comandas a confirmar do dia aparecem num cartão à parte ("X comandas do Paulo a confirmar (R$ Y)"),
-  fora de todas as somas; o link para confirmar aparece quando a tela /lancar existir.
+- Comandas a confirmar do dia aparecem num aviso latão à parte ("Paulo tem X comandas do App Barber para
+  confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/lancar?dia=…`).
 
 ### Dashboard (`/dashboard`, Etapa 6, ainda não implementado)
 - Planejado em `domain/periods.ts`: resumo do período, comparativo com os mesmos dias do mês anterior,
   média dos últimos N meses, rankings e mapa de dias × horários. Ver PLANO-MVP.md.
 - O mapa de dias × horários exclui visitas com `performedAtApproximate = true`; os totais as incluem.
 
-## 7. Decisões técnicas e porquês
+## 7. Interface e tokens ("Balcão da barbearia")
+
+- **Cores só em `src/app/globals.css`**, como tokens do Tailwind 4 (`@theme`), com a paleta padrão
+  desligada (`--color-*: initial`). `src/app/design-tokens.test.ts` falha se aparecer hex, cor padrão
+  do Tailwind (`bg-amber-500`, `text-white`...) ou `dark:` fora dele.
+
+| Token | Uso |
+|---|---|
+| couro / couro-claro | ação principal, marca, item ativo, contador, foco / fundo de falta, erro e serviço selecionado |
+| carvao | texto principal, topo das telas (ScreenTop), toast |
+| espuma | fundo do app; texto sobre o carvão |
+| toalha | cartões e campos (branco) |
+| navalha / navalha-texto | só bordas / texto secundário |
+| talco | texto secundário sobre o carvão |
+| linha | divisórias |
+| latao, latao-claro, latao-texto | decoração; avisos |
+| pix, dinheiro, debito, credito (+ `-listra`), clube | formas de pagamento, sempre com o nome escrito; "dinheiro" é também o verde de "bateu" |
+
+- O tema do shadcn é remapeado para os tokens (background = espuma, primary = couro, border = linha,
+  input = navalha, ring = couro, raio 6 px). Sem modo escuro.
+- **Tipografia**: Barlow Condensed 600/700 (números grandes e títulos) e Barlow 400/500/600 (resto),
+  `tabular-nums` no app inteiro. Escala: 12 (nav) / 14 / 16 (corpo) / 22-26 (títulos) / 28-34
+  (destaques) / 104 (total do dia, encolhe a partir de R$ 1.000 para caber em 360 px).
+- **Formas**: pílula nos botões grandes, 14 px nos botões de serviço, 6 px nos cartões, listas com
+  divisória, quase sem sombra. Única animação de entrada: as listras da barra do poste (desligada com
+  `prefers-reduced-motion`).
+- **Peças** em `components/ui-barber/` (sem regra de negócio): MoneyValue, PoleBar/PoleLegend,
+  PaymentBadge/PaymentButton (`payment-style.ts` = mapa de classes por forma), BigActionButton,
+  ServiceButton/ServiceLink, Notice (latão, couro, neutro), ScreenTop/SectionTitle/Card, DayStepper,
+  Segmented, Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+- **Navegação**: abaixo de 1024 px, barra fixa embaixo (Fechamento · Lançar · Classificar · Importar ·
+  Mais); a partir de 1024 px, barra lateral branca de 240 px e conteúdo numa coluna de até 672 px.
+  Não há cabeçalho fixo: cada tela abre com o seu ScreenTop.
+- Toques ≥ 44 px (botões de pagamento 48/64 px, ações principais 56 px); foco visível (couro; espuma
+  dentro do carvão).
+
+## 8. Decisões técnicas e porquês
 
 | Decisão | Por quê |
 |---|---|
@@ -230,12 +304,13 @@ testes de banco.
 | Formulários por Server Action, retorno pela URL ou `useActionState` | Funcionam sem JavaScript e permitem testar as telas por HTTP, sem navegador. |
 | `allowedOrigins` só dentro do Codespace | O proxy do Codespace reescreve o Origin para `localhost:3000`; fora do Codespace a proteção CSRF padrão continua. |
 
-## 8. Testes
+## 9. Testes
 
 | Comando | O que roda | Banco |
 |---|---|---|
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
 | `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container | temporário, local |
+| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: Fechamento, Lançar, Classificar e Importar em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
 
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
   para o Supabase).
@@ -249,7 +324,7 @@ testes de banco.
   num `<div hidden id="S:x">` mais adiante no HTML (x em base 36: "7", "c", "1a"...).
 - Confira os números da tela contra um cálculo direto em SQL.
 
-## 9. Ambientes
+## 10. Ambientes
 
 | Ambiente | Banco | Observações |
 |---|---|---|

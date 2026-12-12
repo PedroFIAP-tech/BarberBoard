@@ -19,7 +19,7 @@ export default function NovaVisitaPage({ searchParams }: PageProps<"/visitas/nov
 }
 
 async function NewVisit({ searchParams }: { searchParams: PageProps<"/visitas/nova">["searchParams"] }) {
-  const { dia } = await searchParams;
+  const { dia, barbeiro } = await searchParams;
   await connection();
   const now = new Date();
   const today = toDayKeyBR(now);
@@ -49,7 +49,7 @@ async function NewVisit({ searchParams }: { searchParams: PageProps<"/visitas/no
           initial={{
             date,
             time: date === today ? formatTimeBR(now) : "12:00",
-            barberId: barbers[0].id,
+            barberId: barbers.find((b) => b.id === barbeiro)?.id ?? barbers[0].id,
             paymentMethod: "PIX",
             rows: [],
             notes: "",

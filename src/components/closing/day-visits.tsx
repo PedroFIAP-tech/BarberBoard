@@ -13,7 +13,7 @@ export function DayVisits({ visits, dayKey }: { visits: DayVisitView[]; dayKey: 
       title="Visitas do dia"
       count={visits.length}
       action={
-        <Link href={`/visitas/nova?dia=${dayKey}`} className="inline-flex min-h-11 items-center font-semibold text-couro underline underline-offset-4">
+        <Link href={`/lancar?dia=${dayKey}`} className="inline-flex min-h-11 items-center font-semibold text-couro underline underline-offset-4">
           Lançar visita neste dia
         </Link>
       }
