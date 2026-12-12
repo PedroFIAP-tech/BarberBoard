@@ -2,6 +2,7 @@
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PaymentMethodValue } from "@/domain/payments";
+import { itemServiceCategory } from "@/domain/reports";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -88,7 +89,7 @@ export async function getVisitDetail(db: Db, id: string): Promise<VisitDetailVie
       serviceId: i.serviceId,
       productId: i.productId,
       name: i.service?.name ?? i.product?.name ?? "?",
-      kind: i.service ? i.service.category : "PRODUCT",
+      kind: i.service ? itemServiceCategory(i.service.category) : "PRODUCT",
       quantity: i.quantity,
       unitPriceCents: i.unitPriceCents,
       totalCents: i.totalCents,

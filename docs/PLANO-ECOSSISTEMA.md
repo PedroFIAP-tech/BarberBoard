@@ -1,6 +1,8 @@
 # Plano: BarberBoard vira o app da barbearia (substitui o App Barber)
 
-Status: proposta, aguardando aprovação. Nada foi implementado.
+Status: aprovado. Fase 1 entregue (modelo, papéis, RLS e domain). Respostas da seção 6 registradas
+no CLAUDE.md ("Ecossistema (decisões aprovadas)"): o ticket do Caixa do dia é "Ticket de quem pagou"
+(entrou ÷ clientes que pagaram); o bucket de comprovantes é criado pela migration.
 Base: canvas aprovado (22 telas, lidas arquivo a arquivo) + prompt da fase.
 
 ## 0. Ponto de partida

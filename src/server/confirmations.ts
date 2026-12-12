@@ -7,6 +7,7 @@ import type { PaymentMethodValue } from "@/domain/payments";
 import { calcFee } from "@/domain/pricing";
 import { planConfirmation, type LaunchPayment } from "@/domain/quick-launch";
 import { buildItemRows } from "./appointments";
+import { feeFor, syncSinglePayment } from "./payments";
 import { activeRuleInputs } from "./rules";
 
 type Tx = Prisma.TransactionClient;
@@ -56,7 +57,7 @@ async function confirmLocked(tx: Tx, pc: LockedPending, payment: LaunchPayment, 
   // Visita de clube não tem forma de pagamento real (fica fora das somas por forma): guarda a sugestão
   // da comanda, ou Pix. Total 0 = taxa 0.
   const method: PaymentMethodValue = club ? (pc.payment_method_hint ?? "PIX") : payment;
-  const feeBps = club ? 0 : ((await tx.paymentFee.findUnique({ where: { method }, select: { feeBps: true } }))?.feeBps ?? 0);
+  const feeBps = club ? 0 : await feeFor(tx, method);
   const { feeCents, netCents } = calcFee(plan.totalCents, feeBps);
 
   const clash = await tx.appointment.findUnique({
@@ -84,6 +85,7 @@ async function confirmLocked(tx: Tx, pc: LockedPending, payment: LaunchPayment, 
     select: { id: true },
   });
   if (plan.items.length > 0) await tx.appointmentItem.createMany({ data: await buildItemRows(tx, visit.id, plan.items) });
+  await syncSinglePayment(tx, [visit.id]);
 
   await tx.pendingConfirmation.update({
     where: { id: pc.id },

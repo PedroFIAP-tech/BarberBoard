@@ -3,7 +3,7 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { cashCheck, isClosingStale, summarizeDay, type DaySummary } from "@/domain/closing";
 import type { PaymentMethodValue } from "@/domain/payments";
-import type { ReportItem } from "@/domain/reports";
+import { itemServiceCategory, type ReportItem } from "@/domain/reports";
 import { dayBoundsBR, toDbDate } from "@/lib/dates";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -52,18 +52,25 @@ export function itemsLabel(items: { quantity: number; name: string }[]): string 
   return items.map((i) => (i.quantity > 1 ? `${i.quantity}× ${i.name}` : i.name)).join(" + ");
 }
 
+/** Comandas FECHADAS do dia (a aberta ainda não entrou no caixa). */
 const dayWhere = (dayKey: string) => {
   const { start, end } = dayBoundsBR(dayKey);
-  return { performedAt: { gte: start, lte: end } };
+  return { performedAt: { gte: start, lte: end }, status: "CLOSED" as const };
 };
 
+/** O que entrou em dinheiro no dia: soma dos pagamentos em dinheiro das comandas fechadas. */
 async function cashSalesOfDay(db: Db, dayKey: string): Promise<number> {
-  const { _sum } = await db.appointment.aggregate({
-    where: { ...dayWhere(dayKey), paymentMethod: "CASH" },
-    _sum: { totalCents: true },
+  const { _sum } = await db.appointmentPayment.aggregate({
+    where: { method: "CASH", appointment: dayWhere(dayKey) },
+    _sum: { amountCents: true },
   });
-  return _sum.totalCents ?? 0;
+  return _sum.amountCents ?? 0;
 }
+
+export const PAYMENTS_SELECT = {
+  orderBy: { amountCents: "desc" },
+  select: { method: true, amountCents: true, feeCents: true, netCents: true },
+} as const;
 
 export async function getDayClosingView(db: Db, input: { dayKey: string }): Promise<DayClosingView> {
   const { start, end } = dayBoundsBR(input.dayKey);
@@ -76,6 +83,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
         performedAt: true,
         barberId: true,
         paymentMethod: true,
+        payments: PAYMENTS_SELECT,
         totalCents: true,
         feeCents: true,
         netCents: true,
@@ -115,7 +123,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
   const summary = summarizeDay(
     rows.map((r) => ({
       barberId: r.barberId,
-      paymentMethod: r.paymentMethod,
+      payments: r.payments,
       totalCents: r.totalCents,
       feeCents: r.feeCents,
       netCents: r.netCents,
@@ -125,7 +133,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
         (i): ReportItem => ({
           serviceId: i.serviceId,
           productId: i.productId,
-          serviceCategory: i.service?.category ?? null,
+          serviceCategory: i.service ? itemServiceCategory(i.service.category) : null,
           quantity: i.quantity,
           totalCents: i.totalCents,
           unitCostCents: i.unitCostCents,

@@ -3,6 +3,7 @@
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { unitMargin } from "@/domain/catalog";
+import { itemServiceCategory } from "@/domain/reports";
 import { PAYMENT_METHODS, type PaymentMethodValue } from "@/domain/payments";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -29,11 +30,14 @@ export type ServiceRow = {
 
 export type ServiceData = { name: string; category: "MAIN" | "EXTRA"; defaultPriceCents: number; durationMin: number | null };
 
+/** Serviços que viram item (principal e extra). Combos têm tela própria a partir da fase 6. */
 export async function listServices(db: Db): Promise<ServiceRow[]> {
-  return db.service.findMany({
+  const rows = await db.service.findMany({
+    where: { category: { not: "COMBO" } },
     orderBy: [{ category: "asc" }, { active: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
     select: { id: true, name: true, category: true, defaultPriceCents: true, durationMin: true, active: true, sortOrder: true },
   });
+  return rows.map((r) => ({ ...r, category: itemServiceCategory(r.category) }));
 }
 
 export async function saveService(db: Db, id: string | null, data: ServiceData): Promise<string> {
@@ -110,12 +114,16 @@ export async function setProductActive(db: Db, id: string, active: boolean): Pro
 
 /** As 4 formas de pagamento, sempre na mesma ordem (0% se ainda não cadastrada). */
 export async function listFees(db: Db): Promise<{ method: PaymentMethodValue; feeBps: number }[]> {
-  const fees = await db.paymentFee.findMany({ select: { method: true, feeBps: true } });
+  const fees = await db.paymentFee.findMany({ where: { installments: 1 }, select: { method: true, feeBps: true } });
   return PAYMENT_METHODS.map((method) => ({ method, feeBps: fees.find((f) => f.method === method)?.feeBps ?? 0 }));
 }
 
 /** Taxa nova vale para as PRÓXIMAS visitas; as já lançadas guardam a taxa congelada. */
 export async function saveFee(db: Db, method: PaymentMethodValue, feeBps: number) {
   if (!Number.isInteger(feeBps) || feeBps < 0 || feeBps > 10_000) throw new CatalogError("Taxa inválida.");
-  await db.paymentFee.upsert({ where: { method }, create: { method, feeBps }, update: { feeBps } });
+  await db.paymentFee.upsert({
+    where: { method_installments: { method, installments: 1 } },
+    create: { method, installments: 1, feeBps },
+    update: { feeBps },
+  });
 }

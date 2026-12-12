@@ -49,6 +49,16 @@ describe("fechamento do dia (banco)", { skip: !isLocal && "TEST_DATABASE_URL aus
         items: data.items && {
           create: data.items.map((i) => ({ serviceId: i.serviceId, unitPriceCents: i.totalCents, totalCents: i.totalCents })),
         },
+        // O fechamento soma pelos pagamentos da comanda.
+        payments: {
+          create: {
+            method: data.method,
+            amountCents: data.totalCents,
+            feeBps: 0,
+            feeCents: data.feeCents ?? 0,
+            netCents: data.totalCents - (data.feeCents ?? 0),
+          },
+        },
       },
     });
 
@@ -119,6 +129,16 @@ describe("fechamento do dia (banco)", { skip: !isLocal && "TEST_DATABASE_URL aus
     const view = await getDayClosingView(db, { dayKey: "2026-11-04" });
     assert.equal(view.stale, true);
     assert.equal(view.summary.cashSalesCents, 9000);
+  });
+
+  test("comanda ainda aberta não entra no dia nem no dinheiro", async () => {
+    const before = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    const open = await visit({ at: "2026-11-04T21:00:00Z", barberId: ids.paulo, method: "CASH", totalCents: 4000, items: [{ serviceId: ids.corte, totalCents: 4000 }] });
+    await db.appointment.update({ where: { id: open.id }, data: { status: "OPEN", closedAt: null } });
+    const after = await getDayClosingView(db, { dayKey: "2026-11-04" });
+    assert.equal(after.summary.visitCount, before.summary.visitCount);
+    assert.equal(after.summary.cashSalesCents, before.summary.cashSalesCents);
+    await db.appointment.delete({ where: { id: open.id } });
   });
 
   test("fundo de troco sugerido vem do último fechamento anterior", async () => {

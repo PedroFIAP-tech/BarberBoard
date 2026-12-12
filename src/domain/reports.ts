@@ -7,6 +7,15 @@
 // para o bruto não ficar menor que o dinheiro que entrou.
 
 export type ServiceCategoryValue = "MAIN" | "EXTRA";
+
+/**
+ * Categoria de um serviço que pode ser ITEM de visita. Combo (COMBO) nunca é item: na comanda ele
+ * vira os seus componentes (principal + extra), para manter a quebra Serviço/Extra.
+ */
+export function itemServiceCategory(category: ServiceCategoryValue | "COMBO"): ServiceCategoryValue {
+  if (category === "COMBO") throw new Error("Combo não é item de visita: use os componentes dele");
+  return category;
+}
 export type RevenueGroup = "SERVICE" | "EXTRA" | "PRODUCT";
 
 /** Um item de visita, no formato mínimo que os relatórios precisam. */

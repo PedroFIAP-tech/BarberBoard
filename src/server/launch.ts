@@ -5,9 +5,9 @@ import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { summarizeDay, type DaySummary } from "@/domain/closing";
 import type { PaymentMethodValue } from "@/domain/payments";
 import { launchOptions, planConfirmation, suggestedPayment, type LaunchOption, type LaunchPayment } from "@/domain/quick-launch";
-import type { ReportItem } from "@/domain/reports";
+import { itemServiceCategory, type ReportItem } from "@/domain/reports";
 import { dayBoundsBR } from "@/lib/dates";
-import { itemsLabel } from "./closing";
+import { itemsLabel, PAYMENTS_SELECT } from "./closing";
 import { activeRuleInputs } from "./rules";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -67,7 +67,7 @@ export async function getLaunchView(db: Db, input: { dayKey: string; barberId?: 
 
   const [rules, services, pendings, noShows, visits] = await Promise.all([
     activeRuleInputs(db),
-    db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPriceCents: true, active: true, sortOrder: true } }),
+    db.service.findMany({ where: { active: true, category: { not: "COMBO" } }, select: { id: true, name: true, defaultPriceCents: true, active: true, sortOrder: true } }),
     db.pendingConfirmation.findMany({
       where: { barberId: barber.id, status: "PENDING", scheduledAt: inDay },
       orderBy: { scheduledAt: "asc" },
@@ -79,13 +79,14 @@ export async function getLaunchView(db: Db, input: { dayKey: string; barberId?: 
       select: { id: true, scheduledAt: true, valueCents: true },
     }),
     db.appointment.findMany({
-      where: { barberId: barber.id, performedAt: inDay },
+      where: { barberId: barber.id, performedAt: inDay, status: "CLOSED" },
       orderBy: { performedAt: "asc" },
       select: {
         id: true,
         performedAt: true,
         performedAtApproximate: true,
         paymentMethod: true,
+        payments: PAYMENTS_SELECT,
         totalCents: true,
         feeCents: true,
         netCents: true,
@@ -112,7 +113,7 @@ export async function getLaunchView(db: Db, input: { dayKey: string; barberId?: 
   const summary = summarizeDay(
     visits.map((v) => ({
       barberId: barber.id,
-      paymentMethod: v.paymentMethod,
+      payments: v.payments,
       totalCents: v.totalCents,
       feeCents: v.feeCents,
       netCents: v.netCents,
@@ -122,7 +123,7 @@ export async function getLaunchView(db: Db, input: { dayKey: string; barberId?: 
         (i): ReportItem => ({
           serviceId: i.serviceId,
           productId: i.productId,
-          serviceCategory: i.service?.category ?? null,
+          serviceCategory: i.service ? itemServiceCategory(i.service.category) : null,
           quantity: i.quantity,
           totalCents: i.totalCents,
           unitCostCents: i.unitCostCents,

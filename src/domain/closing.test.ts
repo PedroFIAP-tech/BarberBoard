@@ -1,22 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { cashCheck, expectedCash, isClosingStale, summarizeDay, type ClosingVisit } from "./closing";
+import type { PaymentMethodValue } from "./payments";
 import type { ReportItem } from "./reports";
 
 const corte: ReportItem = { serviceId: "corte", productId: null, serviceCategory: "MAIN", quantity: 1, totalCents: 4000, unitCostCents: null };
 const sobrancelha: ReportItem = { serviceId: "sobrancelha", productId: null, serviceCategory: "EXTRA", quantity: 1, totalCents: 1000, unitCostCents: null };
 const pomada: ReportItem = { serviceId: null, productId: "pomada", serviceCategory: null, quantity: 1, totalCents: 3500, unitCostCents: 1750 };
 
-const visit = (overrides: Partial<ClosingVisit> = {}): ClosingVisit => ({
-  barberId: "luiz",
-  paymentMethod: "PIX",
-  totalCents: 4000,
-  feeCents: 0,
-  netCents: 4000,
-  classification: "CLASSIFIED",
-  items: [corte],
-  ...overrides,
-});
+/** Visita de uma forma só (o pagamento sai do total); `payments` explícito para comanda dividida. */
+const visit = ({ paymentMethod = "PIX", ...overrides }: Partial<ClosingVisit> & { paymentMethod?: PaymentMethodValue } = {}): ClosingVisit => {
+  const base = { barberId: "luiz", totalCents: 4000, feeCents: 0, netCents: 4000, classification: "CLASSIFIED" as const, items: [corte], ...overrides };
+  const single = base.subscriptionVisit || base.totalCents === 0
+    ? []
+    : [{ method: paymentMethod, amountCents: base.totalCents, feeCents: base.feeCents, netCents: base.netCents }];
+  return { ...base, payments: overrides.payments ?? single };
+};
 
 describe("summarizeDay", () => {
   test("dia vazio: tudo zero, 4 formas de pagamento zeradas", () => {
@@ -109,8 +108,29 @@ describe("visitas de clube e ticket por barbeiro", () => {
     assert.equal(s.tickets.generalCents, 0);
   });
 
+  test("comanda dividida em duas formas entra em cada forma pelo valor pago nela", () => {
+    const s = summarizeDay([
+      visit({
+        totalCents: 9000,
+        feeCents: 100,
+        netCents: 8900,
+        items: [corte, { ...corte, totalCents: 5000 }],
+        payments: [
+          { method: "CASH", amountCents: 4000, feeCents: 0, netCents: 4000 },
+          { method: "DEBIT", amountCents: 5000, feeCents: 100, netCents: 4900 },
+        ],
+      }),
+    ]);
+    const cash = s.byPayment.find((p) => p.method === "CASH")!;
+    const debit = s.byPayment.find((p) => p.method === "DEBIT")!;
+    assert.deepEqual([cash.count, cash.grossCents, debit.count, debit.grossCents, debit.feeCents], [1, 4000, 1, 5000, 100]);
+    assert.equal(s.cashSalesCents, 4000);
+    assert.equal(s.visitCount, 1);
+    assert.equal(s.feeCents, 100);
+  });
+
   test("visita de clube não entra nas formas de pagamento (nem na contagem)", () => {
-    const s = summarizeDay([visit({ paymentMethod: "CASH", totalCents: 4000, netCents: 4000 }), { ...club(), paymentMethod: "CASH" }]);
+    const s = summarizeDay([visit({ paymentMethod: "CASH", totalCents: 4000, netCents: 4000 }), club()]);
     const cash = s.byPayment.find((p) => p.method === "CASH")!;
     assert.equal(cash.count, 1);
     assert.equal(cash.grossCents, 4000);

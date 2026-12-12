@@ -19,6 +19,13 @@ As visitas têm duas fontes:
   (Abertas, com horário, valor e profissional) e entram como "a confirmar"; ele confirma cada uma
   (forma de pagamento, clube ou "não veio") e lança à mão quem veio sem agendamento.
 
+**Nova fase (ecossistema, branch `ecossistema`)**: o App Barber SAI. O BarberBoard vira o app da
+barbearia, com a visão do CLIENTE (barbearia, agendar com ou sem cadastro, meus horários, clube) e a do
+BARBEIRO (agenda, comanda, caixa, números, metas e cadastros). Toda venda nasce como comanda no app; a
+importação do App Barber e as comandas "a confirmar" ficam só para trazer o histórico (Mais → Importar
+histórico). Plano e decisões em docs/PLANO-ECOSSISTEMA.md; telas no canvas aprovado. As regras abaixo
+sobre importação, "a confirmar" e Lançar valem para o histórico e até a fase 4 trocar o dia a dia.
+
 Interface em português (pt-BR), valores em R$, mobile-first (o barbeiro usa no celular).
 Visual "Balcão da barbearia": cores só pelos tokens de src/app/globals.css (nunca hex nem cor padrão
 do Tailwind em outro arquivo; há teste), peças em src/components/ui-barber/, toques de 44 px ou mais,
@@ -130,7 +137,7 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
 - Se a Obs contém "club" (sem diferenciar maiúscula), a opção Clube aparece destacada como sugestão.
 - Visita de clube conta em clientes e no ranking de serviços, mas fica FORA do ticket médio
   (ticket = bruto / visitas pagas). Relatórios mostram "X visitas de clube" à parte.
-- A mensalidade (recorrência) ainda não é modelada: valor e forma de pagamento a confirmar com o barbeiro.
+- A mensalidade (recorrência) está modelada desde a fase 1 do ecossistema (Plan, Subscription, SubscriptionPayment): ver "Ecossistema".
 
 ### Lançamento manual
 - Para visita que não passou pelo App Barber (ex.: cliente do Paulo sem agendamento). Total = soma dos itens.
@@ -141,13 +148,40 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
 - Só visita lançada manualmente pode ser editada por inteiro ou excluída; a importada só tem os itens
   corrigidos (excluí-la não adiantaria, ela voltaria na próxima importação).
 
+### Ecossistema (decisões aprovadas)
+- Papéis: CLIENT, BARBER, OWNER (Paulo é dono e barbeiro; Luiz é barbeiro). Autorização no servidor;
+  RLS por papel como segunda barreira.
+- Agendamento sem cadastro (nome + WhatsApp). O cliente sem conta vê, remarca e cancela os horários só
+  no aparelho em que agendou (cookie); com conta, vê tudo. "Me lembrar 1 hora antes" só guarda a
+  preferência. Dois agendamentos ativos do mesmo barbeiro nunca se sobrepõem (garantido no banco).
+- Horários livres = faixas do barbeiro − folgas − bloqueios − agendamentos, de 15 em 15 min, respeitando
+  a duração do serviço. Segunda fechada; domingo configurável.
+- Comanda: abre do agendamento ou por encaixe; finaliza com 1 ou mais pagamentos que cobrem o total;
+  desconto rateado nos itens (os itens sempre somam o total). Clube só para assinante com corte no ciclo:
+  consome 1 corte, total 0, itens a preço 0; comanda com produto não vai no clube. Desfazer a finalização
+  só no mesmo dia.
+- Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
+  PriceRules ficam só para a importação. Preço dos combos: a confirmar.
+- Clube: plano confirmado 2 cortes por mês por R$ 89. Situação: Em dia, Vence em N dias (até 3), Atrasado.
+  A mensalidade é Recorrência nos números, fora do caixa do dia. Cortes usados são contados.
+- Ticket:
+  - Números e Metas seguem a planilha: TM Geral = Total (com recorrência) ÷ Clientes (com clube); TM
+    Serviços = (Recorrência + Avulso) ÷ Clientes; TM Extra e TM Produto idem.
+  - Caixa do dia: "Ticket de quem pagou" = entrou ÷ clientes que pagaram (visita de clube fora).
+- Mês a mês: a Média usa só os meses fechados e é a média dos valores mensais (inclusive dos TMs).
+- Metas: meta diária = meta ÷ dias de trabalho; atualizada = falta ÷ dias que restam; esperado até hoje =
+  meta × dias trabalhados ÷ dias de trabalho (hoje conta como trabalhado). Dias vêm dos Horários.
+- Lucro = entrou (avulso + extra + produto + recorrência) − taxas − custo dos produtos − despesas. Custo de
+  produto nunca é despesa.
+- Despesa em dinheiro abate o "Deveria ter" da gaveta do dia. Comissão exige barbeiro. Comprovante
+  opcional no bucket privado "receipts".
+- Taxa de crédito parcelado (2x a 12x), cada parcela com a sua taxa.
+- Recorrência e despesas só existem na Unidade: no recorte por barbeiro, Recorrência = 0 e não há lucro.
+
 ## Fora do escopo por enquanto
-- Metas por barbeiro (a planilha tem; não criar model nem lógica de meta)
 - Controle de estoque
-- Mensalidade do clube de assinatura (recorrência): ainda levantando valor e forma de pagamento.
-  A visita de assinante já é tratada (ver "Clube de assinatura").
-- Taxa de ocupação
 - Comissão automática
+- Pagamento online no app, disparo automático de WhatsApp, modo claro
 
 ## Roadmap
 Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
@@ -159,7 +193,14 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
 - [x] Etapa 4: Despesas (/despesas)
 - [x] Etapa 5: Lançamento manual de visita (/visitas/nova)
 - [x] Visual "Balcão da barbearia" + Lançar (/lancar): comandas a confirmar do Paulo e cliente sem agendamento
-- [ ] Etapa 6: Dashboard (/dashboard)
+- [ ] Ecossistema (docs/PLANO-ECOSSISTEMA.md), em fases na branch `ecossistema`:
+  - [x] Fase 1: modelo de dados, papéis, RLS e domain (indicadores, metas, clube)
+  - [ ] Fase 2: visual (preto e branco, Barlow Condensed em caixa alta, barra de baixo)
+  - [ ] Fase 3: visão do cliente e agendamento (Supabase Auth: Google e código por telefone)
+  - [ ] Fase 4: Agenda, Comanda e Caixa
+  - [ ] Fase 5: Números, Metas, Mês a mês e exportação .xlsx
+  - [ ] Fase 6: telas de entrada (despesas, catálogo, horários, taxas, clube, clientes) e Mais
+- [ ] Etapa 6: Dashboard (/dashboard): substituída pelos Números da fase 5
 - [ ] Etapa 7: Login (obrigatório antes de produção)
 - [ ] Etapa 8: Produção (Supabase de produção, Vercel, PWA, backup)
 
