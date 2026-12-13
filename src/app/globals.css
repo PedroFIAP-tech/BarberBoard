@@ -3,43 +3,54 @@
 @import "shadcn/tailwind.css";
 
 /*
- * Identidade visual "Balcão da barbearia".
+ * Identidade visual "Barbearia PH": preto e branco, títulos em Barlow Condensed caixa alta.
  *
  * ESTE É O ÚNICO ARQUIVO COM CORES (hex). Todo o resto do app usa as classes geradas a partir dos
- * tokens abaixo (bg-couro, text-navalha-texto, border-navalha...). A paleta padrão do Tailwind está
+ * tokens abaixo (bg-cartao, text-tinta-2, border-campo...). A paleta padrão do Tailwind está
  * desligada (--color-*: initial), e src/app/design-tokens.test.ts falha se aparecer hex ou cor
  * padrão do Tailwind fora daqui.
  *
  * Papéis:
- *   couro         ação principal, marca, item ativo da navegação, contador, foco nas áreas claras
- *   couro-claro   fundo de falta/erro (texto couro) e do serviço selecionado
- *   carvao        texto principal, fundo do topo, toast
- *   espuma        fundo do app; texto sobre o carvão
- *   toalha        cartões e campos
- *   navalha       SÓ bordas (campo, contorno, tracejado); nunca texto
- *   navalha-texto texto secundário
- *   talco         texto secundário sobre o carvão
- *   linha         divisórias
- *   latao         só decoração; latao-claro + latao-texto para avisos
+ *   fundo         fundo do app (#0F0F0F)
+ *   topo          topo das telas e números grandes (#000000)
+ *   cartao        cartões, campos, barra de baixo e lateral
+ *   cartao-alto   aviso (com borda contorno)
+ *   linha         divisórias; fundo de "selecionado" e da faixa de falta
+ *   contorno      borda dos avisos e do logo
+ *   campo         SÓ bordas de campo e botão contorno; nunca texto
+ *   tinta         texto principal
+ *   tinta-2       texto secundário
+ *   tinta-topo    texto secundário sobre o topo
+ *   acao          botão principal (pílula clara) + acao-tinta (texto dele)
+ *   branco        texto sobre as cores de pagamento
+ *   ok            check de "confirmado"/"bateu" (só ícone e detalhe)
+ *   alerta / alerta-fundo  selo de "Atrasado"
+ *   poste-vermelho, poste-azul  listra do poste (com tinta)
  *   pix, dinheiro, debito, credito (+ -listra) e clube: formas de pagamento, fixas em todo o app,
- *   sempre com o nome escrito junto. "dinheiro" é também o verde de "bateu".
+ *   sempre com o nome escrito junto.
  */
 
 @theme {
   --color-*: initial;
 
-  --color-couro: #6b1e23;
-  --color-couro-claro: #f6e3e4;
-  --color-carvao: #1c2430;
-  --color-espuma: #f3f4f1;
-  --color-toalha: #ffffff;
-  --color-navalha: #8a939c;
-  --color-navalha-texto: #5b6470;
-  --color-talco: #a9b1ba;
-  --color-linha: #d9dcda;
-  --color-latao: #b8893a;
-  --color-latao-claro: #f1e4c8;
-  --color-latao-texto: #3d2e10;
+  --color-fundo: #0f0f0f;
+  --color-topo: #000000;
+  --color-cartao: #1a1a1a;
+  --color-cartao-alto: #1f1f1f;
+  --color-linha: #2a2a2a;
+  --color-contorno: #3a3a3a;
+  --color-campo: #6b6b6b;
+  --color-tinta: #f2f2f2;
+  --color-tinta-2: #a3a3a3;
+  --color-tinta-topo: #c9ced3;
+  --color-acao: #f2f2f2;
+  --color-acao-tinta: #0f0f0f;
+  --color-branco: #ffffff;
+  --color-ok: #7bc58e;
+  --color-alerta: #c1272d;
+  --color-alerta-fundo: #3a1416;
+  --color-poste-vermelho: #c1272d;
+  --color-poste-azul: #2b4c9b;
 
   --color-pix: #17705f;
   --color-pix-listra: #2c8c79;
@@ -51,7 +62,7 @@
   --color-credito-listra: #9468a6;
   --color-clube: #5b6470;
 
-  /* Tipografia: Barlow Condensed (números grandes e títulos de seção) e Barlow (o resto). */
+/* Tipografia: Barlow Condensed (números grandes e títulos de seção) e Barlow (o resto). */
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
   --font-condensed: var(--font-barlow-condensed), var(--font-barlow), ui-sans-serif, sans-serif;
 
@@ -95,27 +106,28 @@
   --radius-2xl: var(--radius);
 }
 
-/* Tema do shadcn remapeado para os tokens. Modo escuro fora do escopo (sem bloco .dark). */
+/* Tema do shadcn remapeado para os tokens. O app é escuro por padrão; não há modo claro nem bloco .dark. */
 :root {
-  --background: var(--color-espuma);
-  --foreground: var(--color-carvao);
-  --card: var(--color-toalha);
-  --card-foreground: var(--color-carvao);
-  --popover: var(--color-toalha);
-  --popover-foreground: var(--color-carvao);
-  --primary: var(--color-couro);
-  --primary-foreground: var(--color-toalha);
-  --secondary: var(--color-espuma);
-  --secondary-foreground: var(--color-carvao);
-  --muted: var(--color-espuma);
-  --muted-foreground: var(--color-navalha-texto);
-  --accent: var(--color-couro-claro);
-  --accent-foreground: var(--color-couro);
-  --destructive: var(--color-couro);
+  --background: var(--color-fundo);
+  --foreground: var(--color-tinta);
+  --card: var(--color-cartao);
+  --card-foreground: var(--color-tinta);
+  --popover: var(--color-cartao);
+  --popover-foreground: var(--color-tinta);
+  --primary: var(--color-acao);
+  --primary-foreground: var(--color-acao-tinta);
+  --secondary: var(--color-cartao);
+  --secondary-foreground: var(--color-tinta);
+  --muted: var(--color-cartao);
+  --muted-foreground: var(--color-tinta-2);
+  --accent: var(--color-linha);
+  --accent-foreground: var(--color-tinta);
+  --destructive: var(--color-alerta);
   --border: var(--color-linha);
-  --input: var(--color-navalha);
-  --ring: var(--color-couro);
+  --input: var(--color-campo);
+  --ring: var(--color-tinta);
   --radius: 6px;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -130,13 +142,17 @@
   body {
     @apply bg-background text-base text-foreground;
   }
-  /* Foco visível em tudo; dentro do topo carvão o foco é espuma. */
+  /* Foco visível em tudo: anel azul do poste de 3 px (o canvas usa o azul do débito). */
   :focus-visible {
-    outline: 3px solid var(--color-couro);
+    outline: 3px solid var(--color-debito);
     outline-offset: 2px;
   }
-  [data-surface="carvao"] :focus-visible {
-    outline-color: var(--color-espuma);
+  /* Títulos das telas e seções: Barlow Condensed em caixa alta. */
+  h1,
+  h2 {
+    font-family: var(--font-condensed);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
   }
   input,
   select,
@@ -192,15 +208,19 @@
   }
 }
 
-/* Altura da barra de navegação inferior (abaixo de 1024 px). A partir de 1024 px a navegação vai
-   para a barra lateral e a barra inferior some. Usada no espaço do fim da página e nos botões
-   fixos no rodapé. */
-:root {
-  --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
+/* Listra do poste de barbeiro (vermelho, branco, azul, branco), na faixa de baixo do topo. */
+@utility listra-poste {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-poste-vermelho) 0 10px,
+    var(--color-tinta) 10px 20px,
+    var(--color-poste-azul) 20px 30px,
+    var(--color-tinta) 30px 40px
+  );
 }
 
-@media (width >= 64rem) {
-  :root {
-    --bottom-nav-h: 0px;
-  }
+/* Altura da barra de navegação de baixo (em todas as larguras). Usada no espaço do fim da página e
+   nos botões fixos no rodapé. */
+:root {
+  --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
 }

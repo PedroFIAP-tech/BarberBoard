@@ -1,7 +1,8 @@
 // Tira os prints das telas (chamado por scripts/screenshots.sh, que sobe o banco e o servidor).
 // Uso: node scripts/screenshots.mjs http://localhost:3100 screenshots
 //
-// Além dos prints, confere em 360 px que nenhuma tela tem rolagem horizontal.
+// Além dos prints, confere em 360 px que nenhuma tela tem rolagem horizontal e, em todas as
+// larguras, que a barra de navegação de baixo está na tela.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -11,12 +12,89 @@ const [base = "http://localhost:3100", out = "screenshots"] = process.argv.slice
 const host = new URL(base).hostname;
 if (host !== "localhost" && host !== "127.0.0.1") throw new Error("Os prints só rodam contra um servidor local.");
 
-const SCREENS = [
-  { name: "fechamento", path: "/fechamento" },
-  { name: "lancar", path: "/lancar" },
-  { name: "classificar", path: "/classificar" },
-  { name: "importar", path: "/importar" },
+// Telas a fotografar. SHOTS_ONLY=caixa,mais limita a lista (prints de uma fase só).
+// `as` = usuário fictício do DevAuth (src/server/auth/dev-users.ts); sem `as` = visitante.
+const USERS = {
+  paulo: "00000000-0000-4000-8000-000000000001",
+  luiz: "00000000-0000-4000-8000-000000000002",
+  cliente: "00000000-0000-4000-8000-000000000003",
+};
+const ALL_SCREENS = [
+  { name: "cliente-barbearia", path: "/" },
+  { name: "cliente-barbearia-detalhes", path: "/?aba=detalhes" },
+  { name: "cliente-agendar", path: "/agendar" },
+  { name: "cliente-agendar-horario", flow: "horario" },
+  { name: "cliente-agendar-confirmar", flow: "confirmar" },
+  { name: "cliente-agendar-pronto", flow: "pronto" },
+  { name: "cliente-meus-horarios", path: "/meus-horarios", as: "cliente" },
+  { name: "cliente-clube", path: "/clube", as: "cliente" },
+  { name: "cliente-conta", path: "/conta", as: "cliente" },
+  { name: "cliente-entrar", path: "/entrar" },
+  { name: "barbeiro-agenda", path: "/b/agenda", as: "paulo" },
+  { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
+  { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },
+  { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
+  { name: "barbeiro-metas", path: "/b/metas?recorte=unidade", as: "paulo" },
+  { name: "barbeiro-metas-editar", path: "/b/metas/editar", as: "paulo" },
+  { name: "barbeiro-mes-a-mes", path: "/b/mes-a-mes", as: "paulo" },
+  { name: "barbeiro-caixa", path: "/b/caixa", as: "paulo" },
+  { name: "barbeiro-lancar", path: "/b/lancar", as: "paulo" },
+  { name: "barbeiro-mais", path: "/b/mais", as: "paulo" },
+  { name: "barbeiro-mais-luiz", path: "/b/mais", as: "luiz" },
+  { name: "barbeiro-despesas", path: "/b/despesas", as: "paulo" },
+  { name: "barbeiro-despesas-nova", path: "/b/despesas/nova", as: "paulo" },
+  { name: "barbeiro-catalogo-produtos", path: "/b/catalogo?aba=produtos", as: "paulo" },
+  { name: "barbeiro-horarios", path: "/b/horarios", as: "paulo" },
+  { name: "barbeiro-taxas", path: "/b/taxas", as: "paulo" },
+  { name: "barbeiro-clube", path: "/b/clube", as: "paulo" },
+  { name: "barbeiro-clube-novo", path: "/b/clube/novo", as: "paulo" },
+  { name: "barbeiro-clientes", path: "/b/clientes", as: "luiz" },
+  { name: "barbeiro-cliente", flow: "cliente", as: "paulo" },
+  { name: "barbeiro-catalogo", path: "/b/catalogo", as: "paulo" },
+  { name: "barbeiro-classificar", path: "/b/classificar", as: "paulo" },
+  { name: "barbeiro-importar", path: "/b/importar", as: "paulo" },
 ];
+// Fluxo do Agendar feito por cliques (os ids do seed não são fixos): serviço → horário → confirmar → pronto.
+let phoneSeq = 0;
+let comandaUrl = null;
+async function runFlow(page, flow) {
+  if (flow === "cliente") {
+    await page.goto(`${base}/b/clientes`, { waitUntil: "networkidle" });
+    await page.locator('main a[href^="/b/clientes/"]').first().click();
+    await page.waitForURL(/\/b\/clientes\/[^/?]+/);
+    return page.url();
+  }
+  if (flow === "comanda") {
+    // Abre a comanda do primeiro agendamento de hoje (uma vez) e reusa o endereço nas outras larguras.
+    if (!comandaUrl) {
+      await page.goto(`${base}/b/agenda`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Abrir comanda" }).first().click();
+      await page.waitForURL(/\/b\/comanda\//);
+      comandaUrl = page.url();
+    } else {
+      await page.goto(comandaUrl, { waitUntil: "networkidle" });
+    }
+    return page.url();
+  }
+  await page.goto(`${base}/agendar`, { waitUntil: "networkidle" });
+  await page.locator('a[aria-label^="Escolher "]').first().click();
+  await page.waitForURL(/servico=/);
+  await page.locator("ul.grid-cols-4 a").first().click();
+  await page.waitForURL(/hora=/);
+  if (flow === "horario") return page.url();
+  await page.getByRole("link", { name: "Continuar" }).click();
+  await page.waitForURL(/\/agendar\/confirmar/);
+  await page.waitForLoadState("networkidle");
+  if (flow === "confirmar") return page.url();
+  await page.locator('input[name="nome"]').fill("Cliente Print");
+  await page.locator('input[name="whatsapp"]').fill(`11 98888-${String(1000 + phoneSeq++)}`);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL(/\/agendar\/pronto/);
+  return page.url();
+}
+
+const only = process.env.SHOTS_ONLY?.split(",").filter(Boolean);
+const SCREENS = only ? ALL_SCREENS.filter((s) => only.includes(s.name)) : ALL_SCREENS;
 const WIDTHS = [390, 1280];
 
 mkdirSync(out, { recursive: true });
@@ -28,17 +106,39 @@ try {
     const context = await browser.newContext({ viewport: { width, height: width < 1024 ? 844 : 900 }, deviceScaleFactor: 2, locale: "pt-BR" });
     const page = await context.newPage();
     for (const screen of SCREENS) {
-      const response = await page.goto(`${base}${screen.path}`, { waitUntil: "networkidle" });
-      if (!response?.ok()) {
-        problems.push(`${screen.path}: HTTP ${response?.status()}`);
-        continue;
+      await context.clearCookies();
+      if (screen.as) await context.addCookies([{ name: "bb_dev_session", value: USERS[screen.as], url: base }]);
+      if (screen.flow) {
+        try {
+          screen.path = new URL(await runFlow(page, screen.flow)).pathname;
+          await page.waitForLoadState("networkidle");
+        } catch (e) {
+          problems.push(`${screen.name} em ${width}px: fluxo falhou (${e.message.split("\n")[0]})`);
+          continue;
+        }
+      } else {
+        const response = await page.goto(`${base}${screen.path}`, { waitUntil: "networkidle" });
+        if (!response?.ok()) {
+          problems.push(`${screen.path}: HTTP ${response?.status()}`);
+          continue;
+        }
       }
       await page.waitForTimeout(1000); // fim da animação da barra do poste
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) problems.push(`${screen.path} em ${width}px: rolagem horizontal de ${overflow}px`);
+      // A barra de navegação de baixo aparece em TODAS as telas, inclusive nos fluxos.
+      const nav = page.locator('nav[aria-label="Principal"]');
+      const navOk = (await nav.count()) === 1 && (await nav.isVisible());
+      if (!navOk) problems.push(`${screen.path} em ${width}px: sem a barra de navegação de baixo`);
       if (width === 360) continue;
       const file = join(out, `${screen.name}-${width}.png`);
-      await page.screenshot({ path: file, fullPage: true });
+      // Página inteira com a barra fixa no fim: a janela cresce até a altura do documento (no
+      // fullPage do Playwright a barra fixa ficaria no meio da imagem).
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      await page.setViewportSize({ width, height: Math.max(height, width < 1024 ? 844 : 900) });
+      await page.waitForTimeout(150);
+      await page.screenshot({ path: file });
+      await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 });
       console.log(`✓ ${file}`);
     }
     await context.close();

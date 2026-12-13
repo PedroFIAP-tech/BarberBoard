@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { uploadImportAction, type ActionState } from "@/app/importar/actions";
+import { uploadImportAction, type ActionState } from "@/app/b/importar/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { BigActionButton } from "@/components/ui-barber/buttons";
 
@@ -19,7 +19,7 @@ export function UploadForm() {
           name="file"
           required
           accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-          className="block w-full rounded-md border border-navalha bg-toalha text-base file:mr-3 file:h-12 file:border-0 file:border-r file:border-navalha file:bg-espuma file:px-4 file:text-base file:font-semibold file:text-carvao"
+          className="block w-full rounded-md border border-campo bg-cartao text-base file:mr-3 file:h-12 file:border-0 file:border-r file:border-campo file:bg-fundo file:px-4 file:text-base file:font-semibold file:text-tinta"
         />
       </label>
       {state.error && (

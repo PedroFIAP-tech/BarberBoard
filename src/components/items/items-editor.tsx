@@ -28,7 +28,7 @@ export function BalanceLine({ rows, totalCents }: { rows: EditorRow[]; totalCent
     <p
       className={cn(
         "rounded-md px-3 py-2",
-        diffCents === 0 ? "bg-toalha font-medium text-dinheiro" : diffCents > 0 ? "bg-couro-claro text-couro" : "bg-latao-claro text-latao-texto",
+        diffCents === 0 ? "bg-cartao font-medium text-dinheiro" : diffCents > 0 ? "bg-linha text-tinta" : "bg-cartao-alto text-tinta",
       )}
       aria-live="polite"
     >
@@ -54,7 +54,7 @@ export function ItemsEditor({
 
   return (
     <div className="space-y-2">
-      {rows.length === 0 && <p className="text-sm text-navalha-texto">Nenhum item ainda.</p>}
+      {rows.length === 0 && <p className="text-sm text-tinta-2">Nenhum item ainda.</p>}
       <ul className="space-y-2">
         {rows.map((row, i) => {
           const entry = byKey.get(row.key);
@@ -79,7 +79,7 @@ export function ItemsEditor({
                   </Button>
                 </div>
                 <label className="flex flex-1 items-center gap-1.5">
-                  <span className="text-sm text-navalha-texto">R$</span>
+                  <span className="text-sm text-tinta-2">R$</span>
                   <input
                     inputMode="decimal"
                     autoComplete="off"
@@ -87,7 +87,7 @@ export function ItemsEditor({
                     onChange={(e) => update(i, { priceText: e.target.value })}
                     aria-label={`Preço de ${entry?.name ?? "item"}`}
                     aria-invalid={Number.isNaN(rowCents(row)) || undefined}
-                    className="h-10 w-full rounded-md border border-navalha bg-toalha px-2 text-base tabular-nums aria-invalid:border-destructive"
+                    className="h-10 w-full rounded-md border border-campo bg-cartao px-2 text-base tabular-nums aria-invalid:border-destructive"
                   />
                 </label>
               </div>
@@ -102,7 +102,7 @@ export function ItemsEditor({
           const entry = byKey.get(e.target.value);
           if (entry) onChange([...rows, { key: entry.key, quantity: 1, priceText: formatCentsForInput(entry.priceCents) }]);
         }}
-        className="h-11 w-full rounded-md border border-navalha bg-toalha px-3 text-sm"
+        className="h-11 w-full rounded-md border border-campo bg-cartao px-3 text-sm"
         aria-label="Adicionar serviço ou produto"
       >
         <option value="">+ Adicionar serviço ou produto</option>

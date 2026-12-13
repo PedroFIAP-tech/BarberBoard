@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState } from "react";
-import { confirmImportAction, type ActionState } from "@/app/importar/actions";
+import { confirmImportAction, type ActionState } from "@/app/b/importar/actions";
 import { Notice } from "@/components/ui-barber/notice";
 import { BigActionButton } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
@@ -44,7 +44,7 @@ export function ConfirmForm({
     <form action={action} className="space-y-4">
       {review.length > 0 && (
         <Section title="Revisar: mais de um profissional" count={review.length} defaultOpen tone="warning">
-          <p className="mb-3 text-sm text-navalha-texto">
+          <p className="mb-3 text-sm text-tinta-2">
             O App Barber registrou mais de um profissional nestas comandas. Escolha quem atendeu; sem escolha, a
             comanda fica para a próxima importação.
           </p>
@@ -77,10 +77,10 @@ export function ConfirmForm({
         </Section>
       )}
 
-      {state.error && <Notice tone="couro">{state.error}</Notice>}
+      {state.error && <Notice tone="erro">{state.error}</Notice>}
 
       {/* Fica logo acima da barra de navegação inferior no celular (--bottom-nav-h). */}
-      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 -mx-4 border-t border-linha bg-espuma px-4 py-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 -mx-4 border-t border-linha bg-fundo px-4 py-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <BigActionButton type="submit" disabled={pending || !hasWork(work)}>
           {pending ? "Importando…" : confirmLabel(work)}
         </BigActionButton>

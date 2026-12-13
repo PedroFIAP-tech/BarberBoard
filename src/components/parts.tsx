@@ -24,17 +24,17 @@ export function Section({
     <details
       open={defaultOpen}
       className={cn(
-        "group rounded-md border bg-toalha",
-        tone === "warning" ? "border-latao" : tone === "danger" ? "border-couro" : "border-linha",
+        "group rounded-md border bg-cartao",
+        tone === "warning" ? "border-contorno" : tone === "danger" ? "border-alerta" : "border-linha",
       )}
     >
       <summary
         className={cn(
           "flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 text-base font-semibold",
           "[&::-webkit-details-marker]:hidden",
-          tone === "warning" && "bg-latao-claro text-latao-texto",
-          tone === "danger" && "bg-couro-claro text-couro",
-          tone === "muted" && "text-navalha-texto",
+          tone === "warning" && "bg-cartao-alto text-tinta",
+          tone === "danger" && "bg-alerta-fundo text-tinta",
+          tone === "muted" && "text-tinta-2",
         )}
       >
         <span>
@@ -56,10 +56,10 @@ export function Section({
 /** Número grande com legenda, para os totais da prévia. */
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-md border border-linha bg-toalha p-3">
-      <div className="text-sm text-navalha-texto">{label}</div>
+    <div className="rounded-md border border-linha bg-cartao p-3">
+      <div className="text-sm text-tinta-2">{label}</div>
       <div className="mt-0.5 font-condensed text-[28px] leading-8 font-semibold tabular-nums">{value}</div>
-      {hint && <div className="mt-0.5 text-sm text-navalha-texto">{hint}</div>}
+      {hint && <div className="mt-0.5 text-sm text-tinta-2">{hint}</div>}
     </div>
   );
 }
@@ -72,7 +72,7 @@ export function Row({ title, value, detail }: { title: ReactNode; value?: ReactN
         <span className="min-w-0 truncate">{title}</span>
         {value !== undefined && <span className="shrink-0 font-semibold tabular-nums">{value}</span>}
       </div>
-      {detail && <div className="mt-0.5 text-sm text-navalha-texto">{detail}</div>}
+      {detail && <div className="mt-0.5 text-sm text-tinta-2">{detail}</div>}
     </li>
   );
 }

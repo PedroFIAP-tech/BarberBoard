@@ -1,4 +1,4 @@
-import { classifyAllAction, classifyOneAction } from "@/app/classificar/actions";
+import { classifyAllAction, classifyOneAction } from "@/app/b/classificar/actions";
 import { Button } from "@/components/ui/button";
 import type { ClassifyOption } from "@/domain/visit-items";
 

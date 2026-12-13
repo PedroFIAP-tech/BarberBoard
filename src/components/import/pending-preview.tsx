@@ -1,4 +1,4 @@
-import { discardImportAction } from "@/app/importar/actions";
+import { discardImportAction } from "@/app/b/importar/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDateBR, formatDateTimeBR } from "@/lib/dates";
@@ -23,8 +23,8 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
 
   return (
     <div className="space-y-4">
-      <ScreenTop compact title="Prévia da importação" back={{ href: "/importar", label: "Importações" }}>
-        <p className="truncate text-talco">
+      <ScreenTop compact title="Prévia da importação" back={{ href: "/b/importar", label: "Importações" }}>
+        <p className="truncate text-tinta-topo">
           {view.batch.fileName} · <PeriodText period={view.period} />
         </p>
       </ScreenTop>
@@ -40,7 +40,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
 
       {summary.total.count > 0 && (
         <Section title="Vão entrar" count={summary.total.count}>
-          <p className="mb-2 text-sm text-navalha-texto">
+          <p className="mb-2 text-sm text-tinta-2">
             {plural(summary.classified.count, "visita")} com itens pela regra de valor (
             {formatBRL(summary.classified.totalCents)}) · {summary.unclassified.count} a classificar depois (
             {formatBRL(summary.unclassified.totalCents)})
@@ -64,7 +64,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       )}
 
       {view.openTodayByBarber.length > 0 && (
-        <p className="px-1 text-navalha-texto">
+        <p className="px-1 text-tinta-2">
           Em andamento hoje (ainda abertas, fecham no fim do dia):{" "}
           {view.openTodayByBarber.map((b) => `${b.name}: ${b.count}`).join(" · ")}
         </p>
@@ -75,11 +75,11 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
           <p className="font-medium">
             {view.openPastByBarber.map((b) => `${b.name}: ${b.count}`).join(" · ")}
           </p>
-          <p className="mt-1 mb-2 text-sm text-navalha-texto">
+          <p className="mt-1 mb-2 text-sm text-tinta-2">
             Comandas de dias anteriores ainda abertas. Finalize estas comandas no App Barber e importe de novo.
           </p>
           <details>
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-latao-texto underline underline-offset-4">Ver comandas</summary>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-tinta underline underline-offset-4">Ver comandas</summary>
             <RowList>
               {view.openPast.map((r) => (
                 <Row
@@ -118,18 +118,18 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       )}
 
       {view.toConfirmByBarber.map((b) => (
-        <p key={b.name} className="rounded-md border border-linha bg-toalha px-4 py-3">
+        <p key={b.name} className="rounded-md border border-linha bg-cartao px-4 py-3">
           <span className="font-semibold">
             {plural(b.count, `comanda do ${b.name}`, `comandas do ${b.name}`)} a confirmar ({formatBRL(b.totalCents)})
           </span>
-          <span className="mt-0.5 block text-sm text-navalha-texto">
+          <span className="mt-0.5 block text-sm text-tinta-2">
             Não entram no faturamento agora: o {b.name} confirma cada uma (pagamento, clube ou &quot;não veio&quot;) no
             lançamento do dia.
           </span>
         </p>
       ))}
       {(view.confirmUpdatedCount > 0 || view.confirmCancelledCount > 0) && (
-        <p className="px-1 text-sm text-navalha-texto">
+        <p className="px-1 text-sm text-tinta-2">
           Comandas a confirmar que mudaram no App Barber: {plural(view.confirmUpdatedCount, "atualizada", "atualizadas")} ·{" "}
           {plural(view.confirmCancelledCount, "cancelada", "canceladas")}
         </p>
@@ -153,7 +153,7 @@ export function PendingPreview({ view }: { view: PendingImportView }) {
       />
 
       <form action={discardImportAction.bind(null, view.batch.id)} className="pb-2 text-center">
-        <Button type="submit" variant="ghost" className="text-navalha-texto underline underline-offset-4">
+        <Button type="submit" variant="ghost" className="text-tinta-2 underline underline-offset-4">
           Descartar prévia
         </Button>
       </form>

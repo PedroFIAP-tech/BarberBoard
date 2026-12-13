@@ -1,0 +1,64 @@
+"use client";
+
+// Barra de navegação fixa embaixo, em todas as larguras e em todas as telas (inclusive nos fluxos
+// de agendar e de comanda). Item ativo em tinta clara, com filete de 3 px em cima e
+// aria-current="page".
+//
+// Com cacheComponents, usePathname() suspende em rotas com parâmetro dinâmico. Por isso o layout
+// envolve <BottomNav> em <Suspense> com <BottomNavView pathname={null}> de fallback: os mesmos
+// links, só sem o destaque da tela atual.
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
+import { BARBER_NAV, CLIENT_NAV, isActive, visibleNav } from "./nav-items";
+
+export type NavArea = "cliente" | "barbeiro";
+/** Contadores por destino (ex.: { "/b/mais": 12 }). */
+export type NavBadges = Record<string, number>;
+
+function Counter({ count }: { count?: number }) {
+  if (!count) return null;
+  return (
+    <span className="absolute -top-1.5 left-4 inline-flex min-w-5 items-center justify-center rounded-full bg-acao px-1.5 text-nav leading-5 font-semibold text-acao-tinta tabular-nums">
+      <span className="sr-only">, </span>
+      {count > 99 ? "99+" : count}
+      <span className="sr-only"> pendentes</span>
+    </span>
+  );
+}
+
+export function BottomNav({ area, badges }: { area: NavArea; badges?: NavBadges }) {
+  return <BottomNavView area={area} pathname={usePathname()} badges={badges} />;
+}
+
+export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathname: string | null; badges?: NavBadges }) {
+  const items = visibleNav(area === "cliente" ? CLIENT_NAV : BARBER_NAV);
+  return (
+    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)]">
+      <ul className="mx-auto grid max-w-2xl auto-cols-fr grid-flow-col px-1">
+        {items.map((item) => {
+          const Icon = item.icon;
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                aria-current={isActive(pathname, item) ? "page" : undefined}
+                className={cn(
+                  "relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 border-t-[3px] border-transparent px-1 text-nav text-tinta-2 transition-colors hover:text-tinta",
+                  "aria-[current=page]:border-tinta aria-[current=page]:font-semibold aria-[current=page]:text-tinta",
+                )}
+              >
+                <span className="relative">
+                  <Icon aria-hidden strokeWidth={2} className="size-6" />
+                  <Counter count={badges?.[item.href]} />
+                </span>
+                <span className="whitespace-nowrap">{item.label}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}

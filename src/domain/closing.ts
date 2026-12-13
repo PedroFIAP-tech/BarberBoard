@@ -3,10 +3,19 @@
 import { PAYMENT_METHODS, type PaymentMethodValue } from "./payments";
 import { averageTicket, revenueByGroup, ticketByGroup, type GroupTickets, type GroupTotals, type ReportItem } from "./reports";
 
+/** Um pagamento da comanda (uma comanda pode ter mais de um: metade Pix, metade dinheiro). */
+export type ClosingPayment = {
+  method: PaymentMethodValue;
+  amountCents: number;
+  feeCents: number;
+  netCents: number;
+};
+
 /** Uma visita do dia, com os itens no formato dos relatórios. */
 export type ClosingVisit = {
   barberId: string;
-  paymentMethod: PaymentMethodValue;
+  /** Pagamentos da comanda; vazio na visita de total 0 (cortesia) e na de clube. */
+  payments: ClosingPayment[];
   totalCents: number;
   feeCents: number;
   netCents: number;
@@ -19,6 +28,7 @@ export type ClosingVisit = {
 
 export type PaymentTotal = {
   method: PaymentMethodValue;
+  /** Pagamentos nesta forma (uma comanda dividida conta em cada forma). */
   count: number;
   grossCents: number;
   feeCents: number;
@@ -77,11 +87,13 @@ export function summarizeDay(visits: ClosingVisit[]): DaySummary {
     const club = v.subscriptionVisit === true;
     if (club) clubVisitCount += 1;
     else {
-      const p = byPayment.get(v.paymentMethod)!;
-      p.count += 1;
-      p.grossCents += v.totalCents;
-      p.feeCents += v.feeCents;
-      p.netCents += v.netCents;
+      for (const pay of v.payments) {
+        const p = byPayment.get(pay.method)!;
+        p.count += 1;
+        p.grossCents += pay.amountCents;
+        p.feeCents += pay.feeCents;
+        p.netCents += pay.netCents;
+      }
     }
 
     const b =

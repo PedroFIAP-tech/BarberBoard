@@ -12,17 +12,17 @@ export async function ImportHistory() {
   const imports = await listRecentImports(getDb(), 10);
 
   if (imports.length === 0) {
-    return <p className="text-navalha-texto">Nenhuma importação ainda. Envie o primeiro arquivo acima.</p>;
+    return <p className="text-tinta-2">Nenhuma importação ainda. Envie o primeiro arquivo acima.</p>;
   }
 
   return (
     <RowList>
       {imports.map((item) => (
         <li key={item.id}>
-          <Link href={`/importar/${item.id}`} className="flex items-center justify-between gap-3 py-3">
+          <Link href={`/b/importar/${item.id}`} className="flex items-center justify-between gap-3 py-3">
             <span className="min-w-0">
               <span className="block truncate font-medium">{item.fileName}</span>
-              <span className="block text-sm text-navalha-texto">
+              <span className="block text-sm text-tinta-2">
                 {formatDateTimeBR(item.createdAt, { withYear: true })} ·{" "}
                 {item.status === "PENDING"
                   ? `${plural(item.rowCount, "linha")}`

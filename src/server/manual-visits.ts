@@ -9,6 +9,7 @@ import { validateItems } from "@/domain/price-rules";
 import { itemsForOption, launchOptions, type LaunchOption, type LaunchPayment } from "@/domain/quick-launch";
 import type { ItemInput } from "@/domain/visit-items";
 import { buildItemRows, VisitItemsError } from "./appointments";
+import { feeFor, syncSinglePayment } from "./payments";
 import { activeRuleInputs } from "./rules";
 
 export type ManualVisitData = {
@@ -32,10 +33,6 @@ function totalsOf(items: ItemInput[], feeBps: number) {
   const errors = validateItems(items, sum, "o total");
   if (errors.length > 0) throw new VisitItemsError(errors[0]);
   return calcAppointmentTotals(items, feeBps);
-}
-
-async function feeFor(tx: Pick<PrismaClient, "paymentFee">, method: PaymentMethodValue) {
-  return (await tx.paymentFee.findUnique({ where: { method }, select: { feeBps: true } }))?.feeBps ?? 0;
 }
 
 export async function createManualVisit(db: PrismaClient, data: ManualVisitData): Promise<string> {
@@ -62,6 +59,7 @@ export async function createManualVisit(db: PrismaClient, data: ManualVisitData)
       select: { id: true },
     });
     await tx.appointmentItem.createMany({ data: await buildItemRows(tx, visit.id, data.items) });
+    await syncSinglePayment(tx, [visit.id]);
     return visit.id;
   });
 }
@@ -96,6 +94,7 @@ export async function updateManualVisit(db: PrismaClient, id: string, data: Manu
         priceRuleId: null,
       },
     });
+    await syncSinglePayment(tx, [id]);
   });
 }
 
@@ -132,7 +131,7 @@ const isUniqueViolation = (e: unknown) => e instanceof Prisma.PrismaClientKnownR
 export async function createQuickVisit(db: PrismaClient, data: QuickVisitData): Promise<QuickVisitResult> {
   const [rules, services] = await Promise.all([
     activeRuleInputs(db),
-    db.service.findMany({ where: { active: true }, select: { id: true, name: true, defaultPriceCents: true, active: true, sortOrder: true } }),
+    db.service.findMany({ where: { active: true, category: { not: "COMBO" } }, select: { id: true, name: true, defaultPriceCents: true, active: true, sortOrder: true } }),
   ]);
   const option = launchOptions(rules, services).find((o) => `${o.kind === "RULE" ? "rule" : "service"}:${o.id}` === data.optionKey);
   if (!option) throw new VisitItemsError("Esse serviço não está mais disponível. Atualize a tela.");

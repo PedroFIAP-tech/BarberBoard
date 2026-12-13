@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feeSchema, productSchema, serviceSchema } from "./catalog";
+import { comboSchema, feeSchema, productSchema, serviceSchema } from "./catalog";
 
 test("serviceSchema: preço em reais, duração opcional", () => {
   assert.deepEqual(serviceSchema.parse({ name: " Corte ", category: "MAIN", price: "40,00", duration: "" }), {
@@ -29,4 +29,12 @@ test("feeSchema: percentual → bps", () => {
   assert.deepEqual(feeSchema.parse({ method: "CREDIT", percent: "4,98" }), { method: "CREDIT", percent: 498 });
   assert.equal(feeSchema.safeParse({ method: "CREDIT", percent: "150" }).success, false);
   assert.equal(feeSchema.safeParse({ method: "VALE", percent: "1" }).success, false);
+});
+
+test("comboSchema: pelo menos 2 componentes, preço em reais", () => {
+  const ok = comboSchema.parse({ name: "Corte e barba", duration: "75", components: [{ serviceId: "a1", price: "40" }, { serviceId: "b2", price: "40,00" }] });
+  assert.deepEqual(ok.components, [{ serviceId: "a1", price: 4000 }, { serviceId: "b2", price: 4000 }]);
+  assert.equal(ok.duration, 75);
+  assert.equal(comboSchema.safeParse({ name: "X", duration: "", components: [{ serviceId: "a1", price: "40" }] }).success, false);
+  assert.equal(comboSchema.safeParse({ name: "X", duration: "", components: [{ serviceId: "", price: "40" }, { serviceId: "b", price: "1" }] }).success, false);
 });

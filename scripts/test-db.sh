@@ -17,6 +17,21 @@ for _ in $(seq 1 60); do
   sleep 0.5
 done
 
+# Imitação mínima dos schemas do Supabase que as migrations usam quando existem (auth.users e
+# storage.buckets/objects): assim os testes passam pelo mesmo caminho da migration que o Supabase.
+docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 >/dev/null <<'SQL'
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE SCHEMA storage;
+CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false);
+CREATE TABLE storage.objects (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  bucket_id text REFERENCES storage.buckets (id),
+  name text NOT NULL
+);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+SQL
+
 DIRECT_URL="$URL" DATABASE_URL="$URL" pnpm exec prisma migrate deploy
 # Um arquivo por vez: os testes de banco limpam as mesmas tabelas.
 TEST_DATABASE_URL="$URL" pnpm exec tsx --test --test-concurrency=1 "src/**/*.db.test.ts"

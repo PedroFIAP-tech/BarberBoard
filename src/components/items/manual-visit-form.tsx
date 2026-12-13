@@ -5,7 +5,7 @@ import {
   createManualVisitAction,
   updateManualVisitAction,
   type ManualVisitActionState,
-} from "@/app/visitas/actions";
+} from "@/app/b/visitas/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PAYMENT_METHODS, type PaymentMethodValue } from "@/domain/payments";
@@ -57,17 +57,17 @@ export function ManualVisitForm({
       <input type="hidden" name="items" value={toItemsJson(rows)} />
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="text-sm text-navalha-texto">Dia</span>
+          <span className="text-sm text-tinta-2">Dia</span>
           <input type="date" name="date" required defaultValue={initial.date} className={inputClass} />
         </label>
         <label className="space-y-1">
-          <span className="text-sm text-navalha-texto">Hora</span>
+          <span className="text-sm text-tinta-2">Hora</span>
           <input type="time" name="time" required defaultValue={initial.time} className={inputClass} />
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="space-y-1">
-          <span className="text-sm text-navalha-texto">Barbeiro</span>
+          <span className="text-sm text-tinta-2">Barbeiro</span>
           <select name="barberId" required defaultValue={initial.barberId} className={inputClass}>
             {barbers.map((b) => (
               <option key={b.id} value={b.id}>
@@ -77,7 +77,7 @@ export function ManualVisitForm({
           </select>
         </label>
         <label className="space-y-1">
-          <span className="text-sm text-navalha-texto">Pagamento</span>
+          <span className="text-sm text-tinta-2">Pagamento</span>
           <select name="paymentMethod" value={method} onChange={(e) => setMethod(e.target.value as PaymentMethodValue)} className={inputClass}>
             {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
@@ -89,7 +89,7 @@ export function ManualVisitForm({
       </div>
 
       <div className="space-y-1">
-        <span className="text-sm text-navalha-texto">O que foi feito</span>
+        <span className="text-sm text-tinta-2">O que foi feito</span>
         <ItemsEditor catalog={catalog} rows={rows} onChange={setRows} />
       </div>
 
@@ -105,7 +105,7 @@ export function ManualVisitForm({
       </p>
 
       <label className="block space-y-1">
-        <span className="text-sm text-navalha-texto">Observação (opcional)</span>
+        <span className="text-sm text-tinta-2">Observação (opcional)</span>
         <input name="notes" maxLength={500} autoComplete="off" defaultValue={initial.notes} className={inputClass} />
       </label>
 

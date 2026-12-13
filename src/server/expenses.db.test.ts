@@ -4,7 +4,18 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
-import { createCategory, deleteExpense, ExpenseError, getMonthExpenses, saveExpense, setCategoryActive } from "./expenses";
+import {
+  COMMISSION_NEEDS_BARBER,
+  createCategory,
+  createRecurringExpense,
+  deleteExpense,
+  ensureRecurringExpenses,
+  ExpenseError,
+  getMonthExpenses,
+  saveExpense,
+  setCategoryActive,
+  setRecurringActive,
+} from "./expenses";
 
 const DB_URL = process.env.TEST_DATABASE_URL;
 const isLocal = (() => {
@@ -17,7 +28,7 @@ const isLocal = (() => {
 
 const TABLES = [
   "pending_confirmations", "appointment_items", "appointments", "price_rule_items", "price_rules", "import_batches",
-  "cash_closings", "expenses", "expense_categories", "payment_fees", "products", "services", "barbers",
+  "cash_closings", "expenses", "recurring_expenses", "expense_categories", "payment_fees", "products", "services", "barbers",
 ];
 
 describe("despesas (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente ou não local" }, () => {
@@ -75,5 +86,80 @@ describe("despesas (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente ou n
   test("valor zero e categoria repetida são recusados com mensagem", async () => {
     await assert.rejects(saveExpense(db, null, { dayKey: "2026-11-20", categoryId: id.luz, amountCents: 0, description: null, barberId: null }), /maior que zero/);
     await assert.rejects(createCategory(db, "Luz"), /Já existe a categoria "Luz"/);
+  });
+
+  test("comissão sem barbeiro é recusada com mensagem (no servidor e pela trigger do banco)", async () => {
+    const commission = await createCategory(db, "Comissão do mês", "COMMISSION");
+    await assert.rejects(
+      saveExpense(db, null, { dayKey: "2026-11-20", categoryId: commission, amountCents: 5000, description: null, barberId: null }),
+      (e: Error) => e instanceof ExpenseError && e.message === COMMISSION_NEEDS_BARBER,
+    );
+    await assert.rejects(
+      createRecurringExpense(db, { dayKey: "2026-11-20", categoryId: commission, amountCents: 5000, description: null, barberId: null }),
+      (e: Error) => e instanceof ExpenseError && e.message === COMMISSION_NEEDS_BARBER,
+    );
+    // Direto no banco (sem passar pelo servidor) a trigger também recusa.
+    await assert.rejects(db.expense.create({ data: { date: new Date("2026-11-20"), categoryId: commission, amountCents: 5000 } }), /comissão precisa de barbeiro/);
+    await saveExpense(db, null, { dayKey: "2026-11-20", categoryId: commission, amountCents: 5000, description: null, barberId: id.luiz });
+  });
+
+  test("despesa em dinheiro guarda a forma de pagamento; editar sem forma não apaga", async () => {
+    const cash = await saveExpense(db, null, { dayKey: "2026-09-02", categoryId: id.luz, amountCents: 1500, description: "Café", barberId: null, paymentMethod: "CASH" });
+    await saveExpense(db, cash, { dayKey: "2026-09-02", categoryId: id.luz, amountCents: 1800, description: "Café", barberId: null });
+    const sep = await getMonthExpenses(db, "2026-09");
+    const row = sep.expenses.find((e) => e.id === cash)!;
+    assert.equal(row.paymentMethod, "CASH");
+    assert.equal(row.amountCents, 1800);
+    assert.equal(sep.variableCents, 1800);
+    assert.equal(sep.fixedCents, 0);
+  });
+
+  test("fixa: gera uma vez só por mês, 31 cai no último dia, e não volta depois de excluída", async () => {
+    // Criada em 31/08 com "Repetir todo mês": a despesa de agosto nasce junto.
+    const { recurringId } = await createRecurringExpense(db, {
+      dayKey: "2026-08-31",
+      categoryId: id.aluguel,
+      amountCents: 150000,
+      description: "Aluguel do salão",
+      barberId: null,
+      paymentMethod: "PIX",
+    });
+    const fixedDays = async () =>
+      (await db.expense.findMany({ where: { recurringExpenseId: recurringId }, orderBy: { date: "asc" }, select: { date: true } })).map((e) => e.date.toISOString().slice(0, 10));
+
+    assert.equal(await ensureRecurringExpenses(db, "2026-12-12"), 4);
+    assert.deepEqual(await fixedDays(), ["2026-08-31", "2026-09-30", "2026-10-31", "2026-11-30", "2026-12-31"]);
+    // Abrir de novo (ou duas vezes ao mesmo tempo) não duplica.
+    const again = await Promise.all([ensureRecurringExpenses(db, "2026-12-12"), ensureRecurringExpenses(db, "2026-12-12")]);
+    assert.deepEqual(again, [0, 0]);
+    assert.equal((await fixedDays()).length, 5);
+
+    const nov = await getMonthExpenses(db, "2026-11");
+    assert.equal(nov.recurring.find((r) => r.id === recurringId)?.dayOfMonth, 31);
+    assert.equal(nov.fixedCents, 150000);
+
+    // Mudar a data da gerada dentro do mês: ok; para outro mês: recusado.
+    const novFixed = nov.expenses.find((e) => e.recurringExpenseId === recurringId)!;
+    await saveExpense(db, novFixed.id, { dayKey: "2026-11-28", categoryId: id.aluguel, amountCents: 150000, description: "Aluguel do salão", barberId: null });
+    await assert.rejects(
+      saveExpense(db, novFixed.id, { dayKey: "2026-12-01", categoryId: id.aluguel, amountCents: 150000, description: "Aluguel do salão", barberId: null }),
+      /mesmo mês/,
+    );
+    assert.equal(await ensureRecurringExpenses(db, "2026-12-12"), 0);
+
+    // Excluir a de dezembro: ela não volta na próxima geração.
+    const dec = (await getMonthExpenses(db, "2026-12")).expenses.find((e) => e.recurringExpenseId === recurringId)!;
+    await deleteExpense(db, dec.id);
+    assert.equal(await ensureRecurringExpenses(db, "2026-12-12"), 0);
+    assert.deepEqual(await fixedDays(), ["2026-08-31", "2026-09-30", "2026-10-31", "2026-11-28"]);
+    // Janeiro chega: gera janeiro.
+    assert.equal(await ensureRecurringExpenses(db, "2027-01-02"), 1);
+
+    // Desativada não gera; reativada não recupera os meses parados.
+    await setRecurringActive(db, recurringId, false, "2027-01-02");
+    assert.equal(await ensureRecurringExpenses(db, "2027-03-10"), 0);
+    await setRecurringActive(db, recurringId, true, "2027-04-10");
+    assert.equal(await ensureRecurringExpenses(db, "2027-04-10"), 1);
+    assert.deepEqual((await fixedDays()).slice(-2), ["2027-01-31", "2027-04-30"]);
   });
 });

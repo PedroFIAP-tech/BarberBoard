@@ -9,13 +9,13 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-couro text-toalha",
-        secondary: "bg-espuma text-carvao",
-        destructive: "bg-couro-claro text-couro",
-        warning: "bg-latao-claro text-latao-texto",
-        outline: "border-navalha text-navalha-texto",
-        ghost: "text-navalha-texto",
-        link: "text-couro underline-offset-4 hover:underline",
+        default: "bg-acao text-acao-tinta",
+        secondary: "bg-fundo text-tinta",
+        destructive: "bg-linha text-tinta",
+        warning: "bg-cartao-alto text-tinta",
+        outline: "border-campo text-tinta-2",
+        ghost: "text-tinta-2",
+        link: "text-tinta underline-offset-4 hover:underline",
       },
     },
     defaultVariants: {

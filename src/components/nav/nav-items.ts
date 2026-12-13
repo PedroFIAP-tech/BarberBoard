@@ -1,39 +1,53 @@
-// Destinos da navegação. Ao entregar uma tela, mude `ready` para true: ela aparece na barra
-// inferior (abaixo de 1024 px) e na barra lateral (a partir de 1024 px). Telas ainda não feitas
-// ficam ocultas.
+// Destinos das barras de baixo: a do cliente e a do barbeiro. Ao entregar uma tela, mude `ready`
+// para true. Telas ainda não feitas ficam ocultas. `also` = outras rotas em que o item fica ativo
+// (ex.: Despesas e Catálogo acendem o "Mais").
 
-import { Calculator, ChartColumn, ListChecks, SquarePen, Tags, Upload, Wallet, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, CirclePlus, Ellipsis, House, ReceiptText, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
   ready: boolean;
+  also?: string[];
 };
 
-/** Barra principal: Fechamento · Lançar · Classificar · Importar (+ "Mais"). */
-export const PRIMARY_NAV: NavItem[] = [
-  { href: "/fechamento", label: "Fechamento", icon: Calculator, ready: true },
-  { href: "/lancar", label: "Lançar", icon: SquarePen, ready: true },
-  { href: "/classificar", label: "Classificar", icon: ListChecks, ready: true },
-  { href: "/importar", label: "Importar", icon: Upload, ready: true },
+/** Visão do cliente: Barbearia · Agendar · Meus horários · Conta. */
+export const CLIENT_NAV: NavItem[] = [
+  { href: "/", label: "Barbearia", icon: House, ready: true, also: ["/clube"] },
+  { href: "/agendar", label: "Agendar", icon: CirclePlus, ready: true },
+  { href: "/meus-horarios", label: "Meus horários", icon: CalendarDays, ready: true },
+  { href: "/conta", label: "Conta", icon: UserRound, ready: true, also: ["/entrar"] },
 ];
 
-/** Itens do menu "Mais". */
-export const MORE_NAV: NavItem[] = [
-  { href: "/catalogo", label: "Catálogo", icon: Tags, ready: true },
-  { href: "/despesas", label: "Despesas", icon: Wallet, ready: true },
-  { href: "/dashboard", label: "Dashboard", icon: ChartColumn, ready: false },
+/** Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. */
+export const BARBER_NAV: NavItem[] = [
+  { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: true, also: ["/b/comanda"] },
+  { href: "/b/caixa", label: "Caixa", icon: ReceiptText, ready: true, also: ["/b/lancar", "/b/visitas"] },
+  { href: "/b/numeros", label: "Números", icon: ChartColumn, ready: true, also: ["/b/metas", "/b/mes-a-mes"] },
+  { href: "/b/clientes", label: "Clientes", icon: UsersRound, ready: true },
+  {
+    href: "/b/mais",
+    label: "Mais",
+    icon: Ellipsis,
+    ready: true,
+    also: ["/b/despesas", "/b/catalogo", "/b/horarios", "/b/taxas", "/b/clube", "/b/importar", "/b/classificar", "/b/regras"],
+  },
 ];
 
-/** Só as telas prontas; "Mais" só aparece se tiver pelo menos um item pronto. */
-export function visibleNav(primary: NavItem[] = PRIMARY_NAV, more: NavItem[] = MORE_NAV) {
-  const readyMore = more.filter((i) => i.ready);
-  return { primary: primary.filter((i) => i.ready), more: readyMore, showMore: readyMore.length > 0 };
+/** Só as telas prontas. */
+export function visibleNav(items: NavItem[]): NavItem[] {
+  return items.filter((i) => i.ready);
 }
 
-/** O destino está ativo na rota atual? "/importar" vale para "/importar" e "/importar/abc". */
-export function isActive(pathname: string | null, href: string): boolean {
+/** A rota está em `href` ou numa sub-rota dele? "/" só casa com "/" exato. */
+export function matchesPath(pathname: string | null, href: string): boolean {
   if (!pathname) return false;
+  if (href === "/") return pathname === "/";
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** O item está ativo na rota atual (pelo href ou por uma das rotas em `also`)? */
+export function isActive(pathname: string | null, item: Pick<NavItem, "href" | "also">): boolean {
+  return [item.href, ...(item.also ?? [])].some((href) => matchesPath(pathname, href));
 }

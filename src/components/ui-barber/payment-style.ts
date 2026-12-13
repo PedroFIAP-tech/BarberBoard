@@ -17,9 +17,9 @@ export type PaymentStyle = {
 };
 
 export const PAYMENT_STYLE: Record<PaymentKey, PaymentStyle> = {
-  PIX: { label: PAYMENT_METHOD_LABELS.PIX, solid: "bg-pix text-toalha", pole: "poste-pix", swatch: "bg-pix" },
-  CASH: { label: PAYMENT_METHOD_LABELS.CASH, solid: "bg-dinheiro text-toalha", pole: "poste-dinheiro", swatch: "bg-dinheiro" },
-  DEBIT: { label: PAYMENT_METHOD_LABELS.DEBIT, solid: "bg-debito text-toalha", pole: "poste-debito", swatch: "bg-debito" },
-  CREDIT: { label: PAYMENT_METHOD_LABELS.CREDIT, solid: "bg-credito text-toalha", pole: "poste-credito", swatch: "bg-credito" },
-  CLUB: { label: "Clube", solid: "bg-clube text-toalha", pole: "bg-clube", swatch: "bg-clube" },
+  PIX: { label: PAYMENT_METHOD_LABELS.PIX, solid: "bg-pix text-branco", pole: "poste-pix", swatch: "bg-pix" },
+  CASH: { label: PAYMENT_METHOD_LABELS.CASH, solid: "bg-dinheiro text-branco", pole: "poste-dinheiro", swatch: "bg-dinheiro" },
+  DEBIT: { label: PAYMENT_METHOD_LABELS.DEBIT, solid: "bg-debito text-branco", pole: "poste-debito", swatch: "bg-debito" },
+  CREDIT: { label: PAYMENT_METHOD_LABELS.CREDIT, solid: "bg-credito text-branco", pole: "poste-credito", swatch: "bg-credito" },
+  CLUB: { label: "Clube", solid: "bg-clube text-branco", pole: "bg-clube", swatch: "bg-clube" },
 };

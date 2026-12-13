@@ -19,7 +19,7 @@ export function PoleBar({ segments, size = "full", className }: { segments: Pole
       role="img"
       aria-label={describe(segments)}
       className={cn(
-        "flex w-full overflow-hidden rounded-full border-espuma bg-linha",
+        "flex w-full overflow-hidden rounded-full border-linha bg-topo",
         mini ? "h-3 gap-[2px] border-2" : "h-[30px] gap-[3px] border-[3px]",
         className,
       )}
@@ -46,7 +46,7 @@ export function PoleLegend({ byPayment, segments }: { byPayment: { method: Payme
           <span aria-hidden className={cn("size-3 shrink-0 rounded-sm", PAYMENT_STYLE[method].swatch)} />
           <span className="min-w-0 flex-1">
             <span className="font-medium">{PAYMENT_STYLE[method].label}</span>
-            {percentOf.has(method) && <span className="ml-1 text-navalha-texto">{percentOf.get(method)}%</span>}
+            {percentOf.has(method) && <span className="ml-1 text-tinta-2">{percentOf.get(method)}%</span>}
           </span>
           <MoneyValue cents={centsOf.get(method) ?? 0} className="font-medium" />
         </li>

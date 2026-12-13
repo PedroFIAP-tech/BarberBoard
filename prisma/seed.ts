@@ -11,6 +11,8 @@
  *
  *   SEED_ALLOW_RESET=true SEED_VISITS=false pnpm db:seed
  *
+ * Só roda em banco LOCAL (localhost, 127.0.0.1, Docker). Nunca no Supabase nem em produção.
+ *
  * Os dados são gerados por um PRNG com semente fixa: para a mesma data de execução,
  * o resultado é sempre o mesmo. As datas são relativas a "hoje" para o dashboard
  * sempre ter dados recentes. Preços são provisórios (a confirmar com o barbeiro).
@@ -20,11 +22,12 @@ import { randomUUID } from "node:crypto";
 import { TZDate } from "@date-fns/tz";
 import { addDays, getDay, subDays } from "date-fns";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PaymentMethod, PrismaClient, ServiceCategory } from "../src/generated/prisma/client";
+import { PaymentMethod, PrismaClient, ServiceCategory, type Prisma } from "../src/generated/prisma/client";
 import { calcAppointmentTotals, calcFee, calcItemTotal } from "../src/domain/pricing";
 import {
   averageTicket,
   extraCountByService,
+  itemServiceCategory,
   productMargin,
   revenueByGroup,
   ticketByGroup,
@@ -32,6 +35,9 @@ import {
 } from "../src/domain/reports";
 import { TZ, inBR, toDayKeyBR, toDbDate } from "../src/lib/dates";
 import { formatBRL } from "../src/lib/money";
+import { DEV_USERS } from "../src/server/auth/dev-users";
+import { seedClienteExtra } from "./seed-extra/cliente";
+import { seedEntrada } from "./seed-extra/entrada";
 
 // ─── Trava de segurança ─────────────────────────────────────────────────────
 
@@ -54,6 +60,14 @@ if (process.env.SEED_ALLOW_RESET !== "true") {
 const connectionString = process.env.DIRECT_URL ?? process.env.DATABASE_URL;
 if (!connectionString) {
   console.error("DIRECT_URL (ou DATABASE_URL) não está definida. Veja o .env.example.");
+  process.exit(1);
+}
+
+// Seed só em banco local: o Supabase (dev ou produção) nunca recebe dados fictícios.
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]", "host.docker.internal", "postgres", "db"]);
+const seedHost = new URL(connectionString).hostname;
+if (!LOCAL_HOSTS.has(seedHost)) {
+  console.error(`✋ Seed abortado: o banco (${seedHost}) não é local. O seed só roda em Postgres local (Docker).`);
   process.exit(1);
 }
 
@@ -94,17 +108,51 @@ const BARBERS = [
   { name: "Luiz", appBarberCode: "L.F" },
 ] as const;
 
-const { MAIN, EXTRA } = ServiceCategory;
+const { MAIN, EXTRA, COMBO } = ServiceCategory;
 
-// Catálogo real do App Barber (Cadastros → Serviços). Preços ainda serão padronizados numa
-// reunião com o barbeiro: edite aqui (e as regras abaixo). Duração a confirmar.
+// Catálogo da barbearia. Corte passou a R$ 50 (as regras de valor abaixo continuam com os preços
+// antigos do App Barber, porque só servem para classificar o histórico importado).
+// Duração (min) do canvas aprovado; define o fim do agendamento e os horários livres.
 const SERVICES = [
-  { name: "Corte", category: MAIN, defaultPriceCents: 4000 },
-  { name: "Barba", category: MAIN, defaultPriceCents: 4000 },
-  { name: "Relaxamento", category: MAIN, defaultPriceCents: 3000 },
-  { name: "Sobrancelha", category: EXTRA, defaultPriceCents: 1000 },
-  { name: "Selagem", category: EXTRA, defaultPriceCents: 6000 },
+  { name: "Corte", category: MAIN, defaultPriceCents: 5000, durationMin: 45 },
+  { name: "Barba", category: MAIN, defaultPriceCents: 4000, durationMin: 30 },
+  { name: "Relaxamento", category: MAIN, defaultPriceCents: 3000, durationMin: 15 },
+  { name: "Sobrancelha", category: EXTRA, defaultPriceCents: 1000, durationMin: 15 },
+  { name: "Selagem", category: EXTRA, defaultPriceCents: 6000, durationMin: 60 },
 ] as const;
+
+// Combos do cardápio (o que o cliente agenda). Na comanda viram os componentes. Preço = soma dos
+// componentes: os preços dos combos ainda estão a confirmar com o dono.
+const COMBOS: { name: string; durationMin: number; components: [ServiceName, number][] }[] = [
+  { name: "Corte e sobrancelha", durationMin: 60, components: [["Corte", 5000], ["Sobrancelha", 1000]] },
+  { name: "Corte e barba", durationMin: 75, components: [["Corte", 5000], ["Barba", 4000]] },
+  { name: "Corte, barba e sobrancelha", durationMin: 75, components: [["Corte", 5000], ["Barba", 4000], ["Sobrancelha", 1000]] },
+];
+
+const SHOP_CONTACT = {
+  address: "Rua Utinga, 30 – Jardim Paraíso, Itapecerica da Serra/SP",
+  whatsapp: "5511943266755",
+  instagram: "barbeariaph.itap",
+};
+
+// Horários (minutos desde 00:00): terça a sábado, 09:00–12:00 e 13:00–19:00. Segunda e domingo fechados.
+const WORK_WEEKDAYS = [2, 3, 4, 5, 6];
+const WORK_RANGES = [[9 * 60, 12 * 60], [13 * 60, 19 * 60]] as const;
+
+// Clube: plano confirmado pelo dono.
+const PLAN = { name: "2 cortes por mês", priceCents: 8900, cutsPerCycle: 2, description: "2 cortes no mês" };
+
+// Clientes FICTÍCIOS (nomes genéricos, WhatsApp de faixa fictícia 90000-0xxx).
+const CUSTOMER_NAMES = [
+  "Ana Lima", "Bruno Alves", "Carlos Dias", "Daniel Rocha", "Eduardo Melo", "Felipe Nunes",
+  "Gabriel Costa", "Henrique Souza", "Igor Ramos", "João Freitas", "Kaique Moura", "Lucas Pires",
+  "Marcos Teixeira", "Nicolas Barros", "Otávio Cardoso", "Pedro Martins", "Rafael Gomes",
+  "Samuel Ribeiro", "Thiago Araújo", "Vinícius Castro",
+];
+const fakeWhatsApp = (i: number) => `+55119000${String(i + 1).padStart(5, "0")}`;
+
+// Crédito parcelado (exemplo): só aparece na comanda quando a barbearia aceitar parcelado.
+const INSTALLMENT_FEES: [number, number][] = [[2, 550], [3, 620]];
 
 type ServiceName = (typeof SERVICES)[number]["name"];
 
@@ -233,13 +281,25 @@ async function main() {
     async (tx) => {
       // 1. Limpa tudo, respeitando as foreign keys.
       await tx.pendingConfirmation.deleteMany();
+      await tx.appointmentPayment.deleteMany();
       await tx.appointmentItem.deleteMany();
       await tx.appointment.deleteMany();
+      await tx.booking.deleteMany();
+      await tx.scheduleBlock.deleteMany();
+      await tx.workingHours.deleteMany();
+      await tx.subscriptionPayment.deleteMany();
+      await tx.subscription.deleteMany();
+      await tx.plan.deleteMany();
+      await tx.goal.deleteMany();
+      await tx.profile.deleteMany();
+      await tx.customer.deleteMany();
+      await tx.serviceComponent.deleteMany();
       await tx.priceRuleItem.deleteMany();
       await tx.priceRule.deleteMany();
       await tx.importBatch.deleteMany();
       await tx.cashClosing.deleteMany();
       await tx.expense.deleteMany();
+      await tx.recurringExpense.deleteMany();
       await tx.expenseCategory.deleteMany();
       await tx.paymentFee.deleteMany();
       await tx.product.deleteMany();
@@ -253,13 +313,19 @@ async function main() {
       });
       const products = await tx.product.createManyAndReturn({ data: [...PRODUCTS] });
       const categories = await tx.expenseCategory.createManyAndReturn({
-        data: EXPENSE_CATEGORIES.map((name, i) => ({ name, sortOrder: i })),
+        data: EXPENSE_CATEGORIES.map((name, i) => ({ name, sortOrder: i, kind: name === "Comissão" ? "COMMISSION" : "GENERAL" })),
       });
       await tx.paymentFee.createMany({
-        data: Object.entries(PAYMENT_FEES).map(([method, feeBps]) => ({
-          method: method as PaymentMethod,
-          feeBps,
-        })),
+        data: [
+          ...Object.entries(PAYMENT_FEES).map(([method, feeBps]) => ({ method: method as PaymentMethod, feeBps })),
+          ...INSTALLMENT_FEES.map(([installments, feeBps]) => ({ method: PaymentMethod.CREDIT, installments, feeBps })),
+        ],
+      });
+      await tx.shopSettings.upsert({
+        where: { id: 1 },
+        // Dados públicos da barbearia (passados pelo dono): aparecem na tela Barbearia do cliente.
+        create: { id: 1, ...SHOP_CONTACT },
+        update: { ...SHOP_CONTACT, slotIntervalMin: 15 },
       });
 
       const luiz = barbers.find((b) => b.appBarberCode === "L.F")!;
@@ -287,6 +353,32 @@ async function main() {
         ruleIdByLabel.set(rule.label, created.id);
       }
       const visitTypeWeights = VISIT_TYPES.map((t) => [t, t.weight] as const);
+
+      // Combos, horários, folga de Natal e o plano do clube (cadastros da fase ecossistema).
+      for (const [i, combo] of COMBOS.entries()) {
+        await tx.service.create({
+          data: {
+            name: combo.name,
+            category: COMBO,
+            defaultPriceCents: combo.components.reduce((s, [, price]) => s + price, 0),
+            durationMin: combo.durationMin,
+            sortOrder: SERVICES.length + i,
+            components: {
+              create: combo.components.map(([name, priceCents], j) => ({ serviceId: serviceByName.get(name)!.id, priceCents, sortOrder: j })),
+            },
+          },
+        });
+      }
+      await tx.workingHours.createMany({
+        data: [luiz, paulo].flatMap((b) =>
+          WORK_WEEKDAYS.flatMap((weekday) => WORK_RANGES.map(([startMin, endMin]) => ({ barberId: b.id, weekday, startMin, endMin }))),
+        ),
+      });
+      const christmas = `${inBR(today).getFullYear()}-12-25`;
+      await tx.scheduleBlock.create({
+        data: { kind: "TIME_OFF", startsAt: atBR(noonBR(christmas), 0, 0), endsAt: atBR(addDays(noonBR(christmas), 1), 0, 0), reason: "Natal" },
+      });
+      const plan = await tx.plan.create({ data: PLAN });
 
       if (!WITH_VISITS) {
         console.log("\nSEED_VISITS=false: só cadastros, sem visitas, despesas nem fechamentos fictícios.");
@@ -412,6 +504,12 @@ async function main() {
 
       await tx.appointment.createMany({ data: appointmentRows });
       await tx.appointmentItem.createMany({ data: itemRows });
+      // Toda visita é comanda fechada com 1 pagamento (a forma dela), como no backfill da migration.
+      await tx.$executeRaw`UPDATE appointments SET opened_at = performed_at, closed_at = performed_at`;
+      await tx.$executeRaw`
+        INSERT INTO appointment_payments (id, appointment_id, method, installments, amount_cents, fee_bps, fee_cents, net_cents, created_at, updated_at)
+        SELECT gen_random_uuid()::text, id, payment_method, 1, total_cents, fee_bps, fee_cents, net_cents, now(), now()
+        FROM appointments WHERE total_cents > 0 AND NOT subscription_visit`;
 
       // Comandas do Paulo "a confirmar" (ele não fecha comanda no App Barber): dias recentes, hoje e
       // amanhã. Não somam nada até serem confirmadas. Uma é de assinante ("club" na Obs).
@@ -434,20 +532,44 @@ async function main() {
       });
 
       // 4. Despesas (sem comissão: a regra ainda não está definida).
-      const expenseRows: { date: Date; categoryId: string; amountCents: number; description: string }[] = [];
+      const expenseRows: {
+        date: Date;
+        categoryId: string;
+        amountCents: number;
+        description: string;
+        paymentMethod: PaymentMethod;
+        recurringExpenseId?: string;
+      }[] = [];
       const firstDay = subDays(today, DAYS_BACK);
       const cat = (name: (typeof EXPENSE_CATEGORIES)[number]) => categoryByName.get(name)!.id;
+      const rent = await tx.recurringExpense.create({
+        data: {
+          categoryId: cat("Aluguel"),
+          amountCents: 150_000,
+          dayOfMonth: 5,
+          paymentMethod: PaymentMethod.PIX,
+          description: "Aluguel do salão",
+          startsOn: toDbDate(firstDay),
+        },
+      });
 
       for (let day = firstDay; day <= today; day = addDays(day, 1)) {
         const date = day.getDate();
         if (date === 5) {
-          expenseRows.push({ date: toDbDate(day), categoryId: cat("Aluguel"), amountCents: 150_000, description: "Aluguel do salão" });
+          expenseRows.push({
+            date: toDbDate(day),
+            categoryId: cat("Aluguel"),
+            amountCents: 150_000,
+            description: "Aluguel do salão",
+            paymentMethod: PaymentMethod.PIX,
+            recurringExpenseId: rent.id,
+          });
         }
         if (date === 10) {
-          expenseRows.push({ date: toDbDate(day), categoryId: cat("Luz"), amountCents: randInt(180, 260) * 100, description: "Conta de luz" });
+          expenseRows.push({ date: toDbDate(day), categoryId: cat("Luz"), amountCents: randInt(180, 260) * 100, description: "Conta de luz", paymentMethod: PaymentMethod.PIX });
         }
         if (date === 3 || date === 18) {
-          expenseRows.push({ date: toDbDate(day), categoryId: cat("Produtos"), amountCents: randInt(20, 40) * 1000, description: "Reposição de produtos" });
+          expenseRows.push({ date: toDbDate(day), categoryId: cat("Produtos"), amountCents: randInt(20, 40) * 1000, description: "Reposição de produtos", paymentMethod: PaymentMethod.DEBIT });
         }
         if (getDay(day) !== 0 && chance(0.06)) {
           expenseRows.push({
@@ -455,10 +577,99 @@ async function main() {
             categoryId: cat("Outros"),
             amountCents: randInt(5, 15) * 1000,
             description: weightedPick([["Café e água", 1], ["Material de limpeza", 1], ["Manutenção de máquina", 0.5]] as const),
+            // Pix: despesa em dinheiro mexeria na conferência dos fechamentos fictícios abaixo.
+            paymentMethod: PaymentMethod.PIX,
           });
         }
       }
       await tx.expense.createMany({ data: expenseRows });
+
+      // 4b. Clientes, clube, agenda dos próximos dias e metas do mês (fase ecossistema).
+      const customers = await tx.customer.createManyAndReturn({
+        data: CUSTOMER_NAMES.map((name, i) => ({ name, whatsapp: fakeWhatsApp(i), origin: i % 3 === 0 ? "ACCOUNT" : "BOOKING" })),
+      });
+      const todayKey = toDayKeyBR(today);
+      // 6 assinantes: 2 atrasados, 2 vencendo em até 3 dias, 2 em dia.
+      const dueOffsets = [-5, -7, 2, 3, 12, 20];
+      for (const [i, offset] of dueOffsets.entries()) {
+        const due = addDays(noonBR(todayKey), offset);
+        const cycleStart = subDays(due, 30);
+        const sub = await tx.subscription.create({
+          data: { customerId: customers[i].id, planId: plan.id, cycleStart: toDbDate(cycleStart), dueDate: toDbDate(due) },
+        });
+        const method = i % 2 === 0 ? PaymentMethod.PIX : PaymentMethod.CASH;
+        const { feeCents, netCents } = calcFee(PLAN.priceCents, PAYMENT_FEES[method]);
+        await tx.subscriptionPayment.create({
+          data: {
+            subscriptionId: sub.id,
+            paidAt: atBR(cycleStart, 10, 0),
+            method,
+            amountCents: PLAN.priceCents,
+            feeBps: PAYMENT_FEES[method],
+            feeCents,
+            netCents,
+            cycleStart: toDbDate(cycleStart),
+            cycleEnd: toDbDate(due),
+          },
+        });
+      }
+
+      // Usuários fictícios do DevAuth (src/server/auth/dev-users.ts): Paulo dono, Luiz barbeiro e
+      // um cliente assinante em dia. No Postgres de teste existe a imitação de auth.users (FK).
+      const hasAuthUsers = await tx.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('auth.users') IS NOT NULL AS ok`;
+      if (hasAuthUsers[0]?.ok) {
+        for (const user of Object.values(DEV_USERS)) {
+          await tx.$executeRawUnsafe(`INSERT INTO auth.users (id) VALUES ('${user.id}'::uuid) ON CONFLICT DO NOTHING`);
+        }
+      }
+      await tx.profile.createMany({
+        data: [
+          { id: DEV_USERS.paulo.id, role: "OWNER", barberId: paulo.id },
+          { id: DEV_USERS.luiz.id, role: "BARBER", barberId: luiz.id },
+          { id: DEV_USERS.cliente.id, role: "CLIENT", customerId: customers[4].id },
+        ],
+      });
+
+      // Agenda: hoje e os próximos dias (quando a barbearia abre), horários marcados sem sobreposição.
+      const bookable = await tx.service.findMany({ where: { name: { in: ["Corte", "Corte e sobrancelha", "Corte e barba"] } } });
+      const bookingRows: Prisma.BookingCreateManyInput[] = [];
+      let customerIndex = 6;
+      for (let d = 0; d <= 3; d++) {
+        const day = addDays(today, d);
+        if (!WORK_WEEKDAYS.includes(getDay(inBR(day)))) continue;
+        for (const barber of [luiz, paulo]) {
+          let minute = 9 * 60;
+          for (const service of bookable) {
+            const startsAt = atBR(day, Math.floor(minute / 60), minute % 60);
+            const durationMin = service.durationMin ?? 45;
+            bookingRows.push({
+              customerId: customers[customerIndex++ % customers.length].id,
+              barberId: barber.id,
+              serviceId: service.id,
+              startsAt,
+              endsAt: new Date(startsAt.getTime() + durationMin * 60_000),
+              priceCents: service.defaultPriceCents,
+              durationMin,
+              origin: "CLIENT_APP",
+            });
+            minute += durationMin + 30;
+          }
+        }
+      }
+      await tx.booking.createMany({ data: bookingRows });
+
+      // Histórico e próximo horário do cliente do DevAuth (fase 3).
+      await seedClienteExtra(tx, { customerId: customers[4].id, barberIds: [paulo.id, luiz.id], todayKey });
+      // Clientes: liga comandas fechadas a clientes fictícios (fase 6).
+      await seedEntrada(tx, customers, today);
+      // Metas do mês corrente (fictícias).
+      const monthStart = toDbDate(`${todayKey.slice(0, 7)}-01`);
+      await tx.goal.createMany({
+        data: [
+          { barberId: luiz.id, month: monthStart, serviceCents: 500_000, extraCents: 50_000, productCents: 30_000 },
+          { barberId: paulo.id, month: monthStart, serviceCents: 300_000, extraCents: 30_000, productCents: 20_000 },
+        ],
+      });
 
       // 5. Fechamentos de caixa dos últimos 5 dias com movimento em dinheiro (não inclui hoje).
       const closedDays = [...cashByDay.keys()]
@@ -486,7 +697,7 @@ async function main() {
       const toReportItem = (i: ItemRow): ReportItem => ({
         serviceId: i.serviceId,
         productId: i.productId,
-        serviceCategory: i.serviceId ? categoryById.get(i.serviceId)! : null,
+        serviceCategory: i.serviceId ? itemServiceCategory(categoryById.get(i.serviceId)!) : null,
         quantity: i.quantity,
         totalCents: i.totalCents,
         unitCostCents: i.unitCostCents,
@@ -513,6 +724,9 @@ async function main() {
         "Itens": itemRows.length,
         "Regras de valor": PRICE_RULES.length,
         "Despesas": expenseRows.length,
+        "Clientes (fictícios)": customers.length,
+        "Assinantes do clube": dueOffsets.length,
+        "Agendamentos": bookingRows.length,
         "Fechamentos de caixa": closedDays.length,
       });
       console.table({

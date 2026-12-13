@@ -32,7 +32,7 @@ test("nenhum hex de cor fora do globals.css", () => {
   const found = files.flatMap(({ path, rel }) =>
     [...readFileSync(path, "utf8").matchAll(HEX)].map((m) => `${rel}: ${m[0]}`),
   );
-  assert.deepEqual(found, [], "Use os tokens de src/app/globals.css (ex.: bg-couro, text-navalha-texto).");
+  assert.deepEqual(found, [], "Use os tokens de src/app/globals.css (ex.: bg-cartao, text-tinta-2).");
 });
 
 test("nenhuma cor padrão do Tailwind (a paleta padrão está desligada)", () => {
@@ -42,7 +42,7 @@ test("nenhuma cor padrão do Tailwind (a paleta padrão está desligada)", () =>
   assert.deepEqual(found, [], "Cores padrão do Tailwind não existem neste app: use os tokens.");
 });
 
-test("sem modo escuro (fora do escopo)", () => {
+test("sem variante dark: (o app já é escuro; não há modo claro)", () => {
   const found = files.filter(({ path }) => /(?<![\w-])dark:/.test(readFileSync(path, "utf8"))).map((f) => f.rel);
   assert.deepEqual(found, []);
 });
@@ -50,7 +50,7 @@ test("sem modo escuro (fora do escopo)", () => {
 test("o globals.css desliga a paleta padrão e define os tokens", () => {
   const css = readFileSync(join(SRC, "app/globals.css"), "utf8");
   assert.match(css, /--color-\*:\s*initial/);
-  for (const token of ["couro", "couro-claro", "carvao", "espuma", "toalha", "navalha", "navalha-texto", "talco", "linha", "latao", "pix", "dinheiro", "debito", "credito", "clube"]) {
+  for (const token of ["fundo", "topo", "cartao", "cartao-alto", "linha", "contorno", "campo", "tinta", "tinta-2", "tinta-topo", "acao", "acao-tinta", "branco", "ok", "alerta", "alerta-fundo", "poste-vermelho", "poste-azul", "pix", "dinheiro", "debito", "credito", "clube"]) {
     assert.match(css, new RegExp(`--color-${token}:\\s*#[0-9a-f]{6}`, "i"), token);
   }
   assert.doesNotMatch(css, /^\.dark\s*\{/m);
@@ -58,7 +58,7 @@ test("o globals.css desliga a paleta padrão e define os tokens", () => {
 
 test("o detector acha cores proibidas (sanidade do próprio teste)", () => {
   assert.ok("bg-amber-500 text-white".match(DEFAULT_COLOR)?.length === 2);
-  assert.equal("bg-couro text-navalha-texto border-linha".match(DEFAULT_COLOR), null);
+  assert.equal("bg-cartao text-tinta-2 border-linha".match(DEFAULT_COLOR), null);
   assert.ok("color: #fff".match(HEX));
   assert.equal("href=/#topo &#39;".match(HEX), null);
 });

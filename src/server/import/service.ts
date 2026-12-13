@@ -14,6 +14,7 @@ import { PAYMENT_METHODS } from "@/domain/payments";
 import type { PriceRuleInput } from "@/domain/price-rules";
 import type { NormalizedRow, PaymentMethodValue, RowError } from "@/importers/app-barber/normalize-row";
 import { ImportFileError, parseAppBarberExport } from "@/importers/app-barber/parse";
+import { syncSinglePayment } from "../payments";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -82,7 +83,7 @@ async function loadPreviewContext(db: Db, comandas: string[]) {
       where: { active: true, appBarberCode: { not: null } },
       select: { id: true, name: true, appBarberCode: true, importsFromAppBarber: true },
     }),
-    db.paymentFee.findMany({ select: { method: true, feeBps: true } }),
+    db.paymentFee.findMany({ where: { installments: 1 }, select: { method: true, feeBps: true } }),
     db.priceRule.findMany({ where: { active: true }, include: { items: { orderBy: { sortOrder: "asc" } } } }),
     db.product.findMany({ select: { id: true, costCents: true } }),
   ]);
@@ -229,6 +230,7 @@ export async function confirmImport(
           v.items.map((item) => ({ appointmentId: idByExternal.get(v.externalId)!, ...item })),
         );
         if (items.length > 0) await tx.appointmentItem.createMany({ data: items });
+        await syncSinglePayment(tx, created.map((a) => a.id));
       }
 
       // Comandas "a confirmar" (barbeiro que não fecha comanda): não viram visita, não somam nada.

@@ -35,6 +35,9 @@ enum EntrySource {
 enum ServiceCategory {
   MAIN
   EXTRA
+  /// Combo do cardápio (ex.: "Corte e barba"): é o que o cliente agenda. Na comanda vira os
+  /// componentes (ServiceComponent), para manter a quebra Serviço/Extra nos números.
+  COMBO
 }
 
 /// CLASSIFIED: a visita tem itens que somam o total. PENDING ("a classificar"): visita importada
@@ -80,6 +83,12 @@ model Barber {
   appointments         Appointment[]
   expenses             Expense[]
   pendingConfirmations PendingConfirmation[]
+  profile              Profile?
+  workingHours         WorkingHours[]
+  scheduleBlocks       ScheduleBlock[]
+  bookings             Booking[]
+  goals                Goal[]
+  recurringExpenses    RecurringExpense[]
 
   @@map("barbers")
 }
@@ -95,8 +104,14 @@ model Service {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
-  items     AppointmentItem[]
-  ruleItems PriceRuleItem[]
+  items        AppointmentItem[]
+  ruleItems    PriceRuleItem[]
+  /// Componentes deste combo (só quando category = COMBO).
+  components   ServiceComponent[] @relation("ComboComponents")
+  /// Combos de que este serviço faz parte.
+  partOfCombos ServiceComponent[] @relation("ComponentService")
+  bookings     Booking[]
+  menuComandas Appointment[]      @relation("AppointmentMenuService")
 
   @@map("services")
 }
@@ -119,25 +134,31 @@ model Product {
 }
 
 /// Taxa da maquininha por forma de pagamento (uma linha por método).
+/// installments = 1 é à vista; crédito parcelado (2 a 12) tem uma linha por parcela.
 model PaymentFee {
-  id        String        @id @default(cuid())
-  method    PaymentMethod @unique
-  feeBps    Int           @default(0) @map("fee_bps")
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+  id           String        @id @default(cuid())
+  method       PaymentMethod
+  installments Int           @default(1)
+  feeBps       Int           @default(0) @map("fee_bps")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
+  @@unique([method, installments])
   @@map("payment_fees")
 }
 
 model ExpenseCategory {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  active    Boolean  @default(true)
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id        String              @id @default(cuid())
+  name      String              @unique
+  /// COMMISSION: a despesa exige barbeiro (trigger na migration).
+  kind      ExpenseCategoryKind @default(GENERAL)
+  active    Boolean             @default(true)
+  sortOrder Int                 @default(0) @map("sort_order")
+  createdAt DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
-  expenses Expense[]
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
 
   @@map("expense_categories")
 }
@@ -170,20 +191,64 @@ model Appointment {
   subscriptionVisit      Boolean              @default(false) @map("subscription_visit")
   /// Regra de valor usada para gerar os itens (ex.: "Corte e sobrancelha"), para o ranking.
   priceRuleId            String?              @map("price_rule_id")
+  /// Comanda: OPEN enquanto o cliente é atendido (itens editáveis), CLOSED depois de paga.
+  /// Visitas anteriores a esta fase entram como CLOSED.
+  status                 ComandaStatus        @default(CLOSED)
+  customerId             String?              @map("customer_id")
+  /// Agendamento que originou a comanda (vazio no encaixe e no histórico).
+  bookingId              String?              @unique @map("booking_id")
+  /// Assinatura que pagou esta visita (comanda de clube: consome 1 corte do ciclo).
+  subscriptionId         String?              @map("subscription_id")
+  /// O que foi agendado/vendido (ex.: o combo "Corte e sobrancelha"), para "Mais pedidos".
+  menuServiceId          String?              @map("menu_service_id")
+  discountCents          Int                  @default(0) @map("discount_cents")
+  openedAt               DateTime?            @map("opened_at") @db.Timestamptz
+  closedAt               DateTime?            @map("closed_at") @db.Timestamptz
   createdAt              DateTime             @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime             @updatedAt @map("updated_at") @db.Timestamptz
 
   barber       Barber               @relation(fields: [barberId], references: [id], onDelete: Restrict)
   importBatch  ImportBatch?         @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
   priceRule    PriceRule?           @relation(fields: [priceRuleId], references: [id], onDelete: SetNull)
+  customer     Customer?            @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  booking      Booking?             @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  subscription Subscription?        @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  menuService  Service?             @relation("AppointmentMenuService", fields: [menuServiceId], references: [id], onDelete: SetNull)
   items        AppointmentItem[]
+  payments     AppointmentPayment[]
   confirmation PendingConfirmation?
 
   @@unique([source, externalId])
   @@index([performedAt])
   @@index([barberId, performedAt])
   @@index([classification, performedAt])
+  @@index([customerId, performedAt])
+  @@index([subscriptionId])
+  @@index([status, performedAt])
   @@map("appointments")
+}
+
+/// Pagamento de uma comanda: uma comanda fechada tem 1 ou mais (ex.: metade Pix, metade dinheiro).
+/// Taxa congelada no pagamento. Comanda de total 0 (cortesia, clube) não tem pagamento.
+/// Transição: as colunas payment_method/fee_* de appointments ainda são gravadas (1 forma) até a
+/// comanda com vários pagamentos chegar; os relatórios já leem daqui.
+model AppointmentPayment {
+  id            String        @id @default(cuid())
+  appointmentId String        @map("appointment_id")
+  method        PaymentMethod
+  /// 1 = à vista; 2 a 12 só no crédito (CHECK na migration).
+  installments  Int           @default(1)
+  amountCents   Int           @map("amount_cents")
+  feeBps        Int           @map("fee_bps")
+  feeCents      Int           @map("fee_cents")
+  netCents      Int           @map("net_cents")
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+
+  @@index([appointmentId])
+  @@map("appointment_payments")
 }
 
 /// Cada serviço OU produto de uma visita.
@@ -256,19 +321,28 @@ model PriceRuleItem {
 }
 
 model Expense {
-  id          String   @id @default(cuid())
-  date        DateTime @db.Date
-  categoryId  String   @map("category_id")
-  amountCents Int      @map("amount_cents")
-  description String?
-  /// Opcional: usado para comissão paga a um barbeiro.
-  barberId    String?  @map("barber_id")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  id                 String         @id @default(cuid())
+  date               DateTime       @db.Date
+  categoryId         String         @map("category_id")
+  amountCents        Int            @map("amount_cents")
+  description        String?
+  /// Barbeiro: obrigatório quando a categoria é de comissão (trigger na migration).
+  barberId           String?        @map("barber_id")
+  /// Como foi paga. Em dinheiro, abate o "Deveria ter" da gaveta do dia.
+  paymentMethod      PaymentMethod? @map("payment_method")
+  /// Despesa gerada por uma recorrência mensal (aluguel, luz...).
+  recurringExpenseId String?        @map("recurring_expense_id")
+  /// Caminho do comprovante no bucket privado "receipts" do Supabase Storage (opcional).
+  receiptPath        String?        @map("receipt_path")
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  barber   Barber?         @relation(fields: [barberId], references: [id], onDelete: SetNull)
+  category  ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  barber    Barber?           @relation(fields: [barberId], references: [id], onDelete: SetNull)
+  recurring RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
 
+  /// Uma recorrência gera no máximo uma despesa por data.
+  @@unique([recurringExpenseId, date])
   @@index([date])
   @@index([categoryId, date])
   @@map("expenses")
@@ -281,8 +355,10 @@ model CashClosing {
   date              DateTime @unique @db.Date
   /// Fundo de troco que já estava na gaveta no início do dia.
   openingCashCents  Int      @default(0) @map("opening_cash_cents")
-  /// openingCashCents + atendimentos em dinheiro do dia.
+  /// openingCashCents + pagamentos em dinheiro do dia − despesas pagas em dinheiro no dia.
   expectedCashCents Int      @map("expected_cash_cents")
+  /// Despesas pagas em dinheiro no dia, no momento do fechamento (para saber se ficou desatualizado).
+  cashExpensesCents Int      @default(0) @map("cash_expenses_cents")
   countedCashCents  Int      @map("counted_cash_cents")
   /// counted - expected (negativo = faltou dinheiro).
   differenceCents   Int      @map("difference_cents")
@@ -359,4 +435,337 @@ model PendingConfirmation {
   @@index([status, scheduledAt])
   @@index([barberId, scheduledAt])
   @@map("pending_confirmations")
+}
+
+// ─── Contas, clientes e configuração ──────────────────────────────────────────
+
+/// Papel de quem entra no app. Paulo é OWNER e barbeiro; Luiz é BARBER.
+enum UserRole {
+  CLIENT
+  BARBER
+  OWNER
+}
+
+/// Como o cliente entrou no cadastro.
+enum CustomerOrigin {
+  /// Agendou sem cadastro (nome + WhatsApp).
+  BOOKING
+  /// Criou conta no app.
+  ACCOUNT
+  /// Cadastrado pelo barbeiro (encaixe, clube).
+  BARBER
+}
+
+/// Usuário do Supabase Auth (id = auth.users.id) com o seu papel. Sem linha aqui = cliente sem
+/// papel nenhum (não vê nada). A autorização de verdade é no servidor (requireRole); as policies de
+/// RLS são a segunda barreira, para quem usar a chave publishable direto na API do Supabase.
+model Profile {
+  id         String   @id @db.Uuid
+  role       UserRole @default(CLIENT)
+  /// Barbeiro que este usuário é (BARBER e OWNER que atende).
+  barberId   String?  @unique @map("barber_id")
+  /// Cliente que este usuário é (CLIENT).
+  customerId String?  @unique @map("customer_id")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber   Barber?   @relation(fields: [barberId], references: [id], onDelete: SetNull)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@map("profiles")
+}
+
+/// Cliente da barbearia. Nasce no agendamento sem cadastro (nome + WhatsApp) ou na conta.
+/// O WhatsApp (E.164, ex. +5511987654321) identifica o cliente: agendar de novo com o mesmo número
+/// reaproveita o cadastro.
+model Customer {
+  id        String         @id @default(cuid())
+  name      String
+  whatsapp  String?        @unique
+  email     String?
+  origin    CustomerOrigin @default(BOOKING)
+  createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  profile       Profile?
+  bookings      Booking[]
+  appointments  Appointment[]
+  subscriptions Subscription[]
+
+  @@index([name])
+  @@map("customers")
+}
+
+/// Configuração da barbearia: uma linha só (id = 1, CHECK na migration).
+model ShopSettings {
+  id                  Int      @id @default(1)
+  name                String   @default("Barbearia PH")
+  address             String?
+  /// WhatsApp da barbearia, só dígitos com DDI (ex.: 5511943266755). Botão "Chamar no WhatsApp".
+  whatsapp            String?
+  /// Instagram sem o "@".
+  instagram           String?
+  /// Passo dos horários livres no app (minutos).
+  slotIntervalMin     Int      @default(15) @map("slot_interval_min")
+  /// Até quantos dias à frente o cliente pode agendar.
+  bookingHorizonDays  Int      @default(30) @map("booking_horizon_days")
+  /// Aceita crédito parcelado (2x a 12x) na comanda.
+  acceptsInstallments Boolean  @default(false) @map("accepts_installments")
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("shop_settings")
+}
+
+// ─── Agenda ─────────────────────────────────────────────────────────────────
+
+/// Faixa de atendimento de um barbeiro num dia da semana, em minutos desde 00:00 (Brasília).
+/// Ex.: terça 09:00–12:00 e 13:00–19:00 = duas linhas. Dia sem faixa = fechado (segunda).
+/// Define os horários livres do cliente, os dias de trabalho das metas e a ocupação.
+model WorkingHours {
+  id        String   @id @default(cuid())
+  barberId  String   @map("barber_id")
+  /// 0 = domingo ... 6 = sábado.
+  weekday   Int
+  startMin  Int      @map("start_min")
+  endMin    Int      @map("end_min")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([barberId, weekday])
+  @@map("working_hours")
+}
+
+enum ScheduleBlockKind {
+  /// Folga ou férias (dia inteiro ou período).
+  TIME_OFF
+  /// Horário bloqueado na agenda do dia.
+  BLOCK
+}
+
+/// Período em que a agenda não abre: folga, férias ou bloqueio pontual.
+/// barberId vazio = a barbearia inteira (ex.: Natal).
+model ScheduleBlock {
+  id        String            @id @default(cuid())
+  barberId  String?           @map("barber_id")
+  kind      ScheduleBlockKind
+  startsAt  DateTime          @map("starts_at") @db.Timestamptz
+  endsAt    DateTime          @map("ends_at") @db.Timestamptz
+  reason    String?
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber Barber? @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([startsAt])
+  @@index([barberId, startsAt])
+  @@map("schedule_blocks")
+}
+
+enum BookingStatus {
+  SCHEDULED
+  IN_PROGRESS
+  DONE
+  NO_SHOW
+  CANCELLED
+}
+
+enum BookingOrigin {
+  /// O cliente agendou pelo app.
+  CLIENT_APP
+  /// O barbeiro agendou (ou encaixou) pelo app.
+  BARBER
+}
+
+/// Agendamento. Fim = início + duração do serviço (congelada, assim como o preço).
+/// Dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem:
+/// EXCLUDE constraint com btree_gist na migration.
+model Booking {
+  id              String        @id @default(cuid())
+  customerId      String        @map("customer_id")
+  barberId        String        @map("barber_id")
+  serviceId       String        @map("service_id")
+  startsAt        DateTime      @map("starts_at") @db.Timestamptz
+  endsAt          DateTime      @map("ends_at") @db.Timestamptz
+  priceCents      Int           @map("price_cents")
+  durationMin     Int           @map("duration_min")
+  status          BookingStatus @default(SCHEDULED)
+  origin          BookingOrigin
+  /// Só guarda a preferência: o disparo de WhatsApp está fora do escopo.
+  remindMe        Boolean       @default(false) @map("remind_me")
+  /// Hash (sha256) do token do cookie que deixa o cliente sem conta ver o agendamento no aparelho.
+  accessTokenHash String?       @map("access_token_hash")
+  /// Identificador do envio (toque duplo não cria dois agendamentos).
+  requestId       String?       @unique @map("request_id")
+  cancelledAt     DateTime?     @map("cancelled_at") @db.Timestamptz
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer Customer     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  barber   Barber       @relation(fields: [barberId], references: [id], onDelete: Restrict)
+  service  Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  comanda  Appointment?
+
+  @@index([barberId, startsAt])
+  @@index([customerId, startsAt])
+  @@index([status, startsAt])
+  @@index([accessTokenHash])
+  @@map("bookings")
+}
+
+// ─── Catálogo: combos ─────────────────────────────────────────────────────────
+
+/// Componente de um combo: "Corte e barba" (R$ 80) = Corte R$ 40 + Barba R$ 40.
+/// A soma dos componentes é o preço do combo (validado no servidor).
+model ServiceComponent {
+  id         String   @id @default(cuid())
+  comboId    String   @map("combo_id")
+  serviceId  String   @map("service_id")
+  priceCents Int      @map("price_cents")
+  sortOrder  Int      @default(0) @map("sort_order")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  combo   Service @relation("ComboComponents", fields: [comboId], references: [id], onDelete: Cascade)
+  service Service @relation("ComponentService", fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@unique([comboId, serviceId])
+  @@map("service_components")
+}
+
+// ─── Comanda ────────────────────────────────────────────────────────────────
+
+enum ComandaStatus {
+  OPEN
+  CLOSED
+}
+
+// ─── Clube ──────────────────────────────────────────────────────────────────
+
+/// Plano do clube. Confirmado: 2 cortes por mês por R$ 89.
+model Plan {
+  id           String   @id @default(cuid())
+  name         String
+  priceCents   Int      @map("price_cents")
+  cutsPerCycle Int      @map("cuts_per_cycle")
+  description  String?
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+}
+
+/// Assinatura do clube. Situação (Em dia, Vence em N dias, Atrasado) vem do dueDate.
+/// Cortes usados no ciclo = comandas de clube desta assinatura entre cycleStart e dueDate
+/// (contados, nunca digitados). No máximo uma assinatura ACTIVE por cliente (índice parcial).
+model Subscription {
+  id          String             @id @default(cuid())
+  customerId  String             @map("customer_id")
+  planId      String             @map("plan_id")
+  status      SubscriptionStatus @default(ACTIVE)
+  cycleStart  DateTime           @map("cycle_start") @db.Date
+  dueDate     DateTime           @map("due_date") @db.Date
+  cancelledAt DateTime?          @map("cancelled_at") @db.Timestamptz
+  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer     Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  plan         Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments     SubscriptionPayment[]
+  appointments Appointment[]
+
+  @@index([customerId])
+  @@index([status, dueDate])
+  @@map("subscriptions")
+}
+
+/// Mensalidade paga. Entra como Recorrência nos números, separada do caixa do dia.
+/// Taxa congelada no pagamento.
+model SubscriptionPayment {
+  id             String        @id @default(cuid())
+  subscriptionId String        @map("subscription_id")
+  paidAt         DateTime      @map("paid_at") @db.Timestamptz
+  method         PaymentMethod
+  installments   Int           @default(1)
+  amountCents    Int           @map("amount_cents")
+  feeBps         Int           @map("fee_bps")
+  feeCents       Int           @map("fee_cents")
+  netCents       Int           @map("net_cents")
+  cycleStart     DateTime      @map("cycle_start") @db.Date
+  cycleEnd       DateTime      @map("cycle_end") @db.Date
+  requestId      String?       @unique @map("request_id")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([paidAt])
+  @@index([subscriptionId])
+  @@map("subscription_payments")
+}
+
+// ─── Metas e despesas ───────────────────────────────────────────────────────
+
+/// Meta do mês de um barbeiro. A meta da Unidade é a soma das metas dos barbeiros.
+/// Dias de trabalho vêm dos Horários e das folgas; workDaysOverride é o ajuste manual opcional.
+model Goal {
+  id               String   @id @default(cuid())
+  barberId         String   @map("barber_id")
+  /// Primeiro dia do mês (CHECK na migration).
+  month            DateTime @db.Date
+  serviceCents     Int      @map("service_cents")
+  extraCents       Int      @map("extra_cents")
+  productCents     Int      @map("product_cents")
+  workDaysOverride Int?     @map("work_days_override")
+  /// Dias de trabalho do barbeiro no mês, congelados quando o mês fecha (null = mês aberto ou ainda
+  /// não congelado). Mês fechado nunca recalcula pelos Horários atuais.
+  workDaysSnapshot     Int? @map("work_days_snapshot")
+  /// Dias de trabalho da Unidade no mês, congelados junto (mesmo valor em todas as metas do mês).
+  unitWorkDaysSnapshot Int? @map("unit_work_days_snapshot")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@unique([barberId, month])
+  @@map("goals")
+}
+
+enum ExpenseCategoryKind {
+  GENERAL
+  /// Comissão: a despesa exige barbeiro.
+  COMMISSION
+}
+
+/// Despesa fixa que se repete todo mês (aluguel, luz...). Gera uma Expense por mês no dia
+/// dayOfMonth (dia 31 em mês de 30 dias cai no último dia), a partir de startsOn.
+model RecurringExpense {
+  id            String         @id @default(cuid())
+  categoryId    String         @map("category_id")
+  amountCents   Int            @map("amount_cents")
+  dayOfMonth    Int            @map("day_of_month")
+  paymentMethod PaymentMethod? @map("payment_method")
+  description   String?
+  barberId      String?        @map("barber_id")
+  startsOn      DateTime       @map("starts_on") @db.Date
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  barber   Barber?         @relation(fields: [barberId], references: [id], onDelete: SetNull)
+  expenses Expense[]
+
+  @@map("recurring_expenses")
 }

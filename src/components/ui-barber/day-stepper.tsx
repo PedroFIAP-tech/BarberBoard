@@ -1,6 +1,6 @@
 "use client";
 
-// Seletor de dia do topo carvão: setas de 44 px e a data no meio ("Hoje, ter 3 de nov"),
+// Seletor de dia do topo preto: setas de 44 px e a data no meio ("Hoje, ter 3 de nov"),
 // que abre o calendário. Navega por link: /rota?dia=aaaa-mm-dd (+ outros parâmetros).
 
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { formatDayShortBR, shiftDayKey } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
-const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-talco/60 text-espuma hover:bg-espuma/10";
+const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-campo text-tinta hover:bg-tinta/10";
 
 export function DayStepper({
   basePath,
@@ -36,7 +36,7 @@ export function DayStepper({
       <Link href={href(shiftDayKey(dayKey, -1))} aria-label="Dia anterior" className={arrow}>
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
-      <label className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-2 text-center hover:bg-espuma/10 has-focus-visible:outline-3 has-focus-visible:outline-espuma">
+      <label className="relative flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-full px-2 text-center hover:bg-tinta/10 has-focus-visible:outline-3 has-focus-visible:outline-tinta">
         <span className="text-lg font-semibold first-letter:uppercase">{label}</span>
         <input
           type="date"

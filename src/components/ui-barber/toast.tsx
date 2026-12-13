@@ -1,6 +1,6 @@
 "use client";
 
-// Toast carvão no rodapé, com "Desfazer" (~6 s). Anunciado ao leitor de tela (aria-live).
+// Toast escuro no rodapé, com "Desfazer" (~6 s). Anunciado ao leitor de tela (aria-live).
 
 import { useEffect } from "react";
 
@@ -29,19 +29,19 @@ export function Toast({
       className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.75rem)] z-30 flex justify-center px-4 lg:left-60"
     >
       {message && (
-        <div data-surface="carvao" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-md bg-carvao py-2 pr-2 pl-4 text-espuma">
+        <div data-surface="topo" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-contorno bg-cartao-alto py-2 pr-2 pl-4 text-tinta">
           <p className="min-w-0 flex-1 text-base">{message}</p>
           {onUndo && (
             <button
               type="button"
               onClick={onUndo}
               disabled={undoing}
-              className="min-h-11 shrink-0 rounded-full px-4 font-semibold text-espuma underline underline-offset-4 hover:bg-espuma/10 disabled:opacity-60"
+              className="min-h-11 shrink-0 rounded-full px-4 font-semibold text-tinta underline underline-offset-4 hover:bg-tinta/10 disabled:opacity-60"
             >
               {undoing ? "Desfazendo…" : "Desfazer"}
             </button>
           )}
-          <button type="button" onClick={onClose} aria-label="Fechar aviso" className="min-h-11 min-w-11 shrink-0 rounded-full text-talco hover:bg-espuma/10">
+          <button type="button" onClick={onClose} aria-label="Fechar aviso" className="min-h-11 min-w-11 shrink-0 rounded-full text-tinta-topo hover:bg-tinta/10">
             ×
           </button>
         </div>

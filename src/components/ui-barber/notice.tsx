@@ -1,14 +1,14 @@
-// Aviso em faixa: latão (atenção), couro (falta/erro) ou neutro (orientação).
+// Aviso em caixa: aviso (atenção), erro (falta/erro) ou neutro (orientação).
 
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type NoticeTone = "latao" | "couro" | "neutro";
+export type NoticeTone = "aviso" | "erro" | "neutro";
 
 const TONE: Record<NoticeTone, string> = {
-  latao: "border-latao bg-latao-claro text-latao-texto",
-  couro: "border-couro bg-couro-claro text-couro",
-  neutro: "border-linha bg-toalha text-carvao",
+  aviso: "border-contorno bg-cartao-alto text-tinta",
+  erro: "border-alerta bg-alerta-fundo text-tinta",
+  neutro: "border-linha bg-cartao text-tinta",
 };
 
 export function Notice({
@@ -25,10 +25,25 @@ export function Notice({
   className?: string;
 }) {
   return (
-    <div role={tone === "couro" ? "alert" : "status"} className={cn("space-y-2 rounded-md border-l-4 px-4 py-3", TONE[tone], className)}>
+    <div role={tone === "erro" ? "alert" : "status"} className={cn("space-y-2 rounded-xl border px-4 py-3", TONE[tone], className)}>
       {title && <p className="font-semibold">{title}</p>}
-      {children && <div className={cn("text-base", tone === "neutro" && "text-navalha-texto")}>{children}</div>}
+      {children && <div className={cn("text-base", tone === "neutro" && "text-tinta-2")}>{children}</div>}
       {action}
     </div>
+  );
+}
+
+/** Selo de situação (ex.: "Em dia", "Vence em 2 dias", "Atrasado"). */
+export function StatusBadge({ tone = "neutro", children, className }: { tone?: "neutro" | "ok" | "alerta"; children: ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap",
+        tone === "alerta" ? "border-alerta bg-alerta-fundo text-tinta" : tone === "ok" ? "border-linha bg-linha text-tinta" : "border-contorno text-tinta-2",
+        className,
+      )}
+    >
+      {children}
+    </span>
   );
 }

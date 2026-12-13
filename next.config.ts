@@ -21,16 +21,24 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     serverActions: {
-      // Upload do Histórico de Comandas do App Barber (o serviço também recusa acima de 4 MB).
-      // 30 dias ≈ 230 KB; o limite da Vercel para o corpo da requisição é 4,5 MB.
-      bodySizeLimit: "4mb",
+      // Uploads por Server Action: Histórico de Comandas do App Barber (o serviço recusa acima de
+      // 4 MB; 30 dias ≈ 230 KB) e comprovante de despesa (até 4 MB, conferido no servidor; a foto é
+      // reduzida no navegador antes). O limite da Vercel para o corpo da requisição é 4,5 MB.
+      bodySizeLimit: "4.5mb",
       allowedOrigins: codespaceOrigins,
     },
   },
-  // A tela inicial é o Fechamento do dia. Redirecionar aqui (e não numa page.tsx que só chama
-  // redirect()) evita o aviso de validação de navegação do Next 16 em desenvolvimento.
+  // "/" é a Barbearia (visão do cliente). As telas do barbeiro ficam em /b/*; os endereços antigos
+  // redirecionam para os novos (favoritos e links salvos continuam funcionando).
   redirects() {
-    return [{ source: "/", destination: "/fechamento", permanent: false }];
+    return [
+      { source: "/fechamento", destination: "/b/caixa", permanent: false },
+      {
+        source: "/:area(lancar|importar|classificar|regras|visitas|catalogo|despesas)/:rest*",
+        destination: "/b/:area/:rest*",
+        permanent: false,
+      },
+    ];
   },
   turbopack: {
     rules: {

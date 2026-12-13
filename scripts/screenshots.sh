@@ -16,7 +16,8 @@ OUT="${SHOTS_OUT:-screenshots}"
 SERVER_PID=""
 
 cleanup() {
-  [ -n "$SERVER_PID" ] && kill "$SERVER_PID" >/dev/null 2>&1 || true
+  # O pnpm exec deixa o next-server como filho: encerra o grupo inteiro do servidor.
+  [ -n "$SERVER_PID" ] && kill -- -"$SERVER_PID" >/dev/null 2>&1 || true
   docker stop "$NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -29,15 +30,32 @@ done
 
 # As variáveis daqui têm precedência sobre o .env (dotenv e Next não sobrescrevem o que já existe).
 export DATABASE_URL="$URL" DIRECT_URL="$URL"
+# DevAuth: sessão fictícia por cookie (só liga com banco local; ver src/server/auth/dev-auth.ts).
+export BARBERBOARD_DEV_AUTH=1
 pnpm exec prisma migrate deploy
 SEED_ALLOW_RESET=true pnpm exec tsx prisma/seed.ts >/dev/null
+if [ "${E2E:-}" = "1" ]; then
+  # O e2e agenda e atende HOJE: abre o dia de hoje (Brasília) até 23:59 para os barbeiros, só neste
+  # banco descartável, para o teste não depender da hora em que roda.
+  docker exec "$NAME" psql -q -U postgres -h 127.0.0.1 -c "
+    DELETE FROM working_hours WHERE weekday = extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo');
+    INSERT INTO working_hours (id, barber_id, weekday, start_min, end_min, updated_at)
+      SELECT 'e2e-' || id, id, extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo'), 0, 1439, now() FROM barbers WHERE active;"
+fi
 
 pnpm build
-pnpm exec next start -p "$APP_PORT" >/dev/null 2>&1 &
+# Porta ocupada (servidor esquecido de outra rodada) daria prints de um build antigo.
+if curl -s -o /dev/null "http://localhost:${APP_PORT}/"; then echo "A porta ${APP_PORT} já está em uso." >&2; exit 1; fi
+setsid pnpm exec next start -p "$APP_PORT" >"${SHOTS_SERVER_LOG:-/dev/null}" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 1 60); do
-  curl -sf -o /dev/null "http://localhost:${APP_PORT}/fechamento" && break
+  curl -sf -o /dev/null "http://localhost:${APP_PORT}/" && break
   sleep 1
 done
 
-node scripts/screenshots.mjs "http://localhost:${APP_PORT}" "$OUT"
+if [ "${E2E:-}" = "1" ]; then
+  # pnpm e2e: o mesmo ambiente local, rodando o teste de ponta a ponta em vez dos prints.
+  node scripts/e2e.mjs "http://localhost:${APP_PORT}"
+else
+  node scripts/screenshots.mjs "http://localhost:${APP_PORT}" "$OUT"
+fi

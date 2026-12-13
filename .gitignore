@@ -49,3 +49,6 @@ next-env.d.ts
 
 # prints gerados por pnpm screenshots
 /screenshots/
+
+# Comprovantes do armazenamento local (só em dev)
+/var/

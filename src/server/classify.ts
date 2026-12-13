@@ -3,6 +3,7 @@
 import { cache } from "react";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PaymentMethodValue } from "@/domain/payments";
+import { itemServiceCategory } from "@/domain/reports";
 import type { PriceRuleInput } from "@/domain/price-rules";
 import { classifyOptions, groupByAmount, type ClassifyOption } from "@/domain/visit-items";
 
@@ -91,7 +92,7 @@ export const catalogKey = (item: { serviceId: string | null; productId: string |
 export async function getEditorCatalog(db: Db, keep: { serviceIds?: string[]; productIds?: string[] } = {}): Promise<CatalogEntry[]> {
   const [services, products] = await Promise.all([
     db.service.findMany({
-      where: { OR: [{ active: true }, { id: { in: keep.serviceIds ?? [] } }] },
+      where: { category: { not: "COMBO" }, OR: [{ active: true }, { id: { in: keep.serviceIds ?? [] } }] },
       orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
       select: { id: true, name: true, category: true, defaultPriceCents: true },
     }),
@@ -102,7 +103,7 @@ export async function getEditorCatalog(db: Db, keep: { serviceIds?: string[]; pr
     }),
   ]);
   return [
-    ...services.map((s) => ({ key: `s:${s.id}`, name: s.name, kind: s.category, priceCents: s.defaultPriceCents })),
+    ...services.map((s) => ({ key: `s:${s.id}`, name: s.name, kind: itemServiceCategory(s.category), priceCents: s.defaultPriceCents })),
     ...products.map((p) => ({ key: `p:${p.id}`, name: p.name, kind: "PRODUCT" as const, priceCents: p.priceCents })),
   ];
 }

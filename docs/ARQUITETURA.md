@@ -54,7 +54,7 @@ esquecido inflaria o faturamento).
 |---|---|---|
 | Node.js | 24 | |
 | pnpm | 12.16.1 | `packageManager` no package.json; scripts de build liberados em `pnpm-workspace.yaml` |
-| Next.js | 16.4.4 | App Router, `cacheComponents` e `partialPrefetching` ligados |
+| Next.js | 16.4.6 | App Router, `cacheComponents` e `partialPrefetching` ligados |
 | React | 19.3.0 | |
 | Prisma (CLI e client) | 7.10.1 (fixado) | client gerado em `src/generated/prisma` (gitignored); adapter `@prisma/adapter-pg` 7.10.1 |
 | PostgreSQL | Supabase (dev); 17 nos testes | |
@@ -76,13 +76,13 @@ apontou para uma versão de teste (8.0 RC), e o leitor .xlsx para não mudar de 
 ```
 prisma/              schema.prisma, migrations/, seed.ts
 prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
-next.config.ts       redirect "/" → /fechamento, limite de upload, origens do Codespace
+next.config.ts       redirects dos endereços antigos para /b/*, limite de upload, origens do Codespace
 scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db
 scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
 docs/                ARQUITETURA.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
 src/
-  app/               rotas (páginas, error.tsx) e Server Actions (actions.ts por rota)
-  components/        componentes de tela, por área: closing/, classify/, import/, items/, launch/, nav/;
+  app/               rotas e Server Actions: (cliente)/ = visão do cliente na raiz; b/ = visão do barbeiro
+  components/        componentes de tela, por área: client/ (visão do cliente), closing/, classify/, import/, items/, launch/, nav/;
                      ui-barber/ = peças visuais do "Balcão" (sem regra de negócio); ui/ = shadcn
                      remapeado para os tokens; parts.tsx e route-error.tsx = peças comuns
   domain/            cálculos e regras puras (sem Prisma, sem React, sem I/O)
@@ -97,9 +97,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -148,31 +148,68 @@ Convenções de todas as tabelas:
 - Instantes em `timestamptz`; dias de calendário em `@db.Date` (gravados como meia-noite UTC; ver
   `toDbDate`).
 - Nomes em snake_case no banco (`@@map`), camelCase no código. IDs `cuid()`.
-- **RLS habilitado em todas as tabelas, sem policies** (migration `enable_rls`). Tabela nova precisa
-  do mesmo; `server/db-security.db.test.ts` falha se alguma ficar sem.
+- **RLS habilitado em todas as tabelas** (migration `enable_rls`; tabela nova precisa do mesmo,
+  `server/db-security.db.test.ts` falha se alguma ficar sem), com **policies por papel** desde a
+  migration `roles_and_policies` (ver 5.1).
 
 | Model | Papel | Invariantes |
 |---|---|---|
 | `Barber` | Barbeiro. `appBarberCode` liga à coluna Profissional do App Barber ("PH", "L.F"). `importsFromAppBarber = false` (Paulo) = as comandas dele viram `PendingConfirmation` na importação. | código único; desativar em vez de apagar |
-| `Service` | Serviço do catálogo: `category` MAIN (Serviço) ou EXTRA (Extra), preço padrão. | nome único |
+| `Service` | Serviço do catálogo: `category` MAIN (Serviço), EXTRA (Extra) ou COMBO (o que o cliente agenda, ex. "Corte e barba"); preço padrão; `durationMin` (fim do agendamento). | nome único; **COMBO nunca é item de visita** (`itemServiceCategory` lança erro): na comanda vira os componentes |
+| `ServiceComponent` | Componente de um combo, com o preço que assume nele (Corte e barba = Corte R$ 50 + Barba R$ 40). | único (combo, serviço); CHECK combo ≠ componente |
 | `Product` | Produto vendido; `costCents` opcional. | nome único; sem custo = fora da margem |
-| `PaymentFee` | Taxa da maquininha por forma de pagamento (PIX, CASH, DEBIT, CREDIT). | uma linha por forma |
+| `PaymentFee` | Taxa da maquininha por forma e parcela (`installments` 1 = à vista; 2 a 12 só no crédito). | único (forma, parcela); CHECK parcela > 1 só no CREDIT |
 | `Appointment` | Visita (um cliente atendido). `source` MANUAL ou APP_BARBER; `externalId` = nº da comanda (APP_BARBER) ou o `requestId` do toque no lançamento rápido (MANUAL, contra toque duplo). `performedAtApproximate = true` quando o horário não foi informado (lançamento de dia passado sem hora): conta em todos os totais, mas o dashboard o exclui do mapa de dias/horários. `subscriptionVisit = true` = visita de clube: total 0, itens da regra a preço 0; conta em clientes e no ranking, fica fora do ticket médio, das formas de pagamento e da barra do poste (a `paymentMethod` gravada é só um valor de preenchimento). | `totalCents` nunca muda depois de criada (exceto edição de visita MANUAL); `feeBps/feeCents/netCents` congelados; `@@unique([source, externalId])` impede importar duas vezes; **CLASSIFIED ⇒ itens somam o total; PENDING ⇒ nenhum item** |
+| `Appointment` (comanda) | Desde a fase ecossistema a visita é a **comanda**: `status` OPEN (em atendimento, itens editáveis) ou CLOSED (paga; só a fechada entra no dia e nos números); `customerId`, `bookingId` (agendamento que a originou), `subscriptionId` (clube), `menuServiceId` (o que foi agendado, para "Mais pedidos"), `discountCents`, `openedAt`, `closedAt`. | visitas anteriores viraram CLOSED (backfill) |
+| `AppointmentPayment` | Pagamento da comanda: forma, parcela, valor e taxa congelada. Comanda fechada tem 1 ou mais; total 0 (cortesia, clube) não tem. | CHECK valor > 0 e parcela só no crédito. **Transição**: os fluxos atuais ainda gravam `payment_method/fee_*` na visita e `server/payments.ts` (`syncSinglePayment`) espelha num pagamento; os relatórios já leem daqui. Na fase 4 a comanda grava os pagamentos direto. |
 | `AppointmentItem` | Serviço ou produto da visita. | **CHECK escrita à mão**: exatamente um entre `service_id` e `product_id`; `unitPriceCents` e `unitCostCents` congelados |
 | `PriceRule` / `PriceRuleItem` | Regra de valor: "comanda de R$ X = estes itens". Uma regra ativa para o valor → itens automáticos. | soma dos itens = `amountCents` (validado em `domain/price-rules.ts`); **CHECK escrita à mão** em `price_rule_items` (serviço XOR produto); editar regra não muda visitas já classificadas |
-| `ExpenseCategory` | Categoria de despesa (Aluguel, Produtos, Luz, Comissão, Outros...). | nome único; desativar em vez de apagar |
-| `Expense` | Despesa: dia (`@db.Date`), categoria, valor, barbeiro opcional (comissão). | valor > 0 |
-| `CashClosing` | Conferência de caixa do dia: fundo de troco, esperado, contado, diferença. | um por dia (`date` único); o esperado é recalculado no servidor ao salvar |
+| `ExpenseCategory` | Categoria de despesa (Aluguel, Produtos, Luz, Comissão, Outros...); `kind` GENERAL ou COMMISSION. | nome único; desativar em vez de apagar |
+| `Expense` | Despesa: dia (`@db.Date`), categoria, valor, barbeiro, forma de pagamento (em dinheiro abate a gaveta do dia), `recurringExpenseId`, `receiptPath` (comprovante no bucket privado `receipts`). | valor > 0; **trigger**: categoria COMMISSION exige barbeiro; único (recorrência, data) |
+| `RecurringExpense` | Despesa fixa mensal (aluguel, luz): gera uma `Expense` por mês no `dayOfMonth` (31 em mês de 30 cai no último dia). | mesma trigger de comissão |
+| `CashClosing` | Conferência de caixa do dia: fundo de troco, esperado, contado, diferença, `cashExpensesCents` (despesas em dinheiro no momento do fechamento). | um por dia (`date` único); o esperado é recalculado no servidor ao salvar |
+| `Profile` | Usuário do Supabase Auth (`id` = `auth.users.id`) e o papel: CLIENT, BARBER ou OWNER; `barberId` ou `customerId`. | FK para `auth.users` só onde o schema existe (Supabase) |
+| `Customer` | Cliente: nome, WhatsApp (E.164), e-mail opcional, `origin` (BOOKING, ACCOUNT, BARBER). | WhatsApp único; CHECK formato E.164 |
+| `ShopSettings` | Configuração: nome, endereço, WhatsApp (só dígitos com DDI) e Instagram (sem "@") da barbearia, editados em Horários e mostrados na tela Barbearia ("Chamar no WhatsApp"), passo dos horários (15 min), horizonte de agendamento, aceita parcelado. | uma linha só (CHECK `id = 1`), criada pela migration |
+| `WorkingHours` | Faixa de atendimento por barbeiro e dia da semana, em minutos desde 00:00 (terça 09:00–12:00 e 13:00–19:00 = 2 linhas). Dia sem faixa = fechado. | CHECK 0–1440; **EXCLUDE**: faixas do mesmo barbeiro e dia não se sobrepõem |
+| `ScheduleBlock` | Folga, férias (TIME_OFF) ou bloqueio da agenda (BLOCK); `barberId` vazio = barbearia toda. | fim > início |
+| `Booking` | Agendamento: cliente, barbeiro, serviço (ou combo), início e fim, preço e duração congelados, `status` (SCHEDULED, IN_PROGRESS, DONE, NO_SHOW, CANCELLED), `origin`, `remindMe` (só a preferência), `accessTokenHash` (cookie do cliente sem conta), `requestId` (toque duplo). | **EXCLUDE com btree_gist**: dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem |
+| `Plan` | Plano do clube (2 cortes por mês por R$ 89). | preço ≥ 0, cortes > 0 |
+| `Subscription` | Assinatura: cliente, plano, `status`, ciclo (`cycleStart`, `dueDate`). Cortes usados = comandas de clube da assinatura no ciclo (contados, nunca digitados). | **índice parcial**: uma ACTIVE por cliente |
+| `SubscriptionPayment` | Mensalidade paga (forma, parcela, valor, taxa congelada, ciclo). Entra como Recorrência nos números, fora do caixa do dia. | valor > 0 |
+| `Goal` | Meta do mês por barbeiro (Serviço, Extra, Produto), ajuste manual opcional dos dias de trabalho e os dias de trabalho congelados quando o mês fecha (`workDaysSnapshot` do barbeiro, `unitWorkDaysSnapshot` da Unidade). A meta da Unidade é a soma. | único (barbeiro, mês); CHECK mês no dia 1 |
 | `PendingConfirmation` | Comanda "a confirmar" de barbeiro com `importsFromAppBarber = false`: comanda (`externalId`, único), horário, valor, Obs, pagamento sugerido (se veio Fechada), `status` (PENDING, CONFIRMED, CLUB, NO_SHOW, CANCELLED) e `appointmentId` quando vira visita. | **nunca entra em soma**; só PENDING muda na reimportação (horário/valor ou CANCELLED); os demais status nunca voltam |
 | `ImportBatch` | Uma importação do App Barber: contagens (inclusive `toConfirmCount`) e, enquanto PENDING, as linhas normalizadas em `meta`. | ao concluir, as linhas saem do `meta` (ficam contagens, erros e avisos); nunca guarda Cliente/Cadastro/Finalização |
 
-As CHECKs escritas à mão estão no fim das migrations `init` e `app_barber_import`. O Prisma não as
+As CHECKs escritas à mão estão no fim das migrations `init`, `app_barber_import` e `ecosystem_model`
+(esta também tem as EXCLUDE, o índice parcial, a trigger de comissão, a linha de `shop_settings` e o
+backfill de `appointment_payments`). O Prisma não as
 conhece; por isso o teste de "drift" (`prisma migrate diff`) não as acusa, e elas são cobertas por
 testes de banco.
 
+### 5.1 Papéis e RLS
+
+- A autorização de verdade fica no **servidor** (o Prisma conecta como dono das tabelas e ignora RLS).
+- As policies da migration `roles_and_policies` são a segunda barreira, para quem usar a chave publishable
+  direto na API do Supabase. As funções `app.uid()`, `app.role()`, `app.customer_id()`, `app.is_staff()`
+  e `app.is_owner()` leem o papel em `profiles` pelo `sub` do JWT.
+- O que cada um pode:
+
+  | Quem | Pode |
+  |---|---|
+  | `anon` e usuário sem perfil | nada |
+  | CLIENT | lê o próprio perfil, cadastro, agendamentos, comandas, assinatura e mensalidades |
+  | BARBER | lê tudo; grava clientes, agenda, bloqueios, comandas (itens e pagamentos), clube e caixa |
+  | OWNER | tudo |
+
+- Comprovantes: bucket privado `receipts` no Supabase Storage, criado pela migration (só onde o schema
+  `storage` existe). A equipe lê; o OWNER envia e apaga.
+- `anon` e `authenticated` são criados pela migration quando não existem (Postgres comum, testes). No
+  Supabase eles já existem.
+
 ## 6. Fluxos principais
 
-### Importação (`/importar` → `/importar/[id]`)
+### Importação (`/b/importar` → `/b/importar/[id]`)
 1. **Upload** (Server Action, até 4 MB): `importers/app-barber/xlsx-reader.ts` lê só o workbook, os
    relacionamentos, o sharedStrings e a primeira aba (o `styles.xml` nunca é aberto).
 2. **Normalização** (`normalize-row.ts`): colunas por nome, status, data no fuso de Brasília, valor em
@@ -199,10 +236,10 @@ testes de banco.
   `updateManyAndReturn` filtrando PENDING, então cliques simultâneos não duplicam itens.
 - "Salvar como regra" é recusado se o valor já tem regra ativa (evita ambiguidade na importação).
 
-### Lançar (`/lancar?dia=aaaa-mm-dd&barbeiro=<id>`)
+### Lançar (`/b/lancar?dia=aaaa-mm-dd&barbeiro=<id>`)
 Padrão: hoje e o primeiro barbeiro ativo que não fecha comanda (Paulo). Leitura em
 `server/launch.ts` (`getLaunchView`); interação em `components/launch/launch-board.tsx` (Client
-Component), que chama as actions de `app/lancar/actions.ts` com objetos validados por
+Component), que chama as actions de `app/b/lancar/actions.ts` com objetos validados por
 `schemas/launch.ts` (`quickLaunchSchema`, `confirmSchema`, `undoSchema`). As actions devolvem o texto
 do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 
@@ -237,7 +274,74 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   CLASSIFIED. Só visita MANUAL pode ser editada por inteiro ou excluída (a importada voltaria na
   próxima importação). Aceita `?dia=` e `?barbeiro=` (vindo do Lançar).
 
-### Fechamento do dia (`/fechamento`, tela inicial)
+### Agendar (cliente: `/agendar` → `/agendar/confirmar` → `/agendar/pronto`)
+- Tudo pela URL (`?servico=&barbeiro=&dia=&hora=`; `?remarcar=<id>` para remarcar): funciona por link.
+- `server/booking.ts` `getBookingPicker`: os dias vêm de `server/shop.ts` `openRangesByDay` (faixas − folgas −
+  bloqueios; dia aberto = há trecho em que o serviço cabe), até `ShopSettings.bookingHorizonDays`; os
+  horários, de `server/availability.ts` `freeSlotsByBarber` (passo `slotIntervalMin`). "Tanto faz" =
+  `domain/availability.anyBarberSlots`, com o barbeiro menos ocupado primeiro.
+- `createBooking` revalida o horário, faz o upsert do `Customer` pelo WhatsApp (o nome já cadastrado não
+  muda; origin BOOKING) e cria o `Booking` (preço e duração congelados, CLIENT_APP, `requestId`) numa
+  transação. A EXCLUDE (23P01) vira "Esse horário acabou de ser ocupado. Escolha outro." Toque duplo
+  (mesmo `requestId` e mesma chave/conta) devolve o mesmo agendamento, inclusive em paralelo.
+- **Sem conta**: a tela Confirmar gera (depois de `connection()`, nunca no cache) o `requestId` e uma chave
+  aleatória; o banco guarda só `sha256(chave)` em `accessTokenHash` e a chave vai para o cookie httpOnly
+  `bb_horarios` (até 40 chaves, 400 dias) — `server/booking-access.ts`.
+- **Meus horários**: agendamentos das chaves do aparelho OU do `customerId` da sessão CLIENT. Remarcar e
+  cancelar exigem esse acesso e status SCHEDULED antes do início (`domain/booking-rules`). Remarcar
+  ignora o próprio horário na disponibilidade e só grava se o agendamento não mudou desde a leitura.
+
+### Login (`/entrar`, `/auth/callback`, `/sair`)
+- Sessão: `server/auth/session.ts` (`getSession`, `requireStaff`, `requireOwner`). Toda página e action de
+  `/b` chama `requireStaff`/`requireOwner`; o layout de `/b` também. O `src/proxy.ts` renova a sessão do
+  Supabase e manda para `/entrar` quem abre `/b` sem cookie de sessão (só atalho).
+- Google (`signInWithOAuth`, volta em `/auth/callback`, que faz `exchangeCodeForSession`) ou código por
+  telefone sem senha (`signInWithOtp` + `verifyOtp` type sms; o telefone digitado fica num cookie curto,
+  nunca na URL). Os dois passam por `server/auth/link-profile.ts`: cria ou liga o `Profile` CLIENT a um
+  `Customer` (pelo telefone; no Google, cliente sem WhatsApp), **nunca rebaixa BARBER/OWNER**, e se o
+  WhatsApp já é de outra conta cria um cadastro sem WhatsApp (sem mesclar).
+- Depois do login: staff vai para `/b/agenda`, cliente para `/meus-horarios` (ou um `?volta=` seguro).
+- Send SMS Hook (`/api/auth/otp-hook`): assinatura Standard Webhooks (HMAC-SHA256 de
+  `id.timestamp.corpo`, tolerância de 5 min; segredo `SUPABASE_SMS_HOOK_SECRET="v1,whsec_..."`) e a
+  interface `OtpSender`: `ConsoleOtpSender` só fora de produção e da Vercel (loga só os 2 últimos
+  dígitos), `NotConfiguredOtpSender` nos demais até a escolha do canal (WhatsApp ou SMS).
+- **DevAuth** (`server/auth/dev-auth.ts`): cookie `bb_dev_session` com o uuid de um perfil fictício do seed
+  (`dev-users.ts`: Paulo OWNER, Luiz BARBER, um cliente assinante). Liga só com `BARBERBOARD_DEV_AUTH=1`
+  **e** banco local **e** fora da Vercel (o `next start` dos prints roda com NODE_ENV=production, por isso
+  a trava é o banco, não o NODE_ENV). `/entrar` mostra os botões só nesse caso.
+- **Configurar no painel do Supabase (dono)**: Auth → Providers: Google (client id/secret do Google
+  Cloud) e Phone; Auth → URL Configuration: Site URL e Redirect URL `https://<app>/auth/callback`;
+  Auth → Hooks → Send SMS: `https://<app>/api/auth/otp-hook` e o segredo em `SUPABASE_SMS_HOOK_SECRET` na
+  Vercel. Sem `NEXT_PUBLIC_SUPABASE_URL/PUBLISHABLE_KEY`, os botões de login aparecem desligados.
+
+### Agenda e Comanda (`/b/agenda?dia=&barbeiro=`, `/b/comanda/[id]`)
+- Agenda do dia por barbeiro ou "Os dois": agendamentos, trechos livres (só de hoje em diante, a partir do
+  próximo múltiplo de 15 min; trechos com menos de 15 min escondidos), bloqueios e o número do dia.
+  CANCELLED some; NO_SHOW aparece, mas não conta. Qualquer barbeiro alterna entre os barbeiros.
+- Agendamento → **Abrir comanda** (Booking IN_PROGRESS; serviço simples ao preço do agendamento, combo vira
+  principal + extra com os preços dos componentes) → itens, produtos e desconto (rateado; limitado ao
+  total quando um item sai) → **Finalizar** com 1 a 4 pagamentos que cobrem o total, ou **Clube**
+  (Booking DONE) → entra no Caixa. Comanda aberta fica fora do caixa.
+- **Encaixe**: "agora" cria Booking IN_PROGRESS (origem BARBER) + comanda; sem cliente, ou com sobreposição
+  (23P01), vira comanda sem agendamento. Encaixe num horário futuro só cria o Booking SCHEDULED (nome e
+  WhatsApp obrigatórios, validado com `freeSlotsByBarber`; cliente achado pelo WhatsApp ou criado).
+- **Não veio** (só até hoje; desfaz) apaga a comanda aberta e marca NO_SHOW. **Desfazer a finalização** só no
+  mesmo dia: volta para IN_PROGRESS.
+- **Clube**: trava a assinatura (FOR UPDATE), conta os cortes do ciclo sem a própria comanda, exige o dia
+  dentro do ciclo e a mensalidade em dia; comanda com produto é recusada; desfazer devolve o corte.
+- **Bloqueio**: não sobrepõe agendamento SCHEDULED/IN_PROGRESS nem cai em dia passado.
+- Comanda do app = `menu_service_id` ou `booking_id` preenchido (o `opened_at` foi preenchido no histórico
+  pela migration, então não serve). As colunas antigas da visita (forma, taxa, líquido) continuam NOT NULL:
+  aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
+  `feeBps = round(taxa × 10000 / total)`; os pagamentos ficam em `appointment_payments`.
+
+### Caixa do dia (`/b/caixa`; antes /fechamento)
+- `domain/cash-day.ts`: entrou, "Clientes que pagaram" (pagamento > 0, sem clube), **Ticket de quem pagou =
+  entrou ÷ clientes que pagaram**, por forma (pagamentos de cada comanda) e por barbeiro.
+- Gaveta: "Deveria ter" = fundo + pagamentos em dinheiro − **despesas em dinheiro** do dia. O fechamento
+  guarda `cashExpensesCents`; se o valor mudar depois, aparece desatualizado.
+
+### Fechamento do dia (histórico)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
 - `domain/closing.ts` calcula bruto por grupo (com "A classificar"), taxas, líquido, ticket (bruto /
   visitas pagas: visita de clube fora), totais por forma de pagamento (sem clube) e por barbeiro
@@ -245,48 +349,93 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Conferência de caixa: esperado = fundo de troco + dinheiro do dia, recalculado no servidor; se o
   dinheiro do dia mudar depois, a tela avisa "fechamento desatualizado".
 - Comandas a confirmar do dia aparecem num aviso latão à parte ("Paulo tem X comandas do App Barber para
-  confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/lancar?dia=…`).
+  confirmar (R$ Y)"), fora de todas as somas, com "Confirmar agora" (`/b/lancar?dia=…`).
 
-### Dashboard (`/dashboard`, Etapa 6, ainda não implementado)
-- Planejado em `domain/periods.ts`: resumo do período, comparativo com os mesmos dias do mês anterior,
-  média dos últimos N meses, rankings e mapa de dias × horários. Ver PLANO-MVP.md.
-- O mapa de dias × horários exclui visitas com `performedAtApproximate = true`; os totais as incluem.
+### Números, Metas e Mês a mês (`/b/numeros`, `/b/metas`, `/b/mes-a-mes`)
+- `/b/numeros?periodo=dia|semana|mes|ano&data=&recorte=unidade|<barberId>`: `server/numbers.loadPeriodDataset`
+  lê o intervalo uma vez (comandas CLOSED pelo dia de `performedAt` em Brasília, mensalidades por
+  `paidAt`, despesas, Horários e bloqueios); `domain/period-indicators.indicatorsInRange` recorta
+  período, comparação, barbeiro e mês e chama `indicators.computeIndicators`.
+- Comparação: com o período em andamento, usa os mesmos dias do anterior ("20% a mais que novembro até o
+  dia 12"); o Dia compara com o mesmo dia da semana anterior (segunda é fechada).
+- Ocupação = atendido dentro de (faixas − folgas/bloqueios), só até hoje; meses passados usam os
+  Horários de hoje (não há histórico de horários).
+- Metas (`server/goals`): Goal com upsert por barbeiro + mês; dias de trabalho pelos Horários menos as
+  folgas que cobrem o dia; Unidade = soma; o Serviço da Unidade inclui a Recorrência. Editar e copiar do
+  mês anterior: só o dono.
+- Mês fechado: `goals.freezeClosedGoalMonths` congela os dias de trabalho na meta (barbeiro e Unidade) na
+  primeira leitura depois do fim do mês e, antes disso, sempre que Horários ou folgas mudam
+  (`server/schedule`). Daí em diante o mês nunca recalcula pelos Horários atuais.
+- Mês a mês: `monthly.monthlyTable` (média só dos meses fechados), sem os meses vazios do começo.
+- Exportação: GET `/b/numeros/exportar` (route handler, só OWNER; 401/403), exceljs com 3 abas
+  (Indicadores, Mês a mês, Comandas), sem dados de cliente, moeda `"R$" #,##0.00`.
 
-## 7. Interface e tokens ("Balcão da barbearia")
+### Telas de entrada (`/b/despesas`, `/b/catalogo`, `/b/horarios`, `/b/taxas`, `/b/clube`, `/b/clientes`, `/b/mais`)
+- Só o dono: Despesas (+ nova, detalhe, comprovante), Catálogo (serviços, combos, produtos), Horários
+  (faixas por dia e por barbeiro, folgas, intervalo dos horários; domingo e segunda configuráveis), Taxas
+  (por forma e por parcela de 2x a 12x; parcela vazia = não oferecida; dinheiro sem taxa) e Clube
+  (assinantes, mensalidade, novo assinante). Equipe: Clientes (busca, assinantes, sumidos ≥ 60 dias, novos;
+  números das comandas fechadas) e Mais. O barbeiro que abre uma tela do dono vai para
+  `/b/mais?sem-permissao=1`.
+- Despesa fixa: `server/expenses.ensureRecurringExpenses` gera o mês inteiro uma vez por mês (índice único
+  recurringExpenseId + date, recupera até 24 meses); roda ao abrir Despesas, Caixa, Números, Mês a mês e
+  na exportação. Excluir uma gerada não a traz de volta.
+- Comissão exige barbeiro (servidor e trigger). Comprovante: aceito pelos bytes (jpg, png, webp, heic,
+  pdf), até 4 MB; `Expense.receiptPath`. A foto é reduzida no navegador antes do envio (`lib/receipt-image`:
+  lado maior até 1600 px, JPEG 0,8), bem abaixo do limite de 4,5 MB do corpo na Vercel; PDF acima de 4 MB
+  recebe erro claro antes de enviar.
+- Combo: 2 ou mais componentes diferentes; preço = soma dos componentes com o selo "a confirmar".
+- Clube: novo assinante paga a 1ª mensalidade na hora e o ciclo começa hoje; mensalidade atrasada reinicia
+  o ciclo a partir de hoje (`domain/subscription.nextCycle`).
+
+## 7. Interface e tokens ("Barbearia PH", preto e branco)
+
+Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas aprovado.
 
 - **Cores só em `src/app/globals.css`**, como tokens do Tailwind 4 (`@theme`), com a paleta padrão
   desligada (`--color-*: initial`). `src/app/design-tokens.test.ts` falha se aparecer hex, cor padrão
   do Tailwind (`bg-amber-500`, `text-white`...) ou `dark:` fora dele.
 
-| Token | Uso |
-|---|---|
-| couro / couro-claro | ação principal, marca, item ativo, contador, foco / fundo de falta, erro e serviço selecionado |
-| carvao | texto principal, topo das telas (ScreenTop), toast |
-| espuma | fundo do app; texto sobre o carvão |
-| toalha | cartões e campos (branco) |
-| navalha / navalha-texto | só bordas / texto secundário |
-| talco | texto secundário sobre o carvão |
-| linha | divisórias |
-| latao, latao-claro, latao-texto | decoração; avisos |
-| pix, dinheiro, debito, credito (+ `-listra`), clube | formas de pagamento, sempre com o nome escrito; "dinheiro" é também o verde de "bateu" |
+| Token | Valor | Uso |
+|---|---|---|
+| fundo | #0F0F0F | fundo do app |
+| topo | #000000 | topo das telas (ScreenTop) e destaques |
+| cartao / cartao-alto | #1A1A1A / #1F1F1F | cartões, campos, barra de baixo / avisos |
+| linha / contorno | #2A2A2A / #3A3A3A | divisórias e "selecionado" / borda de aviso e do logo |
+| campo | #6B6B6B | só bordas de campo e botão contorno |
+| tinta / tinta-2 / tinta-topo | #F2F2F2 / #A3A3A3 / #C9CED3 | texto / secundário / secundário no topo |
+| acao / acao-tinta | #F2F2F2 / #0F0F0F | botão principal em pílula clara e o texto dele |
+| branco | #FFFFFF | texto sobre as cores de pagamento |
+| ok | #7BC58E | check de confirmado (só ícone) |
+| alerta / alerta-fundo | #C1272D / #3A1416 | selo "Atrasado", erro |
+| poste-vermelho / poste-azul | #C1272D / #2B4C9B | listra do poste (`listra-poste`), com tinta |
+| pix, dinheiro, debito, credito (+ `-listra`), clube | fixas | formas de pagamento, sempre com o nome escrito |
 
-- O tema do shadcn é remapeado para os tokens (background = espuma, primary = couro, border = linha,
-  input = navalha, ring = couro, raio 6 px). Sem modo escuro.
-- **Tipografia**: Barlow Condensed 600/700 (números grandes e títulos) e Barlow 400/500/600 (resto),
-  `tabular-nums` no app inteiro. Escala: 12 (nav) / 14 / 16 (corpo) / 22-26 (títulos) / 28-34
-  (destaques) / 104 (total do dia, encolhe a partir de R$ 1.000 para caber em 360 px).
-- **Formas**: pílula nos botões grandes, 14 px nos botões de serviço, 6 px nos cartões, listas com
-  divisória, quase sem sombra. Única animação de entrada: as listras da barra do poste (desligada com
-  `prefers-reduced-motion`).
+- O tema do shadcn é remapeado para os tokens (background = fundo, primary = acao, border = linha,
+  input = campo, ring = tinta, raio 6 px, `color-scheme: dark`). Não há modo claro.
+- **Tipografia**: `h1` e `h2` em Barlow Condensed 700, **caixa alta** (regra global no globals.css);
+  números grandes em Barlow Condensed; o resto em Barlow 400/500/600, `tabular-nums` no app inteiro.
+  No código os títulos continuam escritos com só a primeira letra maiúscula (o CSS deixa em caixa alta).
+- **Formas**: pílula nos botões (principal 56 px, `pillClass` 44 px), 14 px nos botões de serviço,
+  6 px nos cartões, 12 px nos avisos, listas com divisória. Foco: anel de 3 px no azul do débito.
+- **Listra do poste** (vermelho, branco, azul, branco a 135°): `PoleStripe` embaixo do topo das telas
+  de entrada e do cliente. A barra do poste das formas de pagamento (`PoleBar`) continua.
+- **Logo**: `BrandMark` (monograma "PH") até o arquivo chegar em `public/logo-ph.png`.
 - **Peças** em `components/ui-barber/` (sem regra de negócio): MoneyValue, PoleBar/PoleLegend,
-  PaymentBadge/PaymentButton (`payment-style.ts` = mapa de classes por forma), BigActionButton,
-  ServiceButton/ServiceLink, Notice (latão, couro, neutro), ScreenTop/SectionTitle/Card, DayStepper,
-  Segmented, Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
-- **Navegação**: abaixo de 1024 px, barra fixa embaixo (Fechamento · Lançar · Classificar · Importar ·
-  Mais); a partir de 1024 px, barra lateral branca de 240 px e conteúdo numa coluna de até 672 px.
-  Não há cabeçalho fixo: cada tela abre com o seu ScreenTop.
-- Toques ≥ 44 px (botões de pagamento 48/64 px, ações principais 56 px); foco visível (couro; espuma
-  dentro do carvão).
+  PaymentBadge/PaymentButton (`payment-style.ts`), BigActionButton/BigActionLink, PillLink/pillClass,
+  ServiceButton/ServiceLink, Notice (aviso, erro, neutro) e StatusBadge, ScreenTop/PoleStripe/
+  SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
+  Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+- **Navegação**: barra fixa embaixo em **todas as telas e larguras** (inclusive nos fluxos de agendar
+  e de comanda), com o conteúdo numa coluna de até 672 px. Duas barras (`components/nav/`):
+  - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
+  - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
+    classificar fica no Mais).
+  Item ativo com filete claro de 3 px em cima e `aria-current="page"`; `also` liga sub-telas ao item
+  (Despesas acende o Mais). `pnpm screenshots` falha se alguma tela ficar sem a barra.
+- **Rotas**: a visão do cliente fica na raiz (`/` = Barbearia); a do barbeiro em `/b/*`. Os endereços
+  antigos (/fechamento, /lancar, /importar...) redirecionam para `/b/...` (next.config.ts).
+- Toques ≥ 44 px; sem rolagem lateral em 360 px (conferido no `pnpm screenshots`).
 
 ## 8. Decisões técnicas e porquês
 
@@ -300,7 +449,14 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 | Fuso de Brasília em tudo que é "dia" | O servidor roda em UTC (Vercel); uma visita às 23:30 tem que cair no dia certo. Funções em `lib/dates.ts`. |
 | `/` redirecionado no `next.config.ts` | Uma página que só chama `redirect()` gera aviso de validação no Next 16. |
 | `getDb()` criado no primeiro uso | O `next build` funciona sem `DATABASE_URL`. |
-| RLS em todas as tabelas, sem policies | O Supabase expõe o schema `public` pela Data API para a chave publishable; o Prisma conecta como dono e não é afetado. |
+| RLS em todas as tabelas, com policies por papel (5.1) | O Supabase expõe o schema `public` pela Data API para a chave publishable; o Prisma conecta como dono e não é afetado. A autorização do app fica no servidor; as policies são a segunda barreira. |
+| Sobreposição de agendamento impedida no banco (EXCLUDE com btree_gist) | Dois clientes agendando o mesmo horário ao mesmo tempo: o segundo é recusado pelo Postgres, sem depender de lock no código. |
+| Pagamentos da comanda numa tabela própria, com backfill | Uma comanda pode ser paga em 2 formas. As visitas antigas ganharam 1 pagamento cada; os relatórios leem dos pagamentos. As colunas antigas continuam até a fase 4 (transição sem quebrar os fluxos atuais). |
+| Cortes usados do clube contados, não guardados | Um contador gravado divergiria ao desfazer comanda; a contagem das comandas de clube no ciclo nunca diverge. |
+| Agendamento sem conta por chave no aparelho | O banco guarda só o hash; o cookie httpOnly guarda as chaves. Quem não tem conta vê e muda só os horários daquele aparelho, sem senha e sem cadastro. |
+| DevAuth travado pelo banco local | Prints e testes de ponta a ponta precisam de sessão sem o Supabase; a trava (variável + banco local + fora da Vercel) impede que um deploy aceite o cookie. |
+| Exportação por route handler | Download direto com Content-Disposition; uma Server Action não devolve arquivo. |
+| Seed só em banco local | O seed apaga tudo e grava dados fictícios: recusa qualquer host que não seja local (Supabase, produção). |
 | Formulários por Server Action, retorno pela URL ou `useActionState` | Funcionam sem JavaScript e permitem testar as telas por HTTP, sem navegador. |
 | `allowedOrigins` só dentro do Codespace | O proxy do Codespace reescreve o Origin para `localhost:3000`; fora do Codespace a proteção CSRF padrão continua. |
 
@@ -309,8 +465,9 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 | Comando | O que roda | Banco |
 |---|---|---|
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
-| `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container | temporário, local |
-| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: Fechamento, Lançar, Classificar e Importar em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
+| `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
+| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
+| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, Deveria ter), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado | temporário, local |
 
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
   para o Supabase).
@@ -330,11 +487,12 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 |---|---|---|
 | Testes | Postgres em Docker | criado e descartado a cada execução |
 | Dev | Supabase (projeto atual) | `pnpm dev` no Codespace; `DATABASE_URL` (pooler 6543) na app, `DIRECT_URL` (5432) no CLI |
+| Teste local (`pnpm demo`) | Postgres 17 em Docker (container `barberboard-demo-db`, mantido entre rodadas; `DEMO_RESET=1` refaz o seed fictício) | `scripts/demo.sh`: migrations, seed, build e `next start` na porta 3000 com o DevAuth ligado e as variáveis do Supabase vazias (nunca toca o Supabase). No Codespace, tenta deixar a porta 3000 pública e mostra o endereço. Com a porta pública, qualquer um com o link entra com os logins de teste: só dados fictícios |
 | Produção (futura) | Supabase separado (São Paulo) + Vercel (gru1) | criada na Etapa 8, com login (Etapa 7) obrigatório antes |
 
 Nunca rodar em produção:
 
-- `prisma/seed.ts` (apaga todos os dados; exige `SEED_ALLOW_RESET=true`). Produção usará um bootstrap
-  idempotente (Etapa 8).
+- `prisma/seed.ts` (apaga todos os dados; exige `SEED_ALLOW_RESET=true` **e** banco local: recusa
+  Supabase e qualquer outro host). Produção usará um bootstrap idempotente (Etapa 8).
 - `prisma migrate dev` (pode propor resetar o banco). Em produção, só `pnpm db:deploy`.
 - `pnpm test:db` ou qualquer `TEST_DATABASE_URL` apontando para o Supabase.
