@@ -3,9 +3,10 @@
 //
 // 1. Cliente SEM cadastro agenda um Corte → Paulo abre a comanda na Agenda → adiciona um produto → paga
 //    dividido (Pix + Dinheiro) → Caixa, Números (dia) e Metas (Unidade) sobem exatamente o total da
-//    comanda; Pix e Dinheiro do Caixa sobem cada um a sua parte; "Deveria ter" sobe só o dinheiro.
+//    comanda; Pix e Dinheiro do Caixa sobem cada um a sua parte; a gaveta sobe só o dinheiro.
 // 2. Assinante do clube (cliente do DevAuth) agenda → Paulo abre a comanda → Clube "Corte N de 2" →
 //    o Caixa não muda, os Números contam +1 visita de assinante e o cliente vê +1 corte usado.
+// 3. A exportação .xlsx baixa um arquivo válido; /privacidade, /termos e os links no Entrar.
 //
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
@@ -46,7 +47,8 @@ async function readCaixa(page) {
     entrou: cents(t.match(new RegExp(`Entrou hoje\\s*${MONEY}`, "i"))),
     pix: cents(t.match(new RegExp(`Pix(?:\\s*\\d+%)?\\s*${MONEY}`))),
     dinheiro: cents(t.match(new RegExp(`Dinheiro(?:\\s*\\d+%)?\\s*${MONEY}`))),
-    deveriaTer: cents(t.match(new RegExp(`Deveria ter\\s*${MONEY}`, "i"))),
+    // A gaveta só aparece no dia com movimento (num dia vazio, como um domingo, ela some): sem ela, 0.
+    dinheiroGaveta: t.includes("Nenhuma comanda fechada neste dia") ? 0 : cents(t.match(new RegExp(`Dinheiro recebido(?: hoje)?\\s*${MONEY}`, "i"))),
   };
 }
 async function readNumeros(page) {
@@ -159,7 +161,7 @@ try {
   check("Caixa: Entrou hoje sobe o total", caixa1.entrou - caixa0.entrou, total);
   check("Caixa: Pix sobe a parte do Pix", caixa1.pix - caixa0.pix, pix);
   check("Caixa: Dinheiro sobe a parte do dinheiro", caixa1.dinheiro - caixa0.dinheiro, dinheiro);
-  check("Caixa: Deveria ter sobe só o dinheiro", caixa1.deveriaTer - caixa0.deveriaTer, dinheiro);
+  check("Caixa: gaveta (dinheiro recebido) sobe só o dinheiro", caixa1.dinheiroGaveta - caixa0.dinheiroGaveta, dinheiro);
   check("Números (dia): total sobe o total", num1.total - num0.total, total);
   check("Caixa e Números contam o mesmo do dia (sem recorrência hoje)", caixa1.entrou - caixa0.entrou, num1.total - num0.total);
   check("Metas (Unidade): feito sobe o total (em reais, ±R$ 1)", metas1.feito - metas0.feito, total, 100);
@@ -189,6 +191,17 @@ try {
   const usados1 = Number(((await text(m)).match(/(\d+)\s*cortes? usados?/i) ?? [0, NaN])[1]);
   check("Clube do cliente: +1 corte usado", usados1 - usados0, 1);
   check("Clube do cliente: no máximo 2 cortes no ciclo", usados1 <= 2 ? 1 : 0, 1);
+
+  // ── 3. Exportação .xlsx (exceljs fora do bundle) e páginas legais ──────────────────────────────
+  const xlsx = await p.request.get(`${base}/b/numeros/exportar?periodo=mes`);
+  const body = await xlsx.body();
+  check("Exportar .xlsx: 200 e arquivo zip (PK)", xlsx.status() === 200 && body.subarray(0, 2).toString() === "PK" ? 1 : 0, 1);
+  for (const [path, title] of [["/privacidade", "Privacidade"], ["/termos", "Termos de uso"]]) {
+    await goto(v, path);
+    check(`${path}: abre com o contato da barbearia`, (await v.getByRole("heading", { name: title, level: 1 }).count()) === 1 && (await text(v)).includes("(11) 94326-6755") ? 1 : 0, 1);
+  }
+  await goto(v, "/entrar");
+  check("Entrar: links de termos e privacidade", (await v.locator('main a[href="/termos"], main a[href="/privacidade"]').count()) === 2 ? 1 : 0, 1);
 } finally {
   await browser.close();
 }

@@ -6,6 +6,7 @@
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { createBookingAction, type ConfirmState } from "@/app/(cliente)/agendar/actions";
+import { LegalLinks } from "@/components/client/legal";
 import { bigActionClass } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
 import { Notice } from "@/components/ui-barber/notice";
@@ -83,6 +84,7 @@ export function ConfirmForm({
       <div className="space-y-2.5">
         <Submit />
         <p className="text-center text-sm text-tinta-2">Dá pra cancelar ou remarcar depois, em Meus horários.</p>
+        <LegalLinks lead="Ao confirmar, você concorda com os termos de uso e a política de privacidade." />
       </div>
     </form>
   );

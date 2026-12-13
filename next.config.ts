@@ -18,6 +18,10 @@ const codespaceOrigins =
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // O exceljs (exportação .xlsx) roda do node_modules, sem passar pelo bundler: o unzipper dele (forçado
+  // para 0.12.5 por segurança, ver pnpm-workspace.yaml) tem um require opcional do SDK da AWS que o app
+  // nunca usa e que o bundler tentaria resolver.
+  serverExternalPackages: ["exceljs"],
   partialPrefetching: true,
   experimental: {
     serverActions: {

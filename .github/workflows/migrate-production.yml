@@ -1,0 +1,97 @@
+# Migrations em PRODUÇÃO: só por este workflow, disparado à mão (Actions → "Migrations de produção" →
+# Run workflow, na main). Cada job usa o Environment "production", que exige aprovação (Settings →
+# Environments → production → Required reviewers). O segredo PROD_DIRECT_URL (conexão DIRETA do
+# Supabase de produção, porta 5432) fica só nesse Environment: nenhum outro workflow nem PR o lê.
+#
+# Job 1 "status": depois da 1ª aprovação, "prisma migrate status" mostra o que está aplicado e o que
+#   falta, sem mudar nada.
+# Job 2 "deploy" (só com "aplicar" marcado): pede uma 2ª aprovação. Leia o status do job 1 antes de
+#   aprovar. Roda "prisma migrate deploy" e mostra o status de novo.
+# NUNCA roda seed, "migrate dev" ou "migrate reset": seed é só para banco local.
+name: Migrations de produção
+
+on:
+  workflow_dispatch:
+    inputs:
+      aplicar:
+        description: "Depois do status, aplicar as migrations pendentes (pede uma 2ª aprovação)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Uma execução por vez: duas "migrate deploy" ao mesmo tempo nunca.
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  status:
+    name: 1. Status das migrations (não muda nada)
+    # Só a partir da main: o que vai para produção é o que já passou por PR e CI.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Conferir o segredo
+        run: |
+          if [ -z "$DIRECT_URL" ]; then
+            echo "::error::Falta o segredo PROD_DIRECT_URL no Environment production."
+            exit 1
+          fi
+      - name: prisma migrate status
+        # Sai com código 1 quando há migration pendente ou com falha: aqui isso é informação, não erro.
+        run: |
+          set +e
+          pnpm exec prisma migrate status | tee status.txt
+          code=${PIPESTATUS[0]}
+          {
+            echo "### Status das migrations de produção"
+            echo '```'
+            cat status.txt
+            echo '```'
+            echo "Código de saída: $code (0 = tudo aplicado; 1 = pendente ou com falha)."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -qi "failed" status.txt; then
+            echo "::error::Há migration com falha em produção. Não aplique nada: siga docs/PRODUCAO.md (migration que falhou)."
+            exit 1
+          fi
+          exit 0
+
+  deploy:
+    name: 2. Aplicar (migrate deploy)
+    needs: status
+    if: ${{ inputs.aplicar && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      DIRECT_URL: ${{ secrets.PROD_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: prisma migrate deploy
+        run: |
+          pnpm exec prisma migrate deploy
+          echo "### migrate deploy concluído" >> "$GITHUB_STEP_SUMMARY"
+      - name: Status depois
+        run: pnpm exec prisma migrate status

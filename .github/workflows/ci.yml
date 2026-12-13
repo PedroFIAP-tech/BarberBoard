@@ -1,0 +1,65 @@
+# CI: em todo PR (e em todo push na main) roda typecheck, lint, testes unitários, testes de banco e
+# build. Nenhum job toca o Supabase: os testes de banco usam um Postgres de serviço descartável do
+# próprio job e nenhum segredo é lido aqui.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Typecheck, lint, testes e build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      # Só o Postgres de serviço deste job. Os testes recusam host que não seja local.
+      TEST_DB_URL: postgresql://postgres:test@localhost:5432/postgres
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Testes unitários
+        run: pnpm test
+
+      - name: Testes de banco (Postgres de serviço)
+        run: pnpm test:db
+
+      - name: Build
+        run: pnpm build
