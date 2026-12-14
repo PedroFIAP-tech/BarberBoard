@@ -19,6 +19,12 @@ const USERS = {
   luiz: "00000000-0000-4000-8000-000000000002",
   cliente: "00000000-0000-4000-8000-000000000003",
 };
+// Dia dos prints da Agenda: hoje em Brasília, ou terça se hoje for segunda (a barbearia fecha).
+const AGENDA_DAY = (() => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  const monday = new Date(`${today}T12:00:00Z`).getUTCDay() === 1;
+  return monday ? new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : today;
+})();
 const ALL_SCREENS = [
   { name: "cliente-barbearia", path: "/" },
   { name: "cliente-barbearia-detalhes", path: "/?aba=detalhes" },
@@ -32,7 +38,10 @@ const ALL_SCREENS = [
   { name: "cliente-entrar", path: "/entrar" },
   { name: "cliente-privacidade", path: "/privacidade" },
   { name: "cliente-termos", path: "/termos" },
-  { name: "barbeiro-agenda", path: "/b/agenda", as: "paulo" },
+  { name: "barbeiro-agenda", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo" },
+  { name: "barbeiro-agenda-semana", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=semana`, as: "paulo" },
+  { name: "barbeiro-agenda-mes", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=mes`, as: "paulo" },
+  { name: "barbeiro-agenda-lista", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=lista`, as: "paulo" },
   { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
   { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },
   { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
@@ -69,8 +78,8 @@ async function runFlow(page, flow) {
   if (flow === "comanda") {
     // Abre a comanda do primeiro agendamento de hoje (uma vez) e reusa o endereço nas outras larguras.
     if (!comandaUrl) {
-      await page.goto(`${base}/b/agenda`, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Abrir comanda" }).first().click();
+      await page.goto(`${base}/b/agenda?visao=lista`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Abrir comanda", exact: true }).first().click();
       await page.waitForURL(/\/b\/comanda\//);
       comandaUrl = page.url();
     } else {

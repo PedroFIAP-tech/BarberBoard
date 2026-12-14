@@ -35,12 +35,14 @@ export BARBERBOARD_DEV_AUTH=1
 pnpm exec prisma migrate deploy
 SEED_ALLOW_RESET=true pnpm exec tsx prisma/seed.ts >/dev/null
 if [ "${E2E:-}" = "1" ]; then
-  # O e2e agenda e atende HOJE: abre o dia de hoje (Brasília) até 23:59 para os barbeiros, só neste
-  # banco descartável, para o teste não depender da hora em que roda.
+  # O e2e agenda e atende HOJE e remarca AMANHÃ: abre hoje e amanhã (Brasília) de 00:00 até 23:59 para
+  # os barbeiros, só neste banco descartável, para o teste não depender da hora nem do dia em que roda.
   docker exec "$NAME" psql -q -U postgres -h 127.0.0.1 -c "
-    DELETE FROM working_hours WHERE weekday = extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo');
+    DELETE FROM working_hours WHERE weekday IN (extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo'), extract(dow FROM (now() AT TIME ZONE 'America/Sao_Paulo') + interval '1 day'));
     INSERT INTO working_hours (id, barber_id, weekday, start_min, end_min, updated_at)
-      SELECT 'e2e-' || id, id, extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo'), 0, 1439, now() FROM barbers WHERE active;"
+      SELECT 'e2e-' || d || '-' || id, id, d, 0, 1439, now() FROM barbers,
+        (VALUES (extract(dow FROM now() AT TIME ZONE 'America/Sao_Paulo')::int), (extract(dow FROM (now() AT TIME ZONE 'America/Sao_Paulo') + interval '1 day')::int)) AS days(d)
+      WHERE active;"
 fi
 
 pnpm build

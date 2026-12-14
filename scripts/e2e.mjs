@@ -7,6 +7,10 @@
 // 2. Assinante do clube (cliente do DevAuth) agenda → Paulo abre a comanda → Clube "Corte N de 2" →
 //    o Caixa não muda, os Números contam +1 visita de assinante e o cliente vê +1 corte usado.
 // 3. A exportação .xlsx baixa um arquivo válido; /privacidade, /termos e os links no Entrar.
+// 4. Agenda em grade (amanhã, aberto o dia todo neste banco): tocar num horário vazio → Novo
+//    agendamento → o bloco aparece; arrastar (mouse) no mesmo barbeiro move direto, com "Avisar no
+//    WhatsApp" e Desfazer (volta); arrastar para outro barbeiro pede confirmação; soltar em cima de
+//    outro cliente mostra o motivo em vermelho e não move; toque longo + arrastar no celular move.
 //
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
@@ -47,8 +51,9 @@ async function readCaixa(page) {
     entrou: cents(t.match(new RegExp(`Entrou hoje\\s*${MONEY}`, "i"))),
     pix: cents(t.match(new RegExp(`Pix(?:\\s*\\d+%)?\\s*${MONEY}`))),
     dinheiro: cents(t.match(new RegExp(`Dinheiro(?:\\s*\\d+%)?\\s*${MONEY}`))),
-    // A gaveta só aparece no dia com movimento (num dia vazio, como um domingo, ela some): sem ela, 0.
-    dinheiroGaveta: t.includes("Nenhuma comanda fechada neste dia") ? 0 : cents(t.match(new RegExp(`Dinheiro recebido(?: hoje)?\\s*${MONEY}`, "i"))),
+    // A gaveta só aparece no dia com movimento (num dia vazio, como um domingo, ela some; na segunda o
+    // aviso é "A barbearia fecha às segundas"): sem ela, 0.
+    dinheiroGaveta: /Nenhuma comanda fechada neste dia|A barbearia fecha às segundas/.test(t) ? 0 : cents(t.match(new RegExp(`Dinheiro recebido(?: hoje)?\\s*${MONEY}`, "i"))),
   };
 }
 async function readNumeros(page) {
@@ -98,7 +103,7 @@ async function book(page, { service, name, whatsapp }) {
 
 /** Na Agenda do barbeiro do agendamento, abre a comanda da linha daquele horário. */
 async function openComanda(page, { barber, time }) {
-  await goto(page, "/b/agenda");
+  await goto(page, "/b/agenda?visao=lista");
   await page.getByRole("link", { name: barber, exact: true }).click();
   await page.waitForLoadState("networkidle");
   const row = page.locator("li").filter({ hasText: time }).filter({ has: page.getByRole("button", { name: "Abrir comanda" }) });
@@ -110,6 +115,109 @@ async function openComanda(page, { barber, time }) {
 async function comandaTotal(page) {
   const t = await text(page);
   return cents(t.match(new RegExp(`Total\\s*${MONEY}`)));
+}
+
+// ── Agenda em grade ──────────────────────────────────────────────────────────────────────────────
+
+const pad = (n) => String(n).padStart(2, "0");
+const hhmm = (min) => `${pad(Math.floor(min / 60))}:${pad(min % 60)}`;
+/** Amanhã em Brasília (aaaa-mm-dd). */
+const TOMORROW = (() => {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+})();
+
+/** Corpo da coluna do barbeiro na grade (o cabeçalho tem o nome) e o minuto do início da janela. */
+async function gridColumn(page, barber) {
+  const body = page.locator(`section[aria-label="${barber}"] [data-coluna]`);
+  const start = Number(await page.locator("[data-agenda-grade]").getAttribute("data-inicio"));
+  return { body, start };
+}
+
+/** Rola a grade até o minuto e devolve o ponto (na tela) daquele minuto na coluna do barbeiro. */
+async function pointAt(page, barber, minute) {
+  const { body, start } = await gridColumn(page, barber);
+  // A página rola até a grade (ela tem a altura da tela, acima da barra de baixo) e a grade até o minuto.
+  await page.locator("[data-agenda-grade]").evaluate((el, y) => {
+    el.scrollIntoView({ block: "start" });
+    el.scrollTop = Math.max(0, y - 200);
+  }, (minute - start) * 2);
+  const box = await body.boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + (minute - start) * 2 + 4 };
+}
+
+/** Bloco de um cliente na grade: coluna (barbeiro) e horário escrito na faixa. */
+async function blockOf(page, name) {
+  const block = page.locator("[data-evento]").filter({ hasText: name }).first();
+  await block.waitFor();
+  const strip = (await block.innerText()).match(/(\d{2}:\d{2})–(\d{2}:\d{2})/);
+  const barber = await block.evaluate((el) => el.closest("section[aria-label]")?.getAttribute("aria-label"));
+  return { block, barber, start: strip?.[1], end: strip?.[2] };
+}
+
+/** Espera o bloco chegar ao lugar (a agenda atualiza logo depois do aviso). */
+async function waitBlock(page, name, { barber, start }) {
+  let r;
+  for (let i = 0; i < 25; i++) {
+    r = await blockOf(page, name);
+    if (r.start === start && (!barber || r.barber === barber)) return r;
+    await page.waitForTimeout(200);
+  }
+  return r;
+}
+
+async function waitToast(page, pattern) {
+  const toast = page.locator('[aria-live="polite"]').filter({ hasText: pattern });
+  await toast.first().waitFor({ timeout: 10_000 });
+  return toast.first();
+}
+
+/** Arrasta com o mouse do meio do bloco para (dx, dy), em passos (o dnd-kit ativa depois de 6 px). */
+async function mouseDrag(page, block, { dx = 0, dy = 0, toX = null }) {
+  await block.scrollIntoViewIfNeeded();
+  const box = await block.boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + Math.min(box.height / 2, 40);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  const endX = toX ?? x + dx;
+  for (let i = 1; i <= 12; i++) await page.mouse.move(x + ((endX - x) * i) / 12, y + (dy * i) / 12);
+  await page.waitForTimeout(150);
+  return async () => page.mouse.up();
+}
+
+/** Toque longo (~450 ms) e arrastar dy px, com eventos de toque de verdade (CDP). */
+async function touchDrag(page, block, dy) {
+  await block.scrollIntoViewIfNeeded();
+  const box = await block.boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + Math.min(box.height / 2, 40));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, py) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: py }] });
+  await touch("touchStart", y);
+  await page.waitForTimeout(450);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", Math.round(y + (dy * i) / 10));
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(150);
+  await touch("touchEnd", y + dy);
+}
+
+/** Deslizar sem segurar (toque e já arrastar): rola a grade, não pega o bloco. */
+async function touchSwipe(page, block, dy) {
+  const box = await block.boundingBox();
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + Math.min(box.height / 2, 40));
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, py) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: py }] });
+  await touch("touchStart", y);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", Math.round(y + (dy * i) / 10));
+    await page.waitForTimeout(10);
+  }
+  await touch("touchEnd", y + dy);
+  await page.waitForTimeout(600);
 }
 
 const browser = await chromium.launch();
@@ -202,6 +310,100 @@ try {
   }
   await goto(v, "/entrar");
   check("Entrar: links de termos e privacidade", (await v.locator('main a[href="/termos"], main a[href="/privacidade"]').count()) === 2 ? 1 : 0, 1);
+
+  // ── 4. Agenda em grade: tocar no vazio, agendar, arrastar, conflito e desfazer ────────────────
+  const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" });
+  await desk.addCookies([{ name: "bb_dev_session", value: PAULO, url: base }]);
+  const d = await desk.newPage();
+  const agenda = `/b/agenda?dia=${TOMORROW}&barbeiro=todos`;
+  await goto(d, agenda);
+
+  // Tocar num horário vazio (20:00 do Paulo) → Novo agendamento, com barbeiro e hora preenchidos.
+  const at20 = await pointAt(d, "Paulo", 20 * 60);
+  await d.mouse.click(at20.x, at20.y);
+  await d.getByRole("dialog").getByRole("button", { name: "Novo agendamento" }).click();
+  check("Novo agendamento: horário já vem preenchido (20:00)", (await d.locator('select[name="horario"]').inputValue()) === String(20 * 60) ? 1 : 0, 1);
+  await d.locator('input[name="nome"]').fill("Remarcar Teste");
+  await d.locator('input[name="whatsapp"]').fill("11 96666-1234");
+  await d.getByRole("dialog").getByRole("button", { name: "Marcar na agenda" }).click();
+  await waitToast(d, /Marcado: Remarcar/);
+  let r = await blockOf(d, "Remarcar Teste");
+  check("Tocar no vazio e agendar: bloco aparece no Paulo às 20:00", r.barber === "Paulo" && r.start === "20:00" ? 1 : 0, 1);
+  const duration = (Number(r.end.slice(0, 2)) * 60 + Number(r.end.slice(3))) - 20 * 60;
+
+  // Outro cliente às 22:00 (para o conflito).
+  const at22 = await pointAt(d, "Paulo", 22 * 60);
+  await d.mouse.click(at22.x, at22.y);
+  await d.getByRole("dialog").getByRole("button", { name: "Novo agendamento" }).click();
+  await d.locator('input[name="nome"]').fill("Conflito Teste");
+  await d.getByRole("dialog").getByRole("button", { name: "Marcar na agenda" }).click();
+  await waitToast(d, /Marcado: Conflito/);
+
+  // Arrastar no mesmo barbeiro e dia: move direto (sem confirmação), com WhatsApp e Desfazer.
+  r = await blockOf(d, "Remarcar Teste");
+  let drop = await mouseDrag(d, r.block, { dy: 60 * 2 });
+  await drop();
+  const moved = await waitToast(d, /Remarcado: Remarcar, amanhã 21:00/);
+  check("Arrastar (mesmo barbeiro): sem confirmação", (await d.getByRole("heading", { name: "Remarcar?" }).count()) === 0 ? 1 : 0, 1);
+  const wa = await moved.getByRole("link", { name: "Avisar no WhatsApp" }).getAttribute("href");
+  check(
+    "Avisar no WhatsApp: wa.me do cliente com a mensagem pronta",
+    wa?.startsWith("https://wa.me/5511966661234?text=") && decodeURIComponent(wa.split("text=")[1]).includes("seu horário na Barbearia PH mudou para amanhã 21:00 com o Paulo") ? 1 : 0,
+    1,
+  );
+  r = await waitBlock(d, "Remarcar Teste", { start: "21:00" });
+  check("Arrastar: bloco às 21:00", r.start === "21:00" ? 1 : 0, 1);
+  await moved.getByRole("button", { name: "Desfazer" }).click();
+  await waitToast(d, /Voltou para amanhã 20:00/);
+  r = await waitBlock(d, "Remarcar Teste", { start: "20:00" });
+  check("Desfazer: bloco volta para 20:00", r.start === "20:00" ? 1 : 0, 1);
+
+  // Soltar em cima de outro cliente: prévia vermelha com o motivo e não move.
+  drop = await mouseDrag(d, r.block, { dy: 2 * 60 * 2 });
+  const ghost = await d.locator("main").innerText();
+  check("Conflito: prévia mostra o motivo enquanto arrasta", ghost.includes(`Choca com Conflito (22:00–${hhmm(22 * 60 + duration)})`) ? 1 : 0, 1);
+  await drop();
+  await waitToast(d, /Não dá para soltar aí: Choca com Conflito/);
+  r = await blockOf(d, "Remarcar Teste");
+  check("Conflito: bloco continua às 20:00", r.start === "20:00" ? 1 : 0, 1);
+
+  // Outro barbeiro: pede confirmação e move para a coluna do Luiz.
+  const luizBox = await d.locator('section[aria-label="Luiz"] [data-coluna]').boundingBox();
+  drop = await mouseDrag(d, r.block, { toX: luizBox.x + luizBox.width / 2 });
+  await drop();
+  await d.getByRole("heading", { name: "Remarcar?" }).waitFor();
+  // O dnd-kit segura os cliques por 50 ms depois de soltar (para o soltar não virar clique).
+  await d.waitForTimeout(150);
+  await d.getByRole("dialog").getByRole("button", { name: "Remarcar", exact: true }).click();
+  await waitToast(d, /Remarcado: Remarcar, amanhã 20:00 com Luiz/);
+  r = await waitBlock(d, "Remarcar Teste", { barber: "Luiz", start: "20:00" });
+  check("Outro barbeiro: confirmou e foi para o Luiz", r.barber === "Luiz" && r.start === "20:00" ? 1 : 0, 1);
+
+  // Celular: toque longo e arrastar meia hora para baixo.
+  const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: "pt-BR" });
+  await phone.addCookies([{ name: "bb_dev_session", value: PAULO, url: base }]);
+  const t = await phone.newPage();
+  await goto(t, agenda);
+  r = await blockOf(t, "Remarcar Teste");
+  await touchDrag(t, r.block, 30 * 2);
+  await waitToast(t, /Remarcado: Remarcar, amanhã 20:30/);
+  r = await waitBlock(t, "Remarcar Teste", { start: "20:30" });
+  check("Celular: toque longo + arrastar move para 20:30", r.start === "20:30" ? 1 : 0, 1);
+  const grid = t.locator("[data-agenda-grade]");
+  const scrollBefore = await grid.evaluate((el) => el.scrollTop);
+  await touchSwipe(t, r.block, -160);
+  const scrollAfter = await grid.evaluate((el) => el.scrollTop);
+  r = await blockOf(t, "Remarcar Teste");
+  check("Celular: deslizar sem segurar rola a grade e não move o bloco", scrollAfter > scrollBefore && r.start === "20:30" ? 1 : 0, 1);
+} catch (error) {
+  // E2E_DEBUG_DIR=/pasta: print de cada página aberta no momento da falha.
+  const dir = process.env.E2E_DEBUG_DIR;
+  if (dir) {
+    let i = 0;
+    for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: `${dir}/falha-${i++}.png` }).catch(() => {});
+    console.error(`Prints da falha em ${dir}`);
+  }
+  throw error;
 } finally {
   await browser.close();
 }

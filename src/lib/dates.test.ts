@@ -151,3 +151,9 @@ test("formatDayShortBR: dia da semana e mês abreviados", async () => {
   assert.equal(formatDayShortBR("2026-11-07"), "sáb 7 de nov");
   assert.equal(formatDayShortBR("2026-12-13"), "dom 13 de dez");
 });
+
+test("formatDayRangeBR: semana no mesmo mês e atravessando o mês", async () => {
+  const { formatDayRangeBR } = await import("./dates");
+  assert.equal(formatDayRangeBR("2026-12-13", "2026-12-19"), "13 a 19 de dez");
+  assert.equal(formatDayRangeBR("2026-12-27", "2027-01-02"), "27 de dez a 2 de jan");
+});

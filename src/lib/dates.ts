@@ -172,3 +172,14 @@ export function formatDayShortBR(key: string): string {
   const month = format(new TZDate(y, m - 1, d, 12, 0, 0, 0, TZ), "MMM", { locale: ptBR });
   return `${WEEKDAY_SHORT[weekdayOfDayKey(key)]} ${d} de ${month}`;
 }
+
+/** Intervalo de dias: "13 a 19 de dez"; atravessando o mês, "28 de dez a 3 de jan". */
+export function formatDayRangeBR(start: string, end: string): string {
+  const month = (key: string) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return format(new TZDate(y, m - 1, d, 12, 0, 0, 0, TZ), "MMM", { locale: ptBR });
+  };
+  const day = (key: string) => Number(key.slice(8));
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${day(start)} a ${day(end)} de ${month(end)}`;
+  return `${day(start)} de ${month(start)} a ${day(end)} de ${month(end)}`;
+}

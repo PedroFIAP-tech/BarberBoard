@@ -1,13 +1,24 @@
 "use server";
 
-// Server Actions da Agenda: abrir comanda, não veio (e desfazer), encaixar cliente e bloquear.
+// Server Actions da Agenda: abrir comanda, não veio (e desfazer), encaixar cliente, bloquear e
+// remarcar pelo arrastar (com Desfazer).
 // Cada action verifica a sessão (requireStaff) e devolve { ok } ou a mensagem de erro pronta.
 
 import { revalidatePath } from "next/cache";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
-import { blockSchema, bookingRefSchema, removeBlockSchema, walkInSchema, type BlockInput, type BookingRefInput, type WalkInActionInput } from "@/schemas/comanda";
-import { createAgendaBlock, removeAgendaBlock } from "@/server/agenda";
+import {
+  blockSchema,
+  bookingRefSchema,
+  moveBookingSchema,
+  removeBlockSchema,
+  walkInSchema,
+  type BlockInput,
+  type BookingRefInput,
+  type MoveBookingInput,
+  type WalkInActionInput,
+} from "@/schemas/comanda";
+import { createAgendaBlock, moveBookingByStaff, removeAgendaBlock, type MovedBooking } from "@/server/agenda";
 import { requireStaff } from "@/server/auth/session";
 import { ComandaError, createWalkIn, openComandaFromBooking, undoBookingNoShow } from "@/server/comanda";
 
@@ -77,4 +88,28 @@ export async function removeBlockAction(input: { id: string }): Promise<AgendaAc
     await removeAgendaBlock(getDb(), parsed.data);
     return { message: "Bloqueio removido" };
   });
+}
+
+export type MoveActionResult = { ok: true; moved: MovedBooking } | { ok: false; error: string };
+
+/** Remarca (arrastar) ou desfaz a remarcação. O barbeiro só move os próprios; o dono move todos. */
+export async function moveBookingAction(input: MoveBookingInput): Promise<MoveActionResult> {
+  const session = await requireStaff();
+  const parsed = moveBookingSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Confira o horário." };
+  let moved: MovedBooking;
+  try {
+    moved = await moveBookingByStaff(getDb(), {
+      ...parsed.data,
+      expectedStartsAt: new Date(parsed.data.expectedStartsAt),
+      actor: { role: session.role === "OWNER" ? "OWNER" : "BARBER", barberId: session.barberId },
+      now: new Date(),
+    });
+  } catch (error) {
+    if (error instanceof ComandaError) return { ok: false, error: error.message };
+    logActionError("agenda", "remarcar", error);
+    return { ok: false, error: "Não foi possível remarcar agora. Tente de novo." };
+  }
+  revalidatePath("/", "layout");
+  return { ok: true, moved };
 }
