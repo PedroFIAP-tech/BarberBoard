@@ -69,3 +69,15 @@ export const blockSchema = z
 export type BlockInput = z.infer<typeof blockSchema>;
 
 export const removeBlockSchema = z.object({ id });
+
+/** Remarcar pelo arrastar da agenda (ou o Desfazer, com undo). */
+export const moveBookingSchema = z.object({
+  bookingId: id,
+  barberId: id,
+  dayKey,
+  startMin: minute,
+  /** Início que a tela mostrava (ISO): se mudou, a agenda é atualizada em vez de mover. */
+  expectedStartsAt: z.iso.datetime({ message: "Horário inválido." }),
+  undo: z.boolean(),
+});
+export type MoveBookingInput = z.infer<typeof moveBookingSchema>;

@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { Avatar } from "@/components/ui-barber/avatar";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { PoleStripe } from "@/components/ui-barber/screen-top";
 import { pillClass } from "@/components/ui-barber/buttons";
@@ -69,12 +70,7 @@ export function DateBlock({ dayKey, size = "md" }: { dayKey: string; size?: "md"
 
 /** Círculo com a inicial do barbeiro (ou tracejado no "Tanto faz"). */
 export function BarberAvatar({ initial, dashed = false }: { initial?: string; dashed?: boolean }) {
-  if (dashed) return <span aria-hidden className="size-12 rounded-full border-2 border-dashed border-campo" />;
-  return (
-    <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-topo font-condensed text-[22px] font-bold text-tinta">
-      {initial}
-    </span>
-  );
+  return <Avatar name={initial} dashed={dashed} />;
 }
 
 /** Linha de serviço: nome, duração, preço e "Agendar". */

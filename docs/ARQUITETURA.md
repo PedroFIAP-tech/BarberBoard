@@ -61,6 +61,7 @@ esquecido inflaria o faturamento).
 | TypeScript | 5 | |
 | Tailwind CSS | 4 | shadcn/ui (estilo base-nova, `@base-ui/react`) |
 | zod | 4 | validação das Server Actions |
+| @dnd-kit/core | 6 | arrastar para remarcar na Agenda (toque longo, mouse e teclado) |
 | date-fns / @date-fns/tz | 4 / 1 | fuso `America/Sao_Paulo` |
 | fflate / fast-xml-parser | 0.8.3 / 5.12.1 (fixados) | leitor .xlsx próprio |
 | exceljs | 4.4 | só gera o .xlsx da exportação; `uuid` e `unzipper` dele forçados para versões corrigidas em `pnpm-workspace.yaml` (`overrides`) |
@@ -101,9 +102,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (visão do dia, encaixe, bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (dias da agenda lidos de uma vez para a lista, o Dia e a Semana; lotação dos dias; remarcar pelo arrastar com `moveBookingByStaff`; encaixe; bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -322,8 +323,45 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   acesso ou exclusão (contato do ShopSettings). Link em `/entrar`, no Confirmar do agendamento e em
   Barbearia → Detalhes (`components/client/legal.tsx`). O Google exige as duas para publicar o login.
 
-### Agenda e Comanda (`/b/agenda?dia=&barbeiro=`, `/b/comanda/[id]`)
-- Agenda do dia por barbeiro ou "Os dois": agendamentos, trechos livres (só de hoje em diante, a partir do
+### Agenda e Comanda (`/b/agenda?dia=&barbeiro=<id>|todos&visao=dia|semana|mes|lista`, `/b/comanda/[id]`)
+- **Visões** (`components/agenda/`): **Dia** (padrão) e **Semana** em grade (`agenda-grid.tsx`, 2 px por
+  minuto, eixo das horas preso à esquerda, cabeçalho preso em cima); **Mês** com a lotação de cada dia
+  (tocar abre o Dia); **Lista** = a lista do dia de antes, também a alternativa acessível ("Ver em lista").
+  - Dia: uma coluna por barbeiro; "Todos" = colunas lado a lado com largura mínima e rolagem lateral.
+    Semana: 3 dias a partir do escolhido no celular, dom–sáb no desktop (a página manda a união e cada
+    coluna se esconde por CSS); no desktop as setas do topo andam 7 dias e o meio mostra o intervalo
+    (`formatDayRangeBR`: "13 a 19 de dez"); com "Todos", cada dia junta os barbeiros (expediente de qualquer um, só
+    bloqueios da barbearia toda desenhados) e os blocos ficam em raias com o nome do barbeiro.
+  - Bloco (`grid-event.tsx`): faixa com "10:00–10:45" (branca = principal/combo, cinza = extra, cor da
+    forma de pagamento com o nome no finalizado), nome, WhatsApp e serviço; atalhos WhatsApp e Abrir/Ver
+    comanda (toque de 44 px pela área estendida); tocar no resto abre o painel (detalhes, Não veio,
+    Desfazer). Bloco estreito (container query) mostra só o início e o primeiro nome.
+  - Indisponível = `hachurado` com o motivo escrito (`unavailableBands`); linha do agora em `alerta`.
+  - Tocar num horário vazio (`emptySlotAt`) ou no botão + (celular, preso sobre o eixo das horas, some ao
+    rolar para baixo; no desktop, os botões da lateral via evento `agenda:acao`) abre o painel (`Sheet`,
+    `<dialog>` nativo): Novo agendamento (`createWalkIn` com horário: nome ou WhatsApp, serviço, horários
+    livres de `bookingSlotsOf`), Encaixe agora (só hoje, abre a comanda) e Bloquear (`openGapsOf`).
+  - Celular, no padrão do App Barber: faixa da semana com a lotação (setas andam uma semana; tocar no mês
+    abre a visão Mês) e fila de avatares ("Todos" primeiro; todos em círculo do tamanho da futura foto, o
+    escolhido com contorno e o nome em pílula). Desktop (≥ 1024 px): o topo preto ocupa a largura toda e,
+    embaixo dele, a grade e a lateral começam na mesma altura (mini calendário com a lotação + legenda, a
+    lista de barbeiros e as ações); a página marca `data-largura="ampla"` e o `AreaShell` libera até
+    1152 px (`lg:has-[[data-largura=ampla]]`).
+  - **Arrastar para remarcar** (`grid-drag.tsx`, @dnd-kit/core): celular = toque longo (~300 ms, tolerância
+    8 px; deslizar antes disso rola a grade normalmente), desktop = arrastar com o mouse (6 px), teclado =
+    espaço pega, setas mudam 15 min ou a coluna, espaço solta, Esc cancela (instruções e anúncios em
+    pt-BR). A coluna e o minuto de destino saem da posição real na tela (início do bloco + deslocamento,
+    `snapMinute` no passo de 15 min), então rolagem automática, toque e teclado dão o mesmo resultado.
+    Enquanto arrasta, a prévia no destino mostra a nova hora, ou fica vermelha com o motivo de `canMove`
+    (e não solta). Só arrasta o que `canDrag` deixa (marcado, sem comanda; o barbeiro só os próprios).
+    Mesmo barbeiro e mesmo dia: move direto; outro barbeiro ou outro dia: painel "Remarcar?". Depois,
+    aviso de 5 s com Desfazer e "Avisar no WhatsApp" (wa.me do cliente com `rescheduleMessage`; nada
+    automático). A prévia "Salvando…" fica no destino até a agenda voltar com os dados novos (a resposta
+    da action chega antes deles), para o bloco não piscar no lugar antigo. O clique que vem junto com o
+    soltar não abre o painel do bloco.
+  - Atualiza sozinha (`use-auto-refresh.ts`): `router.refresh()` a cada 30 s com a aba visível e ao
+    voltar o foco, pausado com painel aberto ou durante o arrasto/desfazer.
+- Agenda do dia por barbeiro ou "Todos": agendamentos, trechos livres (só de hoje em diante, a partir do
   próximo múltiplo de 15 min; trechos com menos de 15 min escondidos), bloqueios e o número do dia.
   CANCELLED some; NO_SHOW aparece, mas não conta. Qualquer barbeiro alterna entre os barbeiros.
 - Agendamento → **Abrir comanda** (Booking IN_PROGRESS; serviço simples ao preço do agendamento, combo vira
@@ -338,6 +376,14 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - **Clube**: trava a assinatura (FOR UPDATE), conta os cortes do ciclo sem a própria comanda, exige o dia
   dentro do ciclo e a mensalidade em dia; comanda com produto é recusada; desfazer devolve o corte.
 - **Bloqueio**: não sobrepõe agendamento SCHEDULED/IN_PROGRESS nem cai em dia passado.
+- **Remarcar (arrastar)**: `moveBookingByStaff` só move agendamento SCHEDULED sem comanda; o barbeiro move
+  só os próprios, o dono move todos (pode trocar de barbeiro e de dia). Revalida com `canMove` (expediente,
+  intervalo, dia fechado, bloqueio/folga, conflito, passo de 15 min, horário que já passou) e grava só se o
+  início ainda for o que a tela mostrava (`expectedStartsAt`), então toque duplo ou tela desatualizada não
+  movem duas vezes; a EXCLUDE é a garantia final. O Desfazer chama a mesma função com `undo` (pode voltar
+  a um horário que já começou). Devolve os dados do aviso (cliente, WhatsApp, barbeiro, nome da barbearia).
+- **Lotação** (`getDaysLoad`): por dia, soma os barbeiros mostrados; "lotado" usa o serviço mais curto do
+  catálogo ativo e, hoje, só o que falta do dia. Dia passado fica sem lotação (a tela o mostra esmaecido).
 - Comanda do app = `menu_service_id` ou `booking_id` preenchido (o `opened_at` foi preenchido no histórico
   pela migration, então não serve). As colunas antigas da visita (forma, taxa, líquido) continuam NOT NULL:
   aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
@@ -418,6 +464,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | alerta / alerta-fundo | #C1272D / #3A1416 | selo "Atrasado", erro |
 | poste-vermelho / poste-azul | #C1272D / #2B4C9B | listra do poste (`listra-poste`), com tinta |
 | pix, dinheiro, debito, credito (+ `-listra`), clube | fixas | formas de pagamento, sempre com o nome escrito |
+| lotacao-quase / -lotado | #47380F / #3A1416 | fundo do dia quase cheio (âmbar) e lotado (vermelho) no calendário da Agenda, sempre com o medidor de 3 partes e a legenda; "com vaga" fica no cartão neutro (verde já é Pix) e dia passado não tem lotação (esmaecido) |
 
 - O tema do shadcn é remapeado para os tokens (background = fundo, primary = acao, border = linha,
   input = campo, ring = tinta, raio 6 px, `color-scheme: dark`). Não há modo claro.
@@ -426,6 +473,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   No código os títulos continuam escritos com só a primeira letra maiúscula (o CSS deixa em caixa alta).
 - **Formas**: pílula nos botões (principal 56 px, `pillClass` 44 px), 14 px nos botões de serviço,
   6 px nos cartões, 12 px nos avisos, listas com divisória. Foco: anel de 3 px no azul do débito.
+- **Hachurado** (`hachurado`, linhas `linha` a 135° sobre `fundo`): horário indisponível na grade da Agenda
+  e dia fechado no calendário.
 - **Listra do poste** (vermelho, branco, azul, branco a 135°): `PoleStripe` embaixo do topo das telas
   de entrada e do cliente. A barra do poste das formas de pagamento (`PoleBar`) continua.
 - **Logo**: `BrandMark` (monograma "PH") até o arquivo chegar em `public/logo-ph.png`.
@@ -433,9 +482,10 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   PaymentBadge/PaymentButton (`payment-style.ts`), BigActionButton/BigActionLink, PillLink/pillClass,
   ServiceButton/ServiceLink, Notice (aviso, erro, neutro) e StatusBadge, ScreenTop/PoleStripe/
   SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
-  Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+  Toast (com duração e ação extra opcionais), MoneyField, Sheet (painel com `<dialog>` nativo) e Avatar
+  (inicial hoje; a foto entra no mesmo círculo). Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
 - **Navegação**: barra fixa embaixo em **todas as telas e larguras** (inclusive nos fluxos de agendar
-  e de comanda), com o conteúdo numa coluna de até 672 px. Duas barras (`components/nav/`):
+  e de comanda), com o conteúdo numa coluna de até 672 px (a Agenda usa até 1152 px no desktop). Duas barras (`components/nav/`):
   - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
   - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
     classificar fica no Mais).
@@ -459,6 +509,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | `getDb()` criado no primeiro uso | O `next build` funciona sem `DATABASE_URL`. |
 | RLS em todas as tabelas, com policies por papel (5.1) | O Supabase expõe o schema `public` pela Data API para a chave publishable; o Prisma conecta como dono e não é afetado. A autorização do app fica no servidor; as policies são a segunda barreira. |
 | Sobreposição de agendamento impedida no banco (EXCLUDE com btree_gist) | Dois clientes agendando o mesmo horário ao mesmo tempo: o segundo é recusado pelo Postgres, sem depender de lock no código. |
+| Arrastar com @dnd-kit/core (MIT, ~12 kB) e a grade feita aqui | Toque longo sem brigar com a rolagem, arrastar entre colunas, teclado e anúncios prontos; o visual fica nos tokens. FullCalendar cobra a visão por barbeiro (resource) e o react-big-calendar arrasta com a API de arrastar do HTML, que não funciona com toque. |
 | Pagamentos da comanda numa tabela própria, com backfill | Uma comanda pode ser paga em 2 formas. As visitas antigas ganharam 1 pagamento cada; os relatórios leem dos pagamentos. As colunas antigas continuam até a fase 4 (transição sem quebrar os fluxos atuais). |
 | Cortes usados do clube contados, não guardados | Um contador gravado divergiria ao desfazer comanda; a contagem das comandas de clube no ciclo nunca diverge. |
 | Agendamento sem conta por chave no aparelho | O banco guarda só o hash; o cookie httpOnly guarda as chaves. Quem não tem conta vê e muda só os horários daquele aparelho, sem senha e sem cadastro. |
@@ -474,8 +525,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 |---|---|---|
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
 | `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker (ou usa o de `TEST_DB_URL`, no CI), cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
-| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
-| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, dinheiro da gaveta), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado; a exportação .xlsx baixa um arquivo válido; /privacidade, /termos e os links no Entrar | temporário, local |
+| `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto; a Agenda nas 4 visões, com "Todos", em hoje ou na terça quando hoje é segunda) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
+| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, dinheiro da gaveta), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado; a exportação .xlsx baixa um arquivo válido; /privacidade, /termos e os links no Entrar; **Agenda em grade** (amanhã, também aberto o dia todo nesse banco): tocar num horário vazio → Novo agendamento → bloco aparece; arrastar com o mouse no mesmo barbeiro move direto, com "Avisar no WhatsApp" (wa.me e mensagem) e Desfazer; soltar em cima de outro cliente mostra o motivo e não move; outro barbeiro pede confirmação; toque longo + arrastar no celular (eventos de toque pelo CDP) move; deslizar sem segurar rola a grade. `E2E_DEBUG_DIR=/pasta` salva um print de cada página quando algo falha | temporário, local |
 
 - **CI** (`.github/workflows/ci.yml`, todo PR e push na main): job "Typecheck, lint, testes e build" com
   Postgres 17 de serviço: `pnpm install --frozen-lockfile`, typecheck, lint, `pnpm test`, `pnpm test:db`

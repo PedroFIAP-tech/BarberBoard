@@ -8,6 +8,9 @@ import type { PaymentMethodValue } from "./payments";
 
 export type BookingStatusValue = "SCHEDULED" | "IN_PROGRESS" | "DONE" | "NO_SHOW" | "CANCELLED";
 
+/** Categoria do serviço (catálogo): na grade, principal e combo têm faixa branca; extra, cinza. */
+export type ServiceCategoryValue = "MAIN" | "EXTRA" | "COMBO";
+
 /** Comanda ligada a uma linha da agenda. */
 export type AgendaComanda = {
   id: string;
@@ -31,6 +34,12 @@ export type AgendaBookingInput = {
   durationMin: number;
   priceCents: number;
   comanda: AgendaComanda | null;
+  /** Categoria do serviço agendado (grade). */
+  serviceCategory?: ServiceCategoryValue;
+  /** WhatsApp do cliente em E.164 (atalho no bloco e "Avisar no WhatsApp"). */
+  customerWhatsapp?: string | null;
+  /** Início em ISO: o remarcar só grava se ainda for este (tela desatualizada não move). */
+  startsAtIso?: string;
 };
 
 /** Encaixe sem agendamento: só a comanda. */
@@ -40,6 +49,9 @@ export type AgendaWalkInInput = {
   customerName: string | null;
   serviceName: string | null;
   comanda: AgendaComanda;
+  /** Fim estimado (início + duração do serviço), para a altura do bloco na grade. */
+  endMin?: number;
+  serviceCategory?: ServiceCategoryValue;
 };
 
 export type AgendaBlockInput = {
