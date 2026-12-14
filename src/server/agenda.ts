@@ -124,6 +124,7 @@ async function loadAgendaDays(db: PrismaClient, input: { dayKeys: string[]; barb
           comanda: b.comanda ? comandaOf(b.comanda) : null,
           serviceCategory: b.service.category,
           customerWhatsapp: b.customer.whatsapp,
+          startsAtIso: b.startsAt.toISOString(),
         })),
       walkIns: walkIns
         .filter((w) => inDay(w.performedAt))

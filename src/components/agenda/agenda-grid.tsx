@@ -4,11 +4,15 @@
 // em cima; uma coluna por barbeiro (Dia) ou por dia (Semana). "Todos" no Dia: colunas de largura
 // mínima com rolagem lateral (nunca espremidas). Indisponível = hachurado com o motivo escrito; linha
 // do agora em vermelho. Tocar num horário vazio abre o painel (Novo agendamento · Encaixe agora ·
-// Bloquear) com barbeiro e hora preenchidos; o botão + faz o mesmo sem hora. Atualiza sozinha.
+// Bloquear) com barbeiro e hora preenchidos; o botão + faz o mesmo sem hora. Arrastar remarca
+// (grid-drag.tsx): mesmo barbeiro e dia move direto; trocar de barbeiro ou de dia pede confirmação;
+// depois, aviso com Desfazer (5 s) e "Avisar no WhatsApp". Atualiza sozinha.
 
+import { DndContext } from "@dnd-kit/core";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { moveBookingAction } from "@/app/b/agenda/actions";
 import { BigActionButton, BigActionLink, pillClass } from "@/components/ui-barber/buttons";
 import { Avatar } from "@/components/ui-barber/avatar";
 import { MoneyValue } from "@/components/ui-barber/money-value";
@@ -16,11 +20,13 @@ import { Sheet } from "@/components/ui-barber/sheet";
 import { Toast } from "@/components/ui-barber/toast";
 import type { DayMoment } from "@/domain/agenda-day";
 import { buildGridColumn, emptySlotAt, nowLineMin, type GridColumn, type GridColumnInput, type GridEvent, type UnavailableBand } from "@/domain/agenda-grid";
+import { firstName, needsConfirmation, rescheduleMessage, whenLabel } from "@/domain/agenda-move";
 import { fromMinutes, type MinuteRange } from "@/domain/availability";
 import { waMeLink } from "@/domain/phone";
 import { formatDayShortBR } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { AgendaService } from "@/server/agenda";
+import { ANNOUNCEMENTS, blockDrag, DraggableEventBlock, DragGhost, SCREEN_READER_INSTRUCTIONS, useGridDrag, type PendingMove } from "./grid-drag";
 import { EventBlock, eventName, eventService, eventStatus, eventWhatsapp } from "./grid-event";
 import { BlockForm, NewBookingForm, WalkInNowForm, type QuickFormProps } from "./quick-forms";
 import { BookingActions, RemoveBlock, UndoNoShow } from "./row-actions";
@@ -55,7 +61,11 @@ export type GridActor = { role: "BARBER" | "OWNER"; barberId: string | null };
 type ColumnView = GridColumnProp & { grid: GridColumn };
 
 type SlotPanel = { kind: "vazio" | AgendaActionKind; dayKey: string; barberId: string | null; startMin: number | null };
-type Panel = SlotPanel | { kind: "evento"; event: GridEvent; column: ColumnView } | { kind: "faixa"; band: UnavailableBand; column: ColumnView };
+type Panel =
+  | SlotPanel
+  | { kind: "evento"; event: GridEvent; column: ColumnView; draggable: boolean }
+  | { kind: "faixa"; band: UnavailableBand; column: ColumnView }
+  | { kind: "confirmar"; move: PendingMove };
 
 type ToastState = { message: string; whatsappHref?: string | null; undo?: () => Promise<void> } | null;
 
@@ -67,6 +77,7 @@ export function AgendaGrid({
   columns,
   window: win,
   todayKey,
+  actor,
   barbers,
   services,
   defaultBarberId,
@@ -86,7 +97,13 @@ export function AgendaGrid({
   const [toast, setToast] = useState<ToastState>(null);
   const [undoing, setUndoing] = useState(false);
   const [fabHidden, setFabHidden] = useState(false);
-  useAutoRefresh(panel !== null || undoing);
+  /**
+   * Remarcação sendo gravada: a prévia fica no destino (e o bloco antigo apagado) até a agenda voltar
+   * com os dados novos; a resposta da action chega um pouco antes deles. Vale enquanto `columns` for o
+   * mesmo de quando soltou.
+   */
+  const [savingState, setSaving] = useState<{ move: PendingMove; columns: GridColumnProp[] } | null>(null);
+  const saving = savingState && savingState.columns === columns ? savingState.move : null;
 
   const views: ColumnView[] = useMemo(() => columns.map((c) => ({ ...c, grid: buildGridColumn(c.display, win) })), [columns, win]);
   const names = useMemo(() => Object.fromEntries(barbers.map((b) => [b.id, b.name])), [barbers]);
@@ -156,6 +173,60 @@ export function AgendaGrid({
     setPanel({ kind: "vazio", dayKey: col.dayKey, barberId: col.barberId, startMin });
   }
 
+  const commit = useCallback(
+    async (move: PendingMove) => {
+      setPanel(null);
+      setSaving({ move, columns });
+      const { data, to } = move;
+      const r = await moveBookingAction({
+        bookingId: data.row.id,
+        barberId: to.barberId,
+        dayKey: to.dayKey,
+        startMin: to.startMin,
+        expectedStartsAt: data.row.startsAtIso ?? "",
+        undo: false,
+      });
+      if (!r.ok) {
+        setSaving(null);
+        setToast({ message: r.error });
+        return;
+      }
+      const m = r.moved;
+      const otherBarber = m.from.barberId !== m.to.barberId;
+      const text = rescheduleMessage({ customerName: m.customerName, shopName: m.shopName, barberName: m.barberName, dayKey: m.to.dayKey, startMin: m.to.startMin, todayKey });
+      setToast({
+        message: `Remarcado: ${firstName(m.customerName)}, ${whenLabel(m.to.dayKey, m.to.startMin, todayKey)}${otherBarber ? ` com ${m.barberName}` : ""}`,
+        whatsappHref: m.customerWhatsapp ? waMeLink(m.customerWhatsapp, text) : null,
+        undo: async () => {
+          const back = await moveBookingAction({
+            bookingId: m.bookingId,
+            barberId: m.from.barberId,
+            dayKey: m.from.dayKey,
+            startMin: m.from.startMin,
+            expectedStartsAt: m.to.startsAt,
+            undo: true,
+          });
+          setToast({ message: back.ok ? `Voltou para ${whenLabel(m.from.dayKey, m.from.startMin, todayKey)}` : back.error });
+        },
+      });
+    },
+    [todayKey, columns],
+  );
+
+  const { drag, sensors, handlers, guardClick } = useGridDrag({
+    columns,
+    windowStart: win.start,
+    pxPerMin: PX_PER_MIN,
+    actor,
+    onDrop: (move) => {
+      const from = { barberId: move.data.row.barberId, dayKey: move.data.dayKey };
+      if (needsConfirmation(from, move.to)) setPanel({ kind: "confirmar", move });
+      else void commit(move);
+    },
+    onInvalid: (reason) => setToast({ message: `Não dá para soltar aí: ${reason}` }),
+  });
+  useAutoRefresh(panel !== null || undoing || drag !== null || saving !== null);
+
   const close = useCallback(() => setPanel(null), []);
   const done = useCallback((message: string) => {
     setPanel(null);
@@ -164,101 +235,139 @@ export function AgendaGrid({
 
   return (
     <>
-      <div
-        ref={scroller}
-        data-agenda-grade
-        className="relative isolate h-[calc(100dvh-var(--bottom-nav-h)-1rem)] min-h-96 overflow-auto overscroll-x-contain rounded-md border border-linha bg-fundo"
-      >
-        <div className="flex min-w-full">
-          {/* Eixo das horas: preso à esquerda. O botão + fica sobre ele (nunca cobre um bloco). */}
-          <div className="sticky left-0 z-30 w-14 shrink-0 border-r border-linha bg-fundo">
-            <div className="sticky top-0 z-10 h-14 border-b border-linha bg-fundo" />
-            <div className="relative" style={{ height }}>
-              {hours.map((m) => (
-                <span key={m} className={cn("absolute right-2 text-xs text-tinta-2 tabular-nums", m === win.start ? "translate-y-0.5" : "-translate-y-1/2")} style={{ top: (m - win.start) * PX_PER_MIN }}>
-                  {m < win.end ? fromMinutes(m) : ""}
-                </span>
-              ))}
+      <DndContext sensors={sensors} {...handlers} accessibility={{ announcements: ANNOUNCEMENTS, screenReaderInstructions: { draggable: SCREEN_READER_INSTRUCTIONS } }}>
+        <div
+          ref={scroller}
+          data-agenda-grade
+          data-inicio={win.start}
+          className="relative isolate h-[calc(100dvh-var(--bottom-nav-h)-1rem)] min-h-96 overflow-auto overscroll-x-contain rounded-md border border-linha bg-fundo"
+        >
+          <div className="flex min-w-full">
+            {/* Eixo das horas: preso à esquerda. O botão + fica sobre ele (nunca cobre um bloco). */}
+            <div className="sticky left-0 z-30 w-14 shrink-0 border-r border-linha bg-fundo">
+              <div className="sticky top-0 z-10 h-14 border-b border-linha bg-fundo" />
+              <div className="relative" style={{ height }}>
+                {hours.map((m) => (
+                  <span key={m} className={cn("absolute right-2 text-xs text-tinta-2 tabular-nums", m === win.start ? "translate-y-0.5" : "-translate-y-1/2")} style={{ top: (m - win.start) * PX_PER_MIN }}>
+                    {m < win.end ? fromMinutes(m) : ""}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
 
-          {views.map((col) => {
-            const now = nowLineMin(col.moment, win);
-            return (
-              <section
-                key={col.key}
-                aria-label={col.title}
-                className={cn("min-w-0 flex-1 basis-0 border-r border-linha last:border-r-0", view === "dia" ? (columns.length > 1 ? "min-w-36" : "") : col.barberId === null ? "min-w-44" : "min-w-26", SHOW_CLASS[col.show ?? "sempre"])}
-              >
-                <header className="sticky top-0 z-20 flex h-14 items-center justify-center gap-2 border-b border-linha bg-fundo px-2">
-                  {view === "dia" && col.barberId ? <Avatar name={names[col.barberId]} size="sm" /> : null}
-                  {col.href ? (
-                    <Link href={col.href} className={cn("flex min-h-11 items-center truncate rounded-md px-1 font-semibold first-letter:uppercase", col.moment.kind === "today" && "underline underline-offset-4")}>
-                      {col.title}
-                    </Link>
-                  ) : (
-                    <span className="truncate font-semibold">{col.title}</span>
-                  )}
-                </header>
-
-                <div className="relative cursor-pointer" style={{ height }} onClick={(e) => onColumnClick(e, col)} data-coluna={col.key}>
-                  {hours.map((m) => (
-                    <span key={m} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-linha" style={{ top: (m - win.start) * PX_PER_MIN }} />
-                  ))}
-
-                  {col.grid.unavailable.map((band) => {
-                    const top = (band.startMin - win.start) * PX_PER_MIN;
-                    const h = (band.endMin - band.startMin) * PX_PER_MIN;
-                    const label = (
-                      <span className="sticky top-16 m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded bg-fundo/90 px-1.5 py-0.5 text-xs text-tinta-2">{band.label}</span>
-                    );
-                    return band.blockId && col.moment.kind !== "past" ? (
-                      <button
-                        key={`${band.kind}-${band.startMin}`}
-                        type="button"
-                        onClick={() => setPanel({ kind: "faixa", band, column: col })}
-                        aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
-                        className="hachurado absolute inset-x-0 block overflow-hidden text-left"
-                        style={{ top, height: h }}
-                      >
-                        {h >= 24 && label}
-                      </button>
+            {views.map((col) => {
+              const now = nowLineMin(col.moment, win);
+              return (
+                <section
+                  key={col.key}
+                  aria-label={col.title}
+                  className={cn("min-w-0 flex-1 basis-0 border-r border-linha last:border-r-0", view === "dia" ? (columns.length > 1 ? "min-w-36" : "") : col.barberId === null ? "min-w-44" : "min-w-26", SHOW_CLASS[col.show ?? "sempre"])}
+                >
+                  <header className="sticky top-0 z-20 flex h-14 items-center justify-center gap-2 border-b border-linha bg-fundo px-2">
+                    {view === "dia" && col.barberId ? <Avatar name={names[col.barberId]} size="sm" /> : null}
+                    {col.href ? (
+                      <Link href={col.href} className={cn("flex min-h-11 items-center truncate rounded-md px-1 font-semibold first-letter:uppercase", col.moment.kind === "today" && "underline underline-offset-4")}>
+                        {col.title}
+                      </Link>
                     ) : (
-                      <div
-                        key={`${band.kind}-${band.startMin}`}
-                        role="note"
-                        aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
-                        className="hachurado pointer-events-none absolute inset-x-0 overflow-hidden"
-                        style={{ top, height: h }}
-                      >
-                        {h >= 24 && label}
+                      <span className="truncate font-semibold">{col.title}</span>
+                    )}
+                  </header>
+
+                  <div className="relative cursor-pointer" style={{ height }} onClick={(e) => onColumnClick(e, col)} data-coluna={col.key}>
+                    {hours.map((m) => (
+                      <span key={m} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-linha" style={{ top: (m - win.start) * PX_PER_MIN }} />
+                    ))}
+
+                    {col.grid.unavailable.map((band) => {
+                      const top = (band.startMin - win.start) * PX_PER_MIN;
+                      const h = (band.endMin - band.startMin) * PX_PER_MIN;
+                      const label = (
+                        <span className="sticky top-16 m-1 inline-block max-w-[calc(100%-0.5rem)] truncate rounded bg-fundo/90 px-1.5 py-0.5 text-xs text-tinta-2">{band.label}</span>
+                      );
+                      return band.blockId && col.moment.kind !== "past" ? (
+                        <button
+                          key={`${band.kind}-${band.startMin}`}
+                          type="button"
+                          onClick={() => setPanel({ kind: "faixa", band, column: col })}
+                          aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
+                          className="hachurado absolute inset-x-0 block overflow-hidden text-left"
+                          style={{ top, height: h }}
+                        >
+                          {h >= 24 && label}
+                        </button>
+                      ) : (
+                        <div
+                          key={`${band.kind}-${band.startMin}`}
+                          role="note"
+                          aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
+                          className="hachurado pointer-events-none absolute inset-x-0 overflow-hidden"
+                          style={{ top, height: h }}
+                        >
+                          {h >= 24 && label}
+                        </div>
+                      );
+                    })}
+
+                    {col.grid.events.map((event) => {
+                      const { row } = event;
+                      const common = {
+                        event,
+                        windowStart: win.start,
+                        pxPerMin: PX_PER_MIN,
+                        moment: col.moment,
+                        barberName: col.barberId === null ? (names[row.barberId] ?? null) : null,
+                      };
+                      if (row.type === "booking" && row.startsAtIso && blockDrag(row, actor).ok) {
+                        return (
+                          <DraggableEventBlock
+                            key={`booking-${row.id}`}
+                            {...common}
+                            className={saving?.data.row.id === row.id ? "opacity-40" : undefined}
+                            onOpen={guardClick(() => setPanel({ kind: "evento", event, column: col, draggable: true }))}
+                            data={{ row, dayKey: col.dayKey, startMin: event.startMin, durationMin: row.durationMin }}
+                          />
+                        );
+                      }
+                      return (
+                        <EventBlock
+                          key={`${row.type}-${row.type === "booking" ? row.id : row.comanda.id}`}
+                          {...common}
+                          onOpen={() => setPanel({ kind: "evento", event, column: col, draggable: false })}
+                        />
+                      );
+                    })}
+
+                    {drag?.target?.columnKey === col.key && (
+                      <DragGhost
+                        target={drag.target}
+                        durationMin={drag.data.durationMin}
+                        check={drag.check}
+                        windowStart={win.start}
+                        pxPerMin={PX_PER_MIN}
+                        name={drag.data.row.customerName}
+                      />
+                    )}
+                    {saving?.to.columnKey === col.key && (
+                      <DragGhost target={saving.to} durationMin={saving.data.durationMin} check={{ ok: true }} windowStart={win.start} pxPerMin={PX_PER_MIN} name={saving.data.row.customerName} saving />
+                    )}
+
+                    {now !== null && (
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-alerta" style={{ top: (now - win.start) * PX_PER_MIN }}>
+                        <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-alerta" />
                       </div>
-                    );
-                  })}
-
-                  {col.grid.events.map((event) => (
-                    <EventBlock
-                      key={`${event.row.type}-${event.row.type === "booking" ? event.row.id : event.row.comanda.id}`}
-                      event={event}
-                      windowStart={win.start}
-                      pxPerMin={PX_PER_MIN}
-                      moment={col.moment}
-                      barberName={col.barberId === null ? (names[event.row.barberId] ?? null) : null}
-                      onOpen={() => setPanel({ kind: "evento", event, column: col })}
-                    />
-                  ))}
-
-                  {now !== null && (
-                    <div aria-hidden className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-alerta" style={{ top: (now - win.start) * PX_PER_MIN }}>
-                      <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-alerta" />
-                    </div>
-                  )}
-                </div>
-              </section>
-            );
-          })}
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      </DndContext>
+
+      <p aria-live="assertive" className="sr-only">
+        {drag?.target ? (drag.check?.ok === false ? `Não dá: ${drag.check.reason}` : `${fromMinutes(drag.target.startMin)}${drag.target.barberId !== drag.data.row.barberId ? `, ${names[drag.target.barberId]}` : ""}`) : ""}
+      </p>
 
       <button
         type="button"
@@ -285,6 +394,7 @@ export function AgendaGrid({
         barbersOn={barbersOn}
         inputs={inputs}
         allBarbers={barbers}
+        commit={commit}
       />
 
       <Toast
@@ -325,6 +435,7 @@ function PanelSheet({
   barbersOn,
   inputs,
   allBarbers,
+  commit,
 }: {
   panel: Panel | null;
   setPanel: (p: Panel | null) => void;
@@ -338,8 +449,33 @@ function PanelSheet({
   barbersOn: (dayKey: string) => { id: string; name: string }[];
   inputs: Map<string, GridColumnInput>;
   allBarbers: { id: string; name: string }[];
+  commit: (move: PendingMove) => void;
 }) {
   if (!panel) return null;
+
+  if (panel.kind === "confirmar") {
+    const { data, to } = panel.move;
+    const fromText = `${capitalize(formatDayShortBR(data.dayKey))}, ${fromMinutes(data.startMin)} com ${names[data.row.barberId]}`;
+    const toText = `${capitalize(formatDayShortBR(to.dayKey))}, ${fromMinutes(to.startMin)} com ${names[to.barberId]}`;
+    return (
+      <Sheet open onClose={close} title="Remarcar?">
+        <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+          <dt className="text-tinta-2">Cliente</dt>
+          <dd>{data.row.customerName}</dd>
+          <dt className="text-tinta-2">De</dt>
+          <dd>{fromText}</dd>
+          <dt className="text-tinta-2">Para</dt>
+          <dd className="font-semibold">{toText}</dd>
+        </dl>
+        <div className="space-y-2">
+          <BigActionButton onClick={() => commit(panel.move)}>Remarcar</BigActionButton>
+          <BigActionButton tone="contorno" onClick={close}>
+            Cancelar
+          </BigActionButton>
+        </div>
+      </Sheet>
+    );
+  }
 
   if (panel.kind === "evento") return <EventSheet panel={panel} close={close} names={names} />;
   if (panel.kind === "faixa") {
@@ -420,8 +556,8 @@ function PanelSheet({
   );
 }
 
-function EventSheet({ panel, close, names }: { panel: { event: GridEvent; column: ColumnView }; close: () => void; names: Record<string, string> }) {
-  const { event, column } = panel;
+function EventSheet({ panel, close, names }: { panel: { event: GridEvent; column: ColumnView; draggable: boolean }; close: () => void; names: Record<string, string> }) {
+  const { event, column, draggable } = panel;
   const { row } = event;
   const name = eventName(row);
   const phone = eventWhatsapp(row);
@@ -457,7 +593,7 @@ function EventSheet({ panel, close, names }: { panel: { event: GridEvent; column
         {row.comanda && <BigActionLink href={`/b/comanda/${row.comanda.id}`}>Ver comanda</BigActionLink>}
         {scheduled && column.moment.kind !== "future" && row.type === "booking" && <BookingActions bookingId={row.id} primary canNoShow />}
         {row.type === "booking" && row.status === "NO_SHOW" && column.moment.kind !== "future" && <UndoNoShow bookingId={row.id} />}
-        {scheduled && <p className="text-sm text-tinta-2">Para remarcar, segure o bloco e arraste para outro horário.</p>}
+        {draggable && <p className="text-sm text-tinta-2">Para remarcar, segure o bloco e arraste para outro horário (no computador, arraste com o mouse).</p>}
       </div>
     </Sheet>
   );

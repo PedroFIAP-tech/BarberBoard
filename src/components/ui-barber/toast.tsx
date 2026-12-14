@@ -35,8 +35,8 @@ export function Toast({
       className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.75rem)] z-30 flex justify-center px-4 lg:left-60"
     >
       {message && (
-        <div data-surface="topo" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-contorno bg-cartao-alto py-2 pr-2 pl-4 text-tinta">
-          <p className="min-w-0 flex-1 text-base">{message}</p>
+        <div data-surface="topo" className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-contorno bg-cartao-alto py-2 pr-2 pl-4 text-tinta">
+          <p className="min-w-48 flex-1 text-base">{message}</p>
           {children}
           {onUndo && (
             <button

@@ -61,6 +61,7 @@ esquecido inflaria o faturamento).
 | TypeScript | 5 | |
 | Tailwind CSS | 4 | shadcn/ui (estilo base-nova, `@base-ui/react`) |
 | zod | 4 | validação das Server Actions |
+| @dnd-kit/core | 6 | arrastar para remarcar na Agenda (toque longo, mouse e teclado) |
 | date-fns / @date-fns/tz | 4 / 1 | fuso `America/Sao_Paulo` |
 | fflate / fast-xml-parser | 0.8.3 / 5.12.1 (fixados) | leitor .xlsx próprio |
 | exceljs | 4.4 | só gera o .xlsx da exportação; `uuid` e `unzipper` dele forçados para versões corrigidas em `pnpm-workspace.yaml` (`overrides`) |
@@ -343,6 +344,18 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
     abre a visão Mês) e fila de avatares ("Todos" primeiro). Desktop (≥ 1024 px): lateral com o mini
     calendário colorido pela lotação + legenda, a lista de barbeiros e as ações; a página marca
     `data-largura="ampla"` e o `AreaShell` libera até 1152 px (`lg:has-[[data-largura=ampla]]`).
+  - **Arrastar para remarcar** (`grid-drag.tsx`, @dnd-kit/core): celular = toque longo (~300 ms, tolerância
+    8 px; deslizar antes disso rola a grade normalmente), desktop = arrastar com o mouse (6 px), teclado =
+    espaço pega, setas mudam 15 min ou a coluna, espaço solta, Esc cancela (instruções e anúncios em
+    pt-BR). A coluna e o minuto de destino saem da posição real na tela (início do bloco + deslocamento,
+    `snapMinute` no passo de 15 min), então rolagem automática, toque e teclado dão o mesmo resultado.
+    Enquanto arrasta, a prévia no destino mostra a nova hora, ou fica vermelha com o motivo de `canMove`
+    (e não solta). Só arrasta o que `canDrag` deixa (marcado, sem comanda; o barbeiro só os próprios).
+    Mesmo barbeiro e mesmo dia: move direto; outro barbeiro ou outro dia: painel "Remarcar?". Depois,
+    aviso de 5 s com Desfazer e "Avisar no WhatsApp" (wa.me do cliente com `rescheduleMessage`; nada
+    automático). A prévia "Salvando…" fica no destino até a agenda voltar com os dados novos (a resposta
+    da action chega antes deles), para o bloco não piscar no lugar antigo. O clique que vem junto com o
+    soltar não abre o painel do bloco.
   - Atualiza sozinha (`use-auto-refresh.ts`): `router.refresh()` a cada 30 s com a aba visível e ao
     voltar o foco, pausado com painel aberto ou durante o arrasto/desfazer.
 - Agenda do dia por barbeiro ou "Todos": agendamentos, trechos livres (só de hoje em diante, a partir do
@@ -493,6 +506,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | `getDb()` criado no primeiro uso | O `next build` funciona sem `DATABASE_URL`. |
 | RLS em todas as tabelas, com policies por papel (5.1) | O Supabase expõe o schema `public` pela Data API para a chave publishable; o Prisma conecta como dono e não é afetado. A autorização do app fica no servidor; as policies são a segunda barreira. |
 | Sobreposição de agendamento impedida no banco (EXCLUDE com btree_gist) | Dois clientes agendando o mesmo horário ao mesmo tempo: o segundo é recusado pelo Postgres, sem depender de lock no código. |
+| Arrastar com @dnd-kit/core (MIT, ~12 kB) e a grade feita aqui | Toque longo sem brigar com a rolagem, arrastar entre colunas, teclado e anúncios prontos; o visual fica nos tokens. FullCalendar cobra a visão por barbeiro (resource) e o react-big-calendar arrasta com a API de arrastar do HTML, que não funciona com toque. |
 | Pagamentos da comanda numa tabela própria, com backfill | Uma comanda pode ser paga em 2 formas. As visitas antigas ganharam 1 pagamento cada; os relatórios leem dos pagamentos. As colunas antigas continuam até a fase 4 (transição sem quebrar os fluxos atuais). |
 | Cortes usados do clube contados, não guardados | Um contador gravado divergiria ao desfazer comanda; a contagem das comandas de clube no ciclo nunca diverge. |
 | Agendamento sem conta por chave no aparelho | O banco guarda só o hash; o cookie httpOnly guarda as chaves. Quem não tem conta vê e muda só os horários daquele aparelho, sem senha e sem cadastro. |

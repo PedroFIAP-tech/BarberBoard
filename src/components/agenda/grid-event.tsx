@@ -81,7 +81,7 @@ export function EventBlock({
   /** Nome do barbeiro quando a coluna mistura barbeiros (Semana, Todos). */
   barberName: string | null;
   onOpen: () => void;
-  /** Props do arrastar (etapa do remarcar), aplicadas no bloco. */
+  /** Alça do arrastar (ref, eventos e atributos do dnd-kit), aplicada no botão do bloco. */
   dragHandle?: Record<string, unknown>;
   style?: CSSProperties;
   className?: string;
@@ -110,13 +110,13 @@ export function EventBlock({
         width: `calc(${100 / event.lanes}% - 4px)`,
         ...style,
       }}
-      {...dragHandle}
     >
       <button
         type="button"
+        {...dragHandle}
         onClick={onOpen}
         aria-label={`${time}, ${name}, ${service}${barberName ? `, ${barberName}` : ""}${status ? `, ${status}` : ""}`}
-        className="absolute inset-0 rounded-md"
+        className="absolute inset-0 touch-manipulation rounded-md"
       />
       <div
         className={cn(

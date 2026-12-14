@@ -38,6 +38,8 @@ export type AgendaBookingInput = {
   serviceCategory?: ServiceCategoryValue;
   /** WhatsApp do cliente em E.164 (atalho no bloco e "Avisar no WhatsApp"). */
   customerWhatsapp?: string | null;
+  /** Início em ISO: o remarcar só grava se ainda for este (tela desatualizada não move). */
+  startsAtIso?: string;
 };
 
 /** Encaixe sem agendamento: só a comanda. */
