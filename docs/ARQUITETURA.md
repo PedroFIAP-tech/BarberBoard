@@ -52,7 +52,7 @@ esquecido inflaria o faturamento).
 
 | Item | Versão | Observação |
 |---|---|---|
-| Node.js | 24 | |
+| Node.js | 24 | o mesmo no CI e nos workflows |
 | pnpm | 12.16.1 | `packageManager` no package.json; scripts de build liberados em `pnpm-workspace.yaml` |
 | Next.js | 16.4.6 | App Router, `cacheComponents` e `partialPrefetching` ligados |
 | React | 19.3.0 | |
@@ -62,7 +62,8 @@ esquecido inflaria o faturamento).
 | Tailwind CSS | 4 | shadcn/ui (estilo base-nova, `@base-ui/react`) |
 | zod | 4 | validação das Server Actions |
 | date-fns / @date-fns/tz | 4 / 1 | fuso `America/Sao_Paulo` |
-| fflate / fast-xml-parser | 0.8.3 / 5.11.2 (fixados) | leitor .xlsx próprio |
+| fflate / fast-xml-parser | 0.8.3 / 5.12.1 (fixados) | leitor .xlsx próprio |
+| exceljs | 4.4 | só gera o .xlsx da exportação; `uuid` e `unzipper` dele forçados para versões corrigidas em `pnpm-workspace.yaml` (`overrides`) |
 | Recharts | 3 | gráficos do dashboard (Etapa 6) |
 | tsx | 4 | seed e test runner |
 | Playwright | 1.63.0 (fixado) | só `pnpm screenshots` (dev); fixado na versão do Chromium instalado |
@@ -77,9 +78,12 @@ apontou para uma versão de teste (8.0 RC), e o leitor .xlsx para não mudar de 
 prisma/              schema.prisma, migrations/, seed.ts
 prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
 next.config.ts       redirects dos endereços antigos para /b/*, limite de upload, origens do Codespace
-scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db
+scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db (no CI, o Postgres de serviço via TEST_DB_URL)
+scripts/supabase-mimic.sql  imitação mínima dos schemas auth e storage do Supabase (pnpm test:db e CI)
+scripts/setup-producao.ts, set-role.ts, cli-db.ts  pnpm setup:producao e pnpm set-role (ver docs/PRODUCAO.md)
+.github/workflows/   ci.yml (todo PR) e migrate-production.yml (migrations de produção, manual, com aprovação)
 scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
-docs/                ARQUITETURA.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
+docs/                ARQUITETURA.md, PRODUCAO.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
 src/
   app/               rotas e Server Actions: (cliente)/ = visão do cliente na raiz; b/ = visão do barbeiro
   components/        componentes de tela, por área: client/ (visão do cliente), closing/, classify/, import/, items/, launch/, nav/;
@@ -313,6 +317,10 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   Cloud) e Phone; Auth → URL Configuration: Site URL e Redirect URL `https://<app>/auth/callback`;
   Auth → Hooks → Send SMS: `https://<app>/api/auth/otp-hook` e o segredo em `SUPABASE_SMS_HOOK_SECRET` na
   Vercel. Sem `NEXT_PUBLIC_SUPABASE_URL/PUBLISHABLE_KEY`, os botões de login aparecem desligados.
+- `/privacidade` e `/termos` (públicas, com a barra do cliente): o que guardamos (nome, WhatsApp, e-mail,
+  horários e atendimentos), para quê, com quem (Supabase, Vercel, Google), cookies, prazo e como pedir
+  acesso ou exclusão (contato do ShopSettings). Link em `/entrar`, no Confirmar do agendamento e em
+  Barbearia → Detalhes (`components/client/legal.tsx`). O Google exige as duas para publicar o login.
 
 ### Agenda e Comanda (`/b/agenda?dia=&barbeiro=`, `/b/comanda/[id]`)
 - Agenda do dia por barbeiro ou "Os dois": agendamentos, trechos livres (só de hoje em diante, a partir do
@@ -465,10 +473,16 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | Comando | O que roda | Banco |
 |---|---|---|
 | `pnpm test` | `src/**/*.test.ts` com o test runner do Node (via tsx): domain, schemas, lib, importers (fixture .xlsx sintética e, se existir, contagens da exportação real), helpers de server e navegação | nenhum; os `*.db.test.ts` são pulados |
-| `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker, cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
+| `pnpm test:db` | `scripts/test-db.sh`: sobe Postgres 17 em Docker (ou usa o de `TEST_DB_URL`, no CI), cria uma imitação mínima dos schemas `auth` e `storage` do Supabase (para a migration passar pelo mesmo caminho), aplica as migrations, roda `src/**/*.db.test.ts` **um arquivo por vez** e descarta o container. `ecosystem.db.test.ts` testa as policies por papel (`SET LOCAL ROLE` + `request.jwt.claims`), a EXCLUDE da agenda, as CHECKs, a trigger de comissão e os pagamentos | temporário, local |
 | `pnpm screenshots` | `scripts/screenshots.sh`: Postgres em Docker + seed fictício, `pnpm build`, `next start` e Playwright: todas as telas da lista `ALL_SCREENS` (cliente e barbeiro, cada uma com o usuário fictício do DevAuth; o fluxo do Agendar é feito por cliques até o Pronto) em 390 e 1280 px em `/screenshots/` (gitignored); falha se alguma tela tiver rolagem horizontal em 360 px ou estiver sem a barra de baixo. `SHOTS_ONLY=a,b` limita a lista. Primeira vez: `pnpm exec playwright install --with-deps chromium` | temporário, local |
-| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, Deveria ter), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado | temporário, local |
+| `pnpm e2e` | O mesmo ambiente dos prints (`E2E=1`), abrindo o dia de hoje até 23:59 só nesse banco, e `scripts/e2e.mjs` no Chromium: cliente sem cadastro agenda → barbeiro abre a comanda na Agenda → + produto → Pix + Dinheiro → Caixa (entrou, Pix, Dinheiro, dinheiro da gaveta), Números (dia) e Metas (Unidade) sobem o mesmo total; assinante agenda → comanda no Clube ("Corte 1 de 2") → Caixa não muda, Números +1 visita de assinante, cliente vê +1 corte usado; a exportação .xlsx baixa um arquivo válido; /privacidade, /termos e os links no Entrar | temporário, local |
 
+- **CI** (`.github/workflows/ci.yml`, todo PR e push na main): job "Typecheck, lint, testes e build" com
+  Postgres 17 de serviço: `pnpm install --frozen-lockfile`, typecheck, lint, `pnpm test`, `pnpm test:db`
+  (`TEST_DB_URL` aponta para o serviço; a imitação do Supabase vem de `scripts/supabase-mimic.sql`) e build
+  sem nenhuma variável do Supabase. É o check obrigatório da main (docs/PRODUCAO.md).
+- `src/server/setup/setup.db.test.ts`: o setup de produção cria só o que falta e não muda o que existe; rodar
+  de novo não cria nada; o set-role só vale para quem já entrou e não liga dois perfis ao mesmo barbeiro.
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
   para o Supabase).
 - A Obs nunca é impressa nem comparada com dados reais nos testes.
@@ -488,11 +502,17 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | Testes | Postgres em Docker | criado e descartado a cada execução |
 | Dev | Supabase (projeto atual) | `pnpm dev` no Codespace; `DATABASE_URL` (pooler 6543) na app, `DIRECT_URL` (5432) no CLI |
 | Teste local (`pnpm demo`) | Postgres 17 em Docker (container `barberboard-demo-db`, mantido entre rodadas; `DEMO_RESET=1` refaz o seed fictício) | `scripts/demo.sh`: migrations, seed, build e `next start` na porta 3000 com o DevAuth ligado e as variáveis do Supabase vazias (nunca toca o Supabase). No Codespace, tenta deixar a porta 3000 pública e mostra o endereço. Com a porta pública, qualquer um com o link entra com os logins de teste: só dados fictícios |
-| Produção (futura) | Supabase separado (São Paulo) + Vercel (gru1) | criada na Etapa 8, com login (Etapa 7) obrigatório antes |
+| Preview | Supabase dev + Vercel (um deploy por PR) | nunca aponta para o banco de produção |
+| Produção | Supabase separado (São Paulo) + Vercel (gru1) | passo a passo, variáveis por escopo, migrations, rollback e falhas em [PRODUCAO.md](PRODUCAO.md) |
 
 Nunca rodar em produção:
 
 - `prisma/seed.ts` (apaga todos os dados; exige `SEED_ALLOW_RESET=true` **e** banco local: recusa
-  Supabase e qualquer outro host). Produção usará um bootstrap idempotente (Etapa 8).
-- `prisma migrate dev` (pode propor resetar o banco). Em produção, só `pnpm db:deploy`.
+  Supabase e qualquer outro host). Produção usa o `pnpm setup:producao` (`server/setup/production-setup.ts`):
+  planeja o que falta (barbeiros, catálogo, combos "a confirmar", regras de valor do histórico, plano do
+  clube, taxas zeradas, categorias de despesa, dados da barbearia, horários de exemplo), mostra e só grava
+  com a confirmação, numa transação que replaneja; nunca apaga nem altera o que existe. Os papéis vêm do
+  `pnpm set-role <email> <papel> [barbeiro]` (`server/setup/set-role.ts`), só para quem já entrou.
+- `prisma migrate dev` (pode propor resetar o banco). Em produção, só o workflow "Migrations de produção"
+  (`migrate status`, aprovação, `migrate deploy`).
 - `pnpm test:db` ou qualquer `TEST_DATABASE_URL` apontando para o Supabase.

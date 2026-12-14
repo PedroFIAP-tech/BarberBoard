@@ -4,3 +4,9 @@ allowBuilds:
   prisma: true
   sharp: false
   unrs-resolver: false
+
+# Correções de segurança em dependências do exceljs (pnpm audit). O exceljs só GERA o .xlsx da
+# exportação (archiver); o unzipper e o uuid vêm junto. Testes de exportação e importação cobrem.
+overrides:
+  exceljs>uuid: ">=11.1.1 <12"
+  exceljs>unzipper: ">=0.12.5 <0.13"

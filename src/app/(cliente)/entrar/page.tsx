@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/client/legal";
 import { BrandMark } from "@/components/ui-barber/brand";
 import { bigActionClass } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
@@ -136,6 +137,8 @@ async function Entrar({ searchParams }: { searchParams: PageProps<"/entrar">["se
           Entrar com Google
         </button>
       </form>
+
+      <LegalLinks lead="Ao entrar, você concorda com os termos de uso e a política de privacidade." />
 
       <div className="flex flex-col items-center">
         <Link href="/agendar" className="inline-flex min-h-11 items-center underline">

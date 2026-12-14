@@ -212,6 +212,8 @@ Detalhes de cada etapa em docs/PLANO-MVP.md. Andamento:
 - [x] Etapa 6: Dashboard (/dashboard): substituída pelos Números da fase 5 (/b/numeros)
 - [ ] Etapa 7: Login (obrigatório antes de produção)
 - [ ] Etapa 8: Produção (Supabase de produção, Vercel, PWA, backup)
+  - [x] Preparação (branch `producao`): CI, migrations por workflow com aprovação, `pnpm setup:producao`,
+    `pnpm set-role`, /privacidade e /termos, audit, docs/PRODUCAO.md
 
 ## Como quero que você trabalhe
 - Leia este arquivo e o docs/ARQUITETURA.md antes de começar

@@ -30,6 +30,8 @@ const ALL_SCREENS = [
   { name: "cliente-clube", path: "/clube", as: "cliente" },
   { name: "cliente-conta", path: "/conta", as: "cliente" },
   { name: "cliente-entrar", path: "/entrar" },
+  { name: "cliente-privacidade", path: "/privacidade" },
+  { name: "cliente-termos", path: "/termos" },
   { name: "barbeiro-agenda", path: "/b/agenda", as: "paulo" },
   { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
   { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },

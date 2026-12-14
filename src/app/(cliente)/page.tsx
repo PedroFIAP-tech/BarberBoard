@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { LegalLinks } from "@/components/client/legal";
 import { BarberAvatar, ServiceRow } from "@/components/client/parts";
 import { BrandMark } from "@/components/ui-barber/brand";
 import { PillLink, pillClass } from "@/components/ui-barber/buttons";
@@ -178,6 +179,7 @@ function Details({ shop }: { shop: ShopHome }) {
           ))}
         </ul>
       </section>
+      <LegalLinks />
     </>
   );
 }
