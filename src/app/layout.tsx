@@ -18,6 +18,8 @@ const barlowCondensed = Barlow_Condensed({
 export const metadata: Metadata = {
   title: "Barbearia PH",
   description: "Agende seu horário na Barbearia PH",
+  // "Adicionar à Tela de Início" do iPhone: nome fixo embaixo do ícone (o ícone é src/app/apple-icon.png).
+  appleWebApp: { title: "Barbearia PH" },
 };
 
 export const viewport: Viewport = {
