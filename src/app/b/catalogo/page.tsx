@@ -11,6 +11,7 @@ import { MoneyValue } from "@/components/ui-barber/money-value";
 import { StatusBadge } from "@/components/ui-barber/notice";
 import { ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
 import { TabsNav } from "@/components/ui-barber/segmented";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { formatBps, formatCentsForInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { getDb } from "@/lib/db";
@@ -129,7 +130,7 @@ function ServicesTab({ services, combos }: { services: ServiceRow[]; combos: Com
     { title: "Extra", items: services.filter((s) => s.category === "EXTRA") },
   ];
   return (
-    <div className="space-y-7">
+    <SectionColumns max={2}>
       <section aria-labelledby="servicos" className="space-y-2">
         <SectionTitle id="servicos" action={<NewItem label="+ Serviço"><ServiceForm /></NewItem>}>
           Serviços
@@ -200,7 +201,7 @@ function ServicesTab({ services, combos }: { services: ServiceRow[]; combos: Com
           Combo conta como principal + extra nos números: cada parte do combo entra no grupo dela. Preço dos combos a confirmar.
         </p>
       </section>
-    </div>
+    </SectionColumns>
   );
 }
 

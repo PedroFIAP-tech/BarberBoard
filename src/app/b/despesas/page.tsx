@@ -10,6 +10,7 @@ import { fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { StatusBadge } from "@/components/ui-barber/notice";
 import { BigStat, ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { PAYMENT_METHODS } from "@/domain/payments";
 import { formatDayShortBR, formatMonthLongBR, isValidMonthKey, monthKeyOf, shiftMonthKey, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
@@ -92,104 +93,106 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/b/despesas
 
       <BigActionLink href={`/b/despesas/nova?mes=${month}`}>Nova despesa</BigActionLink>
 
-      <section aria-labelledby="fixas" className="space-y-1.5">
-        <SectionTitle id="fixas" action={<span className="text-sm text-tinta-2">se repetem todo mês</span>}>
-          Fixas
-        </SectionTitle>
-        {data.recurring.length === 0 ? (
-          <p className="text-tinta-2">Nenhuma despesa fixa. Marque &quot;Repetir todo mês&quot; ao lançar o aluguel, a luz…</p>
-        ) : (
+      <SectionColumns>
+        <section aria-labelledby="fixas" className="space-y-1.5">
+          <SectionTitle id="fixas" action={<span className="text-sm text-tinta-2">se repetem todo mês</span>}>
+            Fixas
+          </SectionTitle>
+          {data.recurring.length === 0 ? (
+            <p className="text-tinta-2">Nenhuma despesa fixa. Marque &quot;Repetir todo mês&quot; ao lançar o aluguel, a luz…</p>
+          ) : (
+            <ul className="border-t border-linha">
+              {data.recurring.map((r) => (
+                <RecurringItem key={r.id} recurring={r} month={month} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="variaveis" className="space-y-1.5">
+          <SectionTitle id="variaveis" action={<span className="text-sm text-tinta-2">por categoria</span>}>
+            Variáveis
+          </SectionTitle>
           <ul className="border-t border-linha">
-            {data.recurring.map((r) => (
-              <RecurringItem key={r.id} recurring={r} month={month} />
+            {data.variableByCategory.map((c) => (
+              <li key={c.categoryId} className={rowClass}>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{c.name}</div>
+                  <div className="truncate text-sm text-tinta-2">{c.hint}</div>
+                </div>
+                <MoneyValue cents={c.totalCents} className="font-semibold" />
+              </li>
             ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="variaveis" className="space-y-1.5">
-        <SectionTitle id="variaveis" action={<span className="text-sm text-tinta-2">por categoria</span>}>
-          Variáveis
-        </SectionTitle>
-        <ul className="border-t border-linha">
-          {data.variableByCategory.map((c) => (
-            <li key={c.categoryId} className={rowClass}>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{c.name}</div>
-                <div className="truncate text-sm text-tinta-2">{c.hint}</div>
-              </div>
-              <MoneyValue cents={c.totalCents} className="font-semibold" />
-            </li>
-          ))}
-          {emptyCategories.map((c) => (
-            <li key={c.id} className={cn(rowClass, "text-tinta-2")}>
-              <div className="min-w-0 flex-1">
-                <div className="font-semibold">{c.name}</div>
-                <div className="text-sm">nenhuma este mês</div>
-              </div>
-              <MoneyValue cents={0} />
-            </li>
-          ))}
-        </ul>
-        <p className="pt-2 text-sm text-tinta-2">
-          O custo dos produtos vendidos não entra aqui: ele sai sozinho do preço de custo cadastrado no catálogo.
-        </p>
-      </section>
-
-      <section aria-labelledby="lancamentos" className="space-y-1.5">
-        <SectionTitle id="lancamentos">Lançamentos</SectionTitle>
-        {byDay.length === 0 ? (
-          <p className="text-tinta-2">Nenhuma despesa em {name}.</p>
-        ) : (
-          byDay.map(([dayKey, items]) => (
-            <div key={dayKey}>
-              <h3 className="pt-3 pb-1 text-sm font-semibold text-tinta-2 first-letter:uppercase">{formatDayShortBR(dayKey)}</h3>
-              <ul className="border-t border-linha">
-                {items.map((e) => (
-                  <li key={e.id}>
-                    <Link href={`/b/despesas/${e.id}`} className={cn(rowClass, "hover:bg-cartao")}>
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate font-semibold">{e.description ?? e.categoryName}</div>
-                        <div className="text-sm text-tinta-2">{expenseDetail(e)}</div>
-                      </div>
-                      {e.hasReceipt && <Paperclip aria-label="Tem comprovante" className="size-4 shrink-0 text-tinta-2" />}
-                      <MoneyValue cents={e.amountCents} className="font-semibold" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
-        )}
-      </section>
-
-      <details className="rounded-md border border-linha bg-cartao">
-        <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">Categorias de despesa</summary>
-        <div className="space-y-3 border-t border-linha px-4 py-3">
-          <ul className="divide-y divide-linha">
-            {data.categories.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 py-1.5">
-                <span className={cn(!c.active && "text-tinta-2")}>
-                  {c.name} {c.kind === "COMMISSION" && <span className="text-sm text-tinta-2">(exige barbeiro)</span>}{" "}
-                  {!c.active && <StatusBadge>desativada</StatusBadge>}
-                </span>
-                <form action={toggleCategoryAction.bind(null, c.id, !c.active, month)}>
-                  <button type="submit" className={pillClass("contorno")}>
-                    {c.active ? "Desativar" : "Reativar"}
-                  </button>
-                </form>
+            {emptyCategories.map((c) => (
+              <li key={c.id} className={cn(rowClass, "text-tinta-2")}>
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">{c.name}</div>
+                  <div className="text-sm">nenhuma este mês</div>
+                </div>
+                <MoneyValue cents={0} />
               </li>
             ))}
           </ul>
-          <form action={createCategoryAction} className="flex gap-2">
-            <input type="hidden" name="mes" value={month} />
-            <input name="name" required maxLength={40} placeholder="Nova categoria (ex.: Água)" aria-label="Nova categoria" className={fieldClass} />
-            <button type="submit" className={pillClass("contorno", "min-h-12")}>
-              Criar
-            </button>
-          </form>
-        </div>
-      </details>
+          <p className="pt-2 text-sm text-tinta-2">
+            O custo dos produtos vendidos não entra aqui: ele sai sozinho do preço de custo cadastrado no catálogo.
+          </p>
+        </section>
+
+        <section aria-labelledby="lancamentos" className="space-y-1.5">
+          <SectionTitle id="lancamentos">Lançamentos</SectionTitle>
+          {byDay.length === 0 ? (
+            <p className="text-tinta-2">Nenhuma despesa em {name}.</p>
+          ) : (
+            byDay.map(([dayKey, items]) => (
+              <div key={dayKey}>
+                <h3 className="pt-3 pb-1 text-sm font-semibold text-tinta-2 first-letter:uppercase">{formatDayShortBR(dayKey)}</h3>
+                <ul className="border-t border-linha">
+                  {items.map((e) => (
+                    <li key={e.id}>
+                      <Link href={`/b/despesas/${e.id}`} className={cn(rowClass, "hover:bg-cartao")}>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate font-semibold">{e.description ?? e.categoryName}</div>
+                          <div className="text-sm text-tinta-2">{expenseDetail(e)}</div>
+                        </div>
+                        {e.hasReceipt && <Paperclip aria-label="Tem comprovante" className="size-4 shrink-0 text-tinta-2" />}
+                        <MoneyValue cents={e.amountCents} className="font-semibold" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
+
+        <details className="rounded-md border border-linha bg-cartao">
+          <summary className="flex min-h-12 cursor-pointer items-center px-4 font-semibold">Categorias de despesa</summary>
+          <div className="space-y-3 border-t border-linha px-4 py-3">
+            <ul className="divide-y divide-linha">
+              {data.categories.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-3 py-1.5">
+                  <span className={cn(!c.active && "text-tinta-2")}>
+                    {c.name} {c.kind === "COMMISSION" && <span className="text-sm text-tinta-2">(exige barbeiro)</span>}{" "}
+                    {!c.active && <StatusBadge>desativada</StatusBadge>}
+                  </span>
+                  <form action={toggleCategoryAction.bind(null, c.id, !c.active, month)}>
+                    <button type="submit" className={pillClass("contorno")}>
+                      {c.active ? "Desativar" : "Reativar"}
+                    </button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+            <form action={createCategoryAction} className="flex gap-2">
+              <input type="hidden" name="mes" value={month} />
+              <input name="name" required maxLength={40} placeholder="Nova categoria (ex.: Água)" aria-label="Nova categoria" className={fieldClass} />
+              <button type="submit" className={pillClass("contorno", "min-h-12")}>
+                Criar
+              </button>
+            </form>
+          </div>
+        </details>
+      </SectionColumns>
     </div>
   );
 }

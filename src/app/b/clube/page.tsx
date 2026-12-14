@@ -11,6 +11,7 @@ import { fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { StatusBadge } from "@/components/ui-barber/notice";
 import { BigStat, ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { waMeLink } from "@/domain/phone";
 import { formatMonthLongBR, monthKeyOf, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
@@ -90,39 +91,41 @@ async function Club({ searchParams }: { searchParams: PageProps<"/b/clube">["sea
 
       <BigActionLink href="/b/clube/novo">Adicionar assinante</BigActionLink>
 
-      <section aria-labelledby="assinantes" className="space-y-2">
-        <SectionTitle id="assinantes" action={overdue > 0 ? <span className="text-sm text-tinta-2">{plural(overdue, "atrasado")}</span> : undefined}>
-          Assinantes
-        </SectionTitle>
-        <nav aria-label="Filtrar assinantes" className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => (
-            <Link key={f.key} href={f.key === "todos" ? "/b/clube" : `/b/clube?filtro=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className={chipClass(f.key === filter, "text-sm")}>
-              {f.label}
-            </Link>
-          ))}
-        </nav>
-        <ul className="border-t border-linha">
-          {shown.map((s, i) => (
-            <SubscriberItem key={s.id} subscriber={s} today={today} open={s.situation === "OVERDUE" && i === 0} />
-          ))}
-          {shown.length === 0 && <li className="border-b border-linha py-3 text-tinta-2">{subscribers.length === 0 ? "Ninguém assina ainda." : "Ninguém nesta situação."}</li>}
-        </ul>
-      </section>
+      <SectionColumns max={2}>
+        <section aria-labelledby="assinantes" className="space-y-2">
+          <SectionTitle id="assinantes" action={overdue > 0 ? <span className="text-sm text-tinta-2">{plural(overdue, "atrasado")}</span> : undefined}>
+            Assinantes
+          </SectionTitle>
+          <nav aria-label="Filtrar assinantes" className="flex flex-wrap gap-1.5">
+            {FILTERS.map((f) => (
+              <Link key={f.key} href={f.key === "todos" ? "/b/clube" : `/b/clube?filtro=${f.key}`} aria-current={f.key === filter ? "page" : undefined} className={chipClass(f.key === filter, "text-sm")}>
+                {f.label}
+              </Link>
+            ))}
+          </nav>
+          <ul className="border-t border-linha">
+            {shown.map((s, i) => (
+              <SubscriberItem key={s.id} subscriber={s} today={today} open={s.situation === "OVERDUE" && i === 0} />
+            ))}
+            {shown.length === 0 && <li className="border-b border-linha py-3 text-tinta-2">{subscribers.length === 0 ? "Ninguém assina ainda." : "Ninguém nesta situação."}</li>}
+          </ul>
+        </section>
 
-      <section aria-labelledby="planos" className="space-y-2">
-        <SectionTitle id="planos">Planos</SectionTitle>
-        <ul className="border-t border-linha">
-          {plans.map((p) => (
-            <PlanItem key={p.id} plan={p} />
-          ))}
-        </ul>
-        <details className="rounded-md border border-linha bg-cartao">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 font-semibold [&::-webkit-details-marker]:hidden">+ Novo plano</summary>
-          <div className="border-t border-linha p-4">
-            <PlanForm />
-          </div>
-        </details>
-      </section>
+        <section aria-labelledby="planos" className="space-y-2">
+          <SectionTitle id="planos">Planos</SectionTitle>
+          <ul className="border-t border-linha">
+            {plans.map((p) => (
+              <PlanItem key={p.id} plan={p} />
+            ))}
+          </ul>
+          <details className="rounded-md border border-linha bg-cartao">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center px-4 font-semibold [&::-webkit-details-marker]:hidden">+ Novo plano</summary>
+            <div className="border-t border-linha p-4">
+              <PlanForm />
+            </div>
+          </details>
+        </section>
+      </SectionColumns>
     </div>
   );
 }

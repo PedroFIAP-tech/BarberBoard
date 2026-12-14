@@ -499,6 +499,12 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
     presos sangram por ela) e `--agenda-scale`. No desktop do barbeiro: sem barra embaixo, menu de 15rem,
     conteúdo até 1440 px com margem de 32/48 px e a fonte da raiz em 18 px (tudo em rem fica 12,5% maior;
     por isso os tamanhos de letra são em rem, nunca em px). O celular continua igual.
+  - **Telas em grade no desktop** (só `lg:`; o celular continua numa coluna): `SectionColumns`
+    (`ui-barber/section-columns.tsx`) põe as seções de uma tela em mosaico de 2 colunas (3 a partir de
+    1280 px), cada seção inteira numa coluna (Números, Metas, Mais, Despesas, Clube, Horários, Importar,
+    Catálogo). O Caixa tem 2 colunas (de onde veio, barbeiros e clube | gaveta, taxas e a confirmar) e as
+    visitas do dia na largura toda; Lançar, Classificar e Clientes usam grade de 2 colunas. Formulário e
+    detalhe nunca esticam: `FORM_COLUMN` limita os filhos da tela (menos o topo preto) a 48rem.
   As barras:
   - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
   - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a

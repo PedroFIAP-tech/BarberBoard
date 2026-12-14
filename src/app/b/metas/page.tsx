@@ -5,6 +5,7 @@ import { Line, LineList, MonthNav, RecorteNav, hrefWith, reaisInt, signedReais }
 import { BigActionLink } from "@/components/ui-barber/buttons";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import type { GoalProgress } from "@/domain/goals";
 import { monthName } from "@/domain/periods";
 import { isValidMonthKey, shiftMonthKey, toDayKeyBR } from "@/lib/dates";
@@ -118,36 +119,38 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
         <>
           <PaceCard progress={p} finished={finished} subject={subject} />
 
-          <section aria-labelledby="tipos" className="space-y-2.5">
-            <SectionTitle id="tipos">Por tipo</SectionTitle>
-            <TypeTable scope={scope} />
-            <p className="text-sm text-tinta-2">“Por dia” já é a meta diária atualizada: o que falta dividido pelos dias que restam.</p>
-          </section>
+          <SectionColumns max={2}>
+            <section aria-labelledby="tipos" className="space-y-2.5">
+              <SectionTitle id="tipos">Por tipo</SectionTitle>
+              <TypeTable scope={scope} />
+              <p className="text-sm text-tinta-2">“Por dia” já é a meta diária atualizada: o que falta dividido pelos dias que restam.</p>
+            </section>
 
-          <section aria-labelledby="ritmo" className="space-y-2.5">
-            <SectionTitle id="ritmo">Ritmo por tipo</SectionTitle>
-            <PaceTable scope={scope} />
-          </section>
+            <section aria-labelledby="ritmo" className="space-y-2.5">
+              <SectionTitle id="ritmo">Ritmo por tipo</SectionTitle>
+              <PaceTable scope={scope} />
+            </section>
 
-          <section aria-labelledby="esperado" className="space-y-2.5">
-            <SectionTitle id="esperado">Esperado até hoje</SectionTitle>
-            <LineList>
-              <Line label="Meta diária no começo do mês" value={reaisInt(p.dailyTargetCents)} />
-              <Line label="Dias trabalhados" value={`${elapsedShown} de ${p.totalWorkDays}`} />
-              <Line label="Dias que faltam" value={p.remainingWorkDays} />
-              <Line label="Esperado até hoje" value={reaisInt(p.expectedToDateCents)} />
-              <Line label="Feito" value={reaisInt(p.doneCents)} />
-              <Line label="Diferença" strong value={signedReais(p.differenceCents)} />
-            </LineList>
-            <p className="text-sm text-tinta-2">
-              {scope.override !== null
-                ? `Dias de trabalho ajustados à mão: ${plural(scope.override, "dia")}.`
-                : scope.frozen
-                  ? `Mês fechado: ${plural(scope.workDays.total, "dia")} de trabalho, congelados no fechamento. Mudar os Horários não muda mais este mês.`
-                  : "Os dias trabalhados vêm da agenda (horários e folgas): nada de contar na mão."}
-              {scope.barberId === null && " Na Unidade, Serviço feito = avulso + recorrência do clube."}
-            </p>
-          </section>
+            <section aria-labelledby="esperado" className="space-y-2.5">
+              <SectionTitle id="esperado">Esperado até hoje</SectionTitle>
+              <LineList>
+                <Line label="Meta diária no começo do mês" value={reaisInt(p.dailyTargetCents)} />
+                <Line label="Dias trabalhados" value={`${elapsedShown} de ${p.totalWorkDays}`} />
+                <Line label="Dias que faltam" value={p.remainingWorkDays} />
+                <Line label="Esperado até hoje" value={reaisInt(p.expectedToDateCents)} />
+                <Line label="Feito" value={reaisInt(p.doneCents)} />
+                <Line label="Diferença" strong value={signedReais(p.differenceCents)} />
+              </LineList>
+              <p className="text-sm text-tinta-2">
+                {scope.override !== null
+                  ? `Dias de trabalho ajustados à mão: ${plural(scope.override, "dia")}.`
+                  : scope.frozen
+                    ? `Mês fechado: ${plural(scope.workDays.total, "dia")} de trabalho, congelados no fechamento. Mudar os Horários não muda mais este mês.`
+                    : "Os dias trabalhados vêm da agenda (horários e folgas): nada de contar na mão."}
+                {scope.barberId === null && " Na Unidade, Serviço feito = avulso + recorrência do clube."}
+              </p>
+            </section>
+          </SectionColumns>
         </>
       )}
 

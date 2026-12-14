@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { MenuSection, type MenuEntry } from "@/components/ui-barber/menu-list";
 import { Notice, StatusBadge } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { getDb } from "@/lib/db";
 import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
@@ -57,20 +58,22 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
         <p className="text-tinta-topo">Barbearia PH, {session.name ? `logado como ${session.name}` : "equipe"}</p>
       </ScreenTop>
       {sp["sem-permissao"] !== undefined && <Notice tone="aviso">Essa tela é só do dono da barbearia.</Notice>}
-      <MenuSection title="Dinheiro" entries={visible(MONEY)} />
-      <MenuSection title="Barbearia" entries={visible(SHOP)} />
-      <MenuSection title="Histórico do App Barber" entries={history} />
-      <section aria-labelledby="menu-conta" className="space-y-1.5">
-        <h2 id="menu-conta" className="text-[1.375rem] leading-7 font-bold text-tinta-2">
-          Conta
-        </h2>
-        <form action="/sair" method="post" className="border-t border-linha">
-          <button type="submit" className="flex min-h-14 w-full items-center gap-3.5 border-b border-linha py-2 text-left font-semibold hover:bg-cartao">
-            <LogOut aria-hidden strokeWidth={2} className="size-[22px] shrink-0 text-tinta-2" />
-            Sair
-          </button>
-        </form>
-      </section>
+      <SectionColumns className="space-y-6">
+        <MenuSection title="Dinheiro" entries={visible(MONEY)} />
+        <MenuSection title="Barbearia" entries={visible(SHOP)} />
+        <MenuSection title="Histórico do App Barber" entries={history} />
+        <section aria-labelledby="menu-conta" className="space-y-1.5">
+          <h2 id="menu-conta" className="text-[1.375rem] leading-7 font-bold text-tinta-2">
+            Conta
+          </h2>
+          <form action="/sair" method="post" className="border-t border-linha">
+            <button type="submit" className="flex min-h-14 w-full items-center gap-3.5 border-b border-linha py-2 text-left font-semibold hover:bg-cartao">
+              <LogOut aria-hidden strokeWidth={2} className="size-[22px] shrink-0 text-tinta-2" />
+              Sair
+            </button>
+          </form>
+        </section>
+      </SectionColumns>
     </div>
   );
 }

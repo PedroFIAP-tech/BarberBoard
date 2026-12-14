@@ -13,6 +13,8 @@ import { isId } from "@/server/action-helpers";
 import { requireOwner } from "@/server/auth/session";
 import { getExpense, listActiveBarbers, listCategories } from "@/server/expenses";
 import { receiptStorageKind } from "@/server/receipts/storage";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Despesa · Barbearia PH" };
 
@@ -37,7 +39,7 @@ async function EditExpense({ params }: { params: PageProps<"/b/despesas/[id]">["
   if (!expense) notFound();
   const month = monthKeyOf(expense.dayKey);
   return (
-    <div className="space-y-8">
+    <div className={cn("space-y-8", FORM_COLUMN)}>
       <ExpenseForm
         expense={{ ...expense, recurring: expense.recurringExpenseId !== null }}
         defaultDay={expense.dayKey}

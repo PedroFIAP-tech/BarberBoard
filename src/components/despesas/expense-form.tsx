@@ -118,7 +118,7 @@ export function ExpenseForm({
   }
 
   return (
-    <form action={formAction} className="space-y-6 pt-5">
+    <form action={formAction} className="space-y-6 pt-5 lg:max-w-3xl">
       {expense && <input type="hidden" name="id" value={expense.id} />}
 
       <MoneyField

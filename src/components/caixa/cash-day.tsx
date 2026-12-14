@@ -13,30 +13,35 @@ import { SectionTitle } from "@/components/ui-barber/screen-top";
 /** Dentro do topo preto: total de 104 px, clientes · ticket de quem pagou · líquido, barra do poste e legenda. */
 export function CashTop({ cash, segments, isToday }: { cash: CashDayTotals; segments: PoleSegment[]; isToday: boolean }) {
   return (
-    <section aria-labelledby="entrou" className="space-y-4 pt-3">
-      <div>
-        <p id="entrou" className="text-tinta-topo">
-          {isToday ? "Entrou hoje" : "Entrou no dia"}
-        </p>
-        <MoneyValue cents={cash.entrouCents} size="total" className="block font-bold" />
-      </div>
-      <div className="flex flex-wrap gap-x-7 gap-y-3">
+    <section aria-labelledby="entrou" className="space-y-4 pt-3 lg:grid lg:grid-cols-2 lg:items-end lg:gap-x-10 lg:space-y-0">
+      <div className="space-y-4">
         <div>
-          <p className="font-condensed text-[1.75rem] leading-none font-bold">{cash.clients}</p>
-          <p className="text-sm text-tinta-topo">{cash.clients === 1 ? "cliente" : "clientes"}</p>
+          <p id="entrou" className="text-tinta-topo">
+            {isToday ? "Entrou hoje" : "Entrou no dia"}
+          </p>
+          <MoneyValue cents={cash.entrouCents} size="total" className="block font-bold" />
         </div>
-        <div>
-          <MoneyValue cents={cash.ticketCents} size="lg" className="block leading-none font-bold" />
-          <p className="text-sm text-tinta-topo">ticket de quem pagou</p>
-        </div>
-        <div>
-          <MoneyValue cents={cash.netCents} size="lg" className="block leading-none font-bold" />
-          <p className="text-sm text-tinta-topo">líquido</p>
+        <div className="flex flex-wrap gap-x-7 gap-y-3">
+          <div>
+            <p className="font-condensed text-[1.75rem] leading-none font-bold">{cash.clients}</p>
+            <p className="text-sm text-tinta-topo">{cash.clients === 1 ? "cliente" : "clientes"}</p>
+          </div>
+          <div>
+            <MoneyValue cents={cash.ticketCents} size="lg" className="block leading-none font-bold" />
+            <p className="text-sm text-tinta-topo">ticket de quem pagou</p>
+          </div>
+          <div>
+            <MoneyValue cents={cash.netCents} size="lg" className="block leading-none font-bold" />
+            <p className="text-sm text-tinta-topo">líquido</p>
+          </div>
         </div>
       </div>
       <p className="sr-only">Ticket médio de quem pagou: o que entrou dividido pelos clientes que pagaram (visita de clube fica fora).</p>
-      <PoleBar segments={segments} className="mt-2" />
-      <PoleLegend byPayment={cash.byMethod} segments={segments} />
+      {/* Desktop: a barra das formas de pagamento fica ao lado do total. */}
+      <div className="space-y-4">
+        <PoleBar segments={segments} className="mt-2" />
+        <PoleLegend byPayment={cash.byMethod} segments={segments} />
+      </div>
     </section>
   );
 }

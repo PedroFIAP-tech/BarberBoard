@@ -9,6 +9,8 @@ import { formatDayShortBR, formatTimeBR, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { requireStaff } from "@/server/auth/session";
 import { getComandaView, type ComandaView } from "@/server/comanda";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Comanda · Barbearia PH" };
 
@@ -52,7 +54,7 @@ async function ComandaScreen({ params }: { params: PageProps<"/b/comanda/[id]">[
   const agendaHref = `/b/agenda?dia=${view.dayKey}&barbeiro=${view.barberId}`;
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", FORM_COLUMN)}>
       <ScreenTop
         back={{ href: agendaHref, label: "Agenda" }}
         title={view.customerName ?? "Cliente sem nome"}

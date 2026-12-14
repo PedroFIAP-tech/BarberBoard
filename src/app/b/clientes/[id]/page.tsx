@@ -16,6 +16,8 @@ import { getDb } from "@/lib/db";
 import { requireStaff } from "@/server/auth/session";
 import { getCustomerDetail } from "@/server/customers";
 import { getShopSettings } from "@/server/schedule";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Cliente · Barbearia PH" };
 
@@ -47,7 +49,7 @@ async function CustomerDetail({ params, searchParams }: Pick<PageProps<"/b/clien
   const missing = isMissing(lastKey, today);
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className={cn("space-y-6 pb-6", FORM_COLUMN)}>
       <ScreenTop title={c.name} back={{ href: "/b/clientes", label: "Clientes" }} compact>
         <p className="text-tinta-topo">
           {lastVisitLabel(lastKey, today)}
