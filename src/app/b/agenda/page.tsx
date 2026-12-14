@@ -18,7 +18,7 @@ import { Segmented } from "@/components/ui-barber/segmented";
 import type { AgendaStats } from "@/domain/agenda-day";
 import { gridWindow, type GridColumnInput } from "@/domain/agenda-grid";
 import { unionRanges, WEEKDAY_SHORT } from "@/domain/booking-rules";
-import { formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
+import { formatDayRangeBR, formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { columnOf, getAgendaDays, getAgendaView, getDaysLoad, getWalkInOptions, listAgendaServices, loadDayKeys, type AgendaDayInputs } from "@/server/agenda";
 import { requireStaff } from "@/server/auth/session";
@@ -161,7 +161,14 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
             <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />
             {visao !== "mes" && (
               <div className="hidden lg:block">
-                <AgendaDayPicker basePath="/b/agenda" dayKey={dayKey} today={today} params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }} />
+                <AgendaDayPicker
+                  basePath="/b/agenda"
+                  dayKey={dayKey}
+                  today={today}
+                  params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }}
+                  stepDays={visao === "semana" ? 7 : 1}
+                  label={visao === "semana" ? formatDayRangeBR(stripDays[0], stripDays[6]) : undefined}
+                />
               </div>
             )}
             {visao !== "mes" && (

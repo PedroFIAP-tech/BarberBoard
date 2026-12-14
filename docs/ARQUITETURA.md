@@ -329,7 +329,8 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   (tocar abre o Dia); **Lista** = a lista do dia de antes, também a alternativa acessível ("Ver em lista").
   - Dia: uma coluna por barbeiro; "Todos" = colunas lado a lado com largura mínima e rolagem lateral.
     Semana: 3 dias a partir do escolhido no celular, dom–sáb no desktop (a página manda a união e cada
-    coluna se esconde por CSS); com "Todos", cada dia junta os barbeiros (expediente de qualquer um, só
+    coluna se esconde por CSS); no desktop as setas do topo andam 7 dias e o meio mostra o intervalo
+    (`formatDayRangeBR`: "13 a 19 de dez"); com "Todos", cada dia junta os barbeiros (expediente de qualquer um, só
     bloqueios da barbearia toda desenhados) e os blocos ficam em raias com o nome do barbeiro.
   - Bloco (`grid-event.tsx`): faixa com "10:00–10:45" (branca = principal/combo, cinza = extra, cor da
     forma de pagamento com o nome no finalizado), nome, WhatsApp e serviço; atalhos WhatsApp e Abrir/Ver
