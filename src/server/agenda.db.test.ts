@@ -99,7 +99,7 @@ describe("agenda em grade (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausen
     await db.scheduleBlock.deleteMany({});
   });
 
-  test("lotação: segunda fechada, dia vazio com vaga, cheio quando não cabe o serviço mais curto", async () => {
+  test("lotação: segunda fechada, dia vazio com vaga, cheio quando não cabe o serviço mais curto, passado sem lotação", async () => {
     // Quinta 17: Paulo e Luiz lotados de 09–12 e 13–19 (sem buraco).
     const thu = "2026-12-17";
     for (const barberId of [ids.paulo, ids.luiz]) {
@@ -110,8 +110,9 @@ describe("agenda em grade (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausen
     await book(ids.b, ids.paulo, "2026-12-18", "09:00", 180);
     await book(ids.b, ids.paulo, "2026-12-18", "13:00", 225);
     await db.scheduleBlock.create({ data: { barberId: ids.luiz, kind: "BLOCK", startsAt: at("2026-12-18", "09:00"), endsAt: at("2026-12-18", "19:00") } });
-    const load = await getDaysLoad(db, { dayKeys: ["2026-12-14", WED, thu, "2026-12-18"], barberIds: [ids.paulo, ids.luiz], now: NOW });
-    assert.deepEqual(load, { "2026-12-14": "fechado", [WED]: "vaga", [thu]: "lotado", "2026-12-18": "quase" });
+    const load = await getDaysLoad(db, { dayKeys: ["2026-12-13", "2026-12-21", WED, thu, "2026-12-18"], barberIds: [ids.paulo, ids.luiz], now: NOW });
+    // Domingo 13 já passou (NOW é terça 15): fica de fora, sem lotação.
+    assert.deepEqual(load, { "2026-12-21": "fechado", [WED]: "vaga", [thu]: "lotado", "2026-12-18": "quase" });
     // Só o Paulo na sexta também é quase cheio; só o Luiz, fechado (bloqueio do dia todo).
     assert.equal((await getDaysLoad(db, { dayKeys: ["2026-12-18"], barberIds: [ids.luiz], now: NOW }))["2026-12-18"], "fechado");
     await db.booking.deleteMany({});

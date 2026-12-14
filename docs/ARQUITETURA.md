@@ -342,9 +342,11 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
     `<dialog>` nativo): Novo agendamento (`createWalkIn` com horário: nome ou WhatsApp, serviço, horários
     livres de `bookingSlotsOf`), Encaixe agora (só hoje, abre a comanda) e Bloquear (`openGapsOf`).
   - Celular, no padrão do App Barber: faixa da semana com a lotação (setas andam uma semana; tocar no mês
-    abre a visão Mês) e fila de avatares ("Todos" primeiro). Desktop (≥ 1024 px): lateral com o mini
-    calendário colorido pela lotação + legenda, a lista de barbeiros e as ações; a página marca
-    `data-largura="ampla"` e o `AreaShell` libera até 1152 px (`lg:has-[[data-largura=ampla]]`).
+    abre a visão Mês) e fila de avatares ("Todos" primeiro; todos em círculo do tamanho da futura foto, o
+    escolhido com contorno e o nome em pílula). Desktop (≥ 1024 px): o topo preto ocupa a largura toda e,
+    embaixo dele, a grade e a lateral começam na mesma altura (mini calendário com a lotação + legenda, a
+    lista de barbeiros e as ações); a página marca `data-largura="ampla"` e o `AreaShell` libera até
+    1152 px (`lg:has-[[data-largura=ampla]]`).
   - **Arrastar para remarcar** (`grid-drag.tsx`, @dnd-kit/core): celular = toque longo (~300 ms, tolerância
     8 px; deslizar antes disso rola a grade normalmente), desktop = arrastar com o mouse (6 px), teclado =
     espaço pega, setas mudam 15 min ou a coluna, espaço solta, Esc cancela (instruções e anúncios em
@@ -381,7 +383,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   movem duas vezes; a EXCLUDE é a garantia final. O Desfazer chama a mesma função com `undo` (pode voltar
   a um horário que já começou). Devolve os dados do aviso (cliente, WhatsApp, barbeiro, nome da barbearia).
 - **Lotação** (`getDaysLoad`): por dia, soma os barbeiros mostrados; "lotado" usa o serviço mais curto do
-  catálogo ativo e, hoje, só o que falta do dia.
+  catálogo ativo e, hoje, só o que falta do dia. Dia passado fica sem lotação (a tela o mostra esmaecido).
 - Comanda do app = `menu_service_id` ou `booking_id` preenchido (o `opened_at` foi preenchido no histórico
   pela migration, então não serve). As colunas antigas da visita (forma, taxa, líquido) continuam NOT NULL:
   aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
@@ -462,7 +464,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | alerta / alerta-fundo | #C1272D / #3A1416 | selo "Atrasado", erro |
 | poste-vermelho / poste-azul | #C1272D / #2B4C9B | listra do poste (`listra-poste`), com tinta |
 | pix, dinheiro, debito, credito (+ `-listra`), clube | fixas | formas de pagamento, sempre com o nome escrito |
-| lotacao-vaga / -quase / -lotado | #1D3324 / #47380F / #3A1416 | fundo do dia no calendário da Agenda, sempre com o medidor de 3 partes e a legenda |
+| lotacao-quase / -lotado | #47380F / #3A1416 | fundo do dia quase cheio (âmbar) e lotado (vermelho) no calendário da Agenda, sempre com o medidor de 3 partes e a legenda; "com vaga" fica no cartão neutro (verde já é Pix) e dia passado não tem lotação (esmaecido) |
 
 - O tema do shadcn é remapeado para os tokens (background = fundo, primary = acao, border = linha,
   input = campo, ring = tinta, raio 6 px, `color-scheme: dark`). Não há modo claro.

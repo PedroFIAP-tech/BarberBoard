@@ -57,7 +57,7 @@ function mergedColumn(inputs: AgendaDayInputs, barberIds: string[], dayKey: stri
 
 function Stats({ stats }: { stats: AgendaStats }) {
   return (
-    <div className="grid grid-cols-3 gap-2">
+    <div className="grid grid-cols-3 gap-2 lg:max-w-2xl">
       <div>
         <p className="font-condensed text-[30px] leading-none font-bold whitespace-nowrap">
           {stats.attended} de {stats.expected}
@@ -154,131 +154,134 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
   const monday = weekdayOfDayKey(dayKey) === 1;
 
   return (
-    <div data-largura="ampla" className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
-      <div className="min-w-0 space-y-4">
-        <ScreenTop title="Agenda">
-          <div className="space-y-4">
-            <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />
-            {visao !== "mes" && (
-              <div className="hidden lg:block">
-                <AgendaDayPicker
-                  basePath="/b/agenda"
-                  dayKey={dayKey}
-                  today={today}
-                  params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }}
-                  stepDays={visao === "semana" ? 7 : 1}
-                  label={visao === "semana" ? formatDayRangeBR(stripDays[0], stripDays[6]) : undefined}
-                />
-              </div>
-            )}
-            {visao !== "mes" && (
-              <div className="lg:hidden">
-                <WeekStrip
-                  days={stripDays}
-                  selected={dayKey}
-                  today={today}
-                  loads={loads}
-                  href={dayHref}
-                  monthLabel={formatMonthLongBR(monthKeyOf(stripDays[3]))}
-                  monthHref={href({ visao: "mes" })}
-                  prevHref={href({ dia: shiftDayKey(dayKey, -7) })}
-                  nextHref={href({ dia: shiftDayKey(dayKey, 7) })}
-                />
-              </div>
-            )}
-            {barberOptions.length > 1 && (
-              <div className="lg:hidden">
-                <BarberAvatarRow options={barberOptions} />
-              </div>
-            )}
-            {view && (visao === "dia" || visao === "lista") && <Stats stats={view.day.stats} />}
-          </div>
-        </ScreenTop>
-
-        {visao === "dia" && view && (
-          <>
-            {view.day.current && <CurrentCard current={view.day.current} />}
-            {view.day.sections.length === 0 && monday && (
-              <Notice tone="neutro" title="A barbearia fecha às segundas">
-                Toque em outro dia na faixa de cima.
-              </Notice>
-            )}
-            <p className="text-sm text-tinta-2">
-              Toque num horário vazio para agendar, encaixar ou bloquear. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
-            </p>
-            <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="dia" />
-          </>
-        )}
-
-        {visao === "semana" && (
-          <>
-            <p className="text-sm text-tinta-2">
-              Toque no dia para abrir. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
-            </p>
-            <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="semana" />
-          </>
-        )}
-
-        {visao === "mes" && (
-          <>
-            <AutoRefresh />
-            <MonthCalendar
-              monthKey={monthKey}
-              selected={dayKey}
-              today={today}
-              loads={loads}
-              href={(d) => href({ dia: d, visao: "dia" })}
-              prevHref={monthHref(-1)}
-              nextHref={monthHref(1)}
-              size="grande"
-            />
-            <LoadLegend />
-            {barberOptions.length > 1 && (
-              <div className="lg:hidden">
-                <p className="text-sm text-tinta-2">Lotação de {barbers.find((b) => b.id === selected)?.name ?? "todos os barbeiros"}.</p>
-              </div>
-            )}
-          </>
-        )}
-
-        {visao === "lista" && view && (
-          <>
-            <AutoRefresh />
-            {view.day.current && <CurrentCard current={view.day.current} />}
-            {view.day.sections.length === 0 && (
-              <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nada na agenda deste dia"}>
-                {view.moment.kind === "past" ? "Nenhum atendimento registrado neste dia." : "Sem horário de trabalho cadastrado ou sem clientes marcados."}
-              </Notice>
-            )}
-            <AgendaSections
-              sections={view.day.sections}
-              moment={view.moment}
-              barberNames={selected === ALL_BARBERS ? view.barberNames : null}
-              dayKey={dayKey}
-              nextBookingId={view.day.current && view.day.current.row.type === "booking" && !view.day.current.row.comanda ? view.day.current.row.id : null}
-            />
-            {walkIn && walkIn.services.length > 0 && (
-              <WalkInForm
-                key={`${dayKey}-${selected}`}
+    // Desktop: o topo preto ocupa a largura toda; embaixo, a grade e a lateral começam na mesma altura.
+    <div data-largura="ampla" className="space-y-4">
+      <ScreenTop title="Agenda">
+        <div className="space-y-4">
+          <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />
+          {visao !== "mes" && (
+            <div className="hidden lg:block">
+              <AgendaDayPicker
+                basePath="/b/agenda"
                 dayKey={dayKey}
-                isToday={dayKey === today}
-                barbers={barbers.filter((b) => barberIds.includes(b.id))}
-                defaultBarberId={defaultBarberId}
-                options={walkIn}
+                today={today}
+                params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }}
+                stepDays={visao === "semana" ? 7 : 1}
+                label={visao === "semana" ? formatDayRangeBR(stripDays[0], stripDays[6]) : undefined}
               />
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          )}
+          {visao !== "mes" && (
+            <div className="lg:hidden">
+              <WeekStrip
+                days={stripDays}
+                selected={dayKey}
+                today={today}
+                loads={loads}
+                href={dayHref}
+                monthLabel={formatMonthLongBR(monthKeyOf(stripDays[3]))}
+                monthHref={href({ visao: "mes" })}
+                prevHref={href({ dia: shiftDayKey(dayKey, -7) })}
+                nextHref={href({ dia: shiftDayKey(dayKey, 7) })}
+              />
+            </div>
+          )}
+          {barberOptions.length > 1 && (
+            <div className="lg:hidden">
+              <BarberAvatarRow options={barberOptions} />
+            </div>
+          )}
+          {view && (visao === "dia" || visao === "lista") && <Stats stats={view.day.stats} />}
+        </div>
+      </ScreenTop>
 
-      <aside aria-label="Calendário e barbeiros" className="hidden space-y-6 pt-4 lg:block">
-        {visao !== "mes" && (
-          <MonthCalendar monthKey={monthKey} selected={dayKey} today={today} loads={loads} href={dayHref} prevHref={monthHref(-1)} nextHref={monthHref(1)} />
-        )}
-        {visao !== "mes" && <LoadLegend />}
-        {barberOptions.length > 1 && <BarberList options={barberOptions} />}
-        {(visao === "dia" || visao === "semana") && <DesktopActions />}
-      </aside>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
+        <div className="min-w-0 space-y-4">
+          {visao === "dia" && view && (
+            <>
+              {view.day.current && <CurrentCard current={view.day.current} />}
+              {view.day.sections.length === 0 && monday && (
+                <Notice tone="neutro" title="A barbearia fecha às segundas">
+                  Toque em outro dia na faixa de cima.
+                </Notice>
+              )}
+              <p className="text-sm text-tinta-2">
+                Toque num horário vazio para agendar, encaixar ou bloquear. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
+              </p>
+              <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="dia" />
+            </>
+          )}
+
+          {visao === "semana" && (
+            <>
+              <p className="text-sm text-tinta-2">
+                Toque no dia para abrir. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
+              </p>
+              <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="semana" />
+            </>
+          )}
+
+          {visao === "mes" && (
+            <>
+              <AutoRefresh />
+              <MonthCalendar
+                monthKey={monthKey}
+                selected={dayKey}
+                today={today}
+                loads={loads}
+                href={(d) => href({ dia: d, visao: "dia" })}
+                prevHref={monthHref(-1)}
+                nextHref={monthHref(1)}
+                size="grande"
+              />
+              <LoadLegend />
+              {barberOptions.length > 1 && (
+                <div className="lg:hidden">
+                  <p className="text-sm text-tinta-2">Lotação de {barbers.find((b) => b.id === selected)?.name ?? "todos os barbeiros"}.</p>
+                </div>
+              )}
+            </>
+          )}
+
+          {visao === "lista" && view && (
+            <>
+              <AutoRefresh />
+              {view.day.current && <CurrentCard current={view.day.current} />}
+              {view.day.sections.length === 0 && (
+                <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nada na agenda deste dia"}>
+                  {view.moment.kind === "past" ? "Nenhum atendimento registrado neste dia." : "Sem horário de trabalho cadastrado ou sem clientes marcados."}
+                </Notice>
+              )}
+              <AgendaSections
+                sections={view.day.sections}
+                moment={view.moment}
+                barberNames={selected === ALL_BARBERS ? view.barberNames : null}
+                dayKey={dayKey}
+                nextBookingId={view.day.current && view.day.current.row.type === "booking" && !view.day.current.row.comanda ? view.day.current.row.id : null}
+              />
+              {walkIn && walkIn.services.length > 0 && (
+                <WalkInForm
+                  key={`${dayKey}-${selected}`}
+                  dayKey={dayKey}
+                  isToday={dayKey === today}
+                  barbers={barbers.filter((b) => barberIds.includes(b.id))}
+                  defaultBarberId={defaultBarberId}
+                  options={walkIn}
+                />
+              )}
+            </>
+          )}
+        </div>
+
+        <aside aria-label="Calendário e barbeiros" className="hidden space-y-6 lg:block">
+          {visao !== "mes" && (
+            <MonthCalendar monthKey={monthKey} selected={dayKey} today={today} loads={loads} href={dayHref} prevHref={monthHref(-1)} nextHref={monthHref(1)} />
+          )}
+          {visao !== "mes" && <LoadLegend />}
+          {barberOptions.length > 1 && <BarberList options={barberOptions} />}
+          {(visao === "dia" || visao === "semana") && <DesktopActions />}
+        </aside>
+      </div>
     </div>
   );
 }

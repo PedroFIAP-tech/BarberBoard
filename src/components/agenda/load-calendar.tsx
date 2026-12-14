@@ -1,5 +1,7 @@
 // Lotação dos dias na Agenda: medidor de 3 partes (nunca só a cor), legenda, calendário do mês
 // (mini no desktop, grande na visão Mês) e a faixa da semana do celular. Server Components.
+// Cor só para "quase cheio" (âmbar) e "lotado" (vermelho): "com vaga" fica no cartão neutro, porque verde
+// já é Pix no app. Dia passado não tem lotação: aparece esmaecido e neutro.
 
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -10,7 +12,7 @@ import { cn } from "@/lib/utils";
 const FILLED: Record<LoadLevel, number> = { fechado: 0, vaga: 1, quase: 2, lotado: 3 };
 
 export const LOAD_BG: Record<LoadLevel, string> = {
-  vaga: "bg-lotacao-vaga",
+  vaga: "bg-cartao",
   quase: "bg-lotacao-quase",
   lotado: "bg-lotacao-lotado",
   fechado: "hachurado",
@@ -34,7 +36,7 @@ export function LoadLegend({ className }: { className?: string }) {
     <ul aria-label="Legenda da lotação" className={cn("flex flex-wrap gap-x-4 gap-y-2 text-sm text-tinta-2", className)}>
       {(["vaga", "quase", "lotado", "fechado"] as const).map((level) => (
         <li key={level} className="flex items-center gap-1.5">
-          <span className={cn("flex size-5 items-center justify-center rounded", LOAD_BG[level])}>
+          <span className={cn("flex size-5 items-center justify-center rounded border border-contorno", LOAD_BG[level])}>
             <LoadMeter level={level} className={level === "fechado" ? "w-3" : undefined} />
           </span>
           {LOAD_LABELS[level]}
@@ -98,8 +100,8 @@ export function MonthCalendar({
             <tr key={w}>
               {week.map((day, i) => {
                 if (!day) return <td key={i} />;
-                const level = loads[day];
                 const past = day < today;
+                const level = past ? undefined : loads[day];
                 return (
                   <td key={day} className="p-0">
                     <Link
@@ -169,7 +171,8 @@ export function WeekStrip({
       </div>
       <ul className="grid grid-cols-7 gap-1">
         {days.map((day) => {
-          const level = loads[day];
+          const past = day < today;
+          const level = past ? undefined : loads[day];
           const active = day === selected;
           return (
             <li key={day}>
@@ -180,7 +183,7 @@ export function WeekStrip({
                 className={cn(
                   "flex min-h-16 flex-col items-center justify-center gap-1 rounded-md tabular-nums",
                   active ? "bg-acao text-acao-tinta" : level ? LOAD_BG[level] : "bg-cartao",
-                  day < today && !active && "opacity-55",
+                  past && !active && "opacity-55",
                 )}
               >
                 <span className={cn("text-xs", active ? "" : "text-tinta-2")}>{WEEKDAY_LETTERS[weekdayOfDayKey(day)]}</span>

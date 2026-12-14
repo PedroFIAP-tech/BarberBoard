@@ -230,6 +230,7 @@ export async function getDaysLoad(db: PrismaClient, input: { dayKeys: string[]; 
   const todayKey = toDayKeyBR(input.now);
   const out: Record<string, LoadLevel> = {};
   for (const dayKey of sorted) {
+    if (dayKey < todayKey) continue; // dia passado não tem lotação
     const bounds = dayBoundsBR(dayKey);
     const weekday = weekdayOfDayKey(dayKey);
     const clip = (s: Date, e: Date): MinuteRange => ({ start: minuteOf(s, bounds.start), end: minuteOf(e, bounds.start) });

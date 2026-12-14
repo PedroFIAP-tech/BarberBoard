@@ -15,6 +15,7 @@ export function Avatar({
   size = "md",
   all = false,
   dashed = false,
+  raised = false,
   className,
 }: {
   /** Nome do barbeiro (a inicial vem dele). */
@@ -25,13 +26,16 @@ export function Avatar({
   /** "Todos" os barbeiros. */
   all?: boolean;
   dashed?: boolean;
+  /** Círculo visível sobre o topo preto ou o fundo (cinza com contorno), como fica com a foto. */
+  raised?: boolean;
   className?: string;
 }) {
-  const base = cn("flex shrink-0 items-center justify-center rounded-full", SIZE[size], className);
+  const base = cn("flex shrink-0 items-center justify-center rounded-full", SIZE[size], raised && "border border-contorno", className);
+  const fill = raised ? "bg-linha" : "bg-topo";
   if (dashed) return <span aria-hidden className={cn(base, "border-2 border-dashed border-campo")} />;
-  if (photoUrl) return <span aria-hidden className={cn(base, "bg-topo bg-cover bg-center")} style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />;
+  if (photoUrl) return <span aria-hidden className={cn(base, fill, "bg-cover bg-center")} style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />;
   return (
-    <span aria-hidden className={cn(base, "bg-topo font-condensed font-bold text-tinta")}>
+    <span aria-hidden className={cn(base, fill, "font-condensed font-bold text-tinta")}>
       {all ? <Users className={size === "sm" ? "size-4" : "size-6"} /> : (name?.trim()[0] ?? "").toUpperCase()}
     </span>
   );

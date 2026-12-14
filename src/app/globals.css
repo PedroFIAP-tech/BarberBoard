@@ -28,8 +28,9 @@
  *   poste-vermelho, poste-azul  listra do poste (com tinta)
  *   pix, dinheiro, debito, credito (+ -listra) e clube: formas de pagamento, fixas em todo o app,
  *   sempre com o nome escrito junto.
- *   lotacao-vaga, lotacao-quase, lotacao-lotado: fundo do dia no calendário da Agenda, sempre com
- *   a marca de lotação (medidor de 3 partes) e a legenda escrita.
+ *   lotacao-quase (âmbar), lotacao-lotado (vermelho): fundo do dia no calendário da Agenda, sempre com
+ *   a marca de lotação (medidor de 3 partes) e a legenda escrita. "Com vaga" fica neutro (cartao):
+ *   verde já é Pix no app.
  */
 
 @theme {
@@ -64,7 +65,6 @@
   --color-credito-listra: #9468a6;
   --color-clube: #5b6470;
 
-  --color-lotacao-vaga: #1d3324;
   --color-lotacao-quase: #47380f;
   --color-lotacao-lotado: #3a1416;
 
