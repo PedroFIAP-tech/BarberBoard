@@ -92,6 +92,8 @@ com o CI verde.
    DIRECT_URL='...' pnpm set-role <email-do-luiz> BARBER Luiz
    ```
    Só funciona para quem já entrou. Mostra antes e depois e pede `SIM`.
+   Administrador do sistema (o dev, sem barbeiro): `pnpm set-role <email> ADMIN`. Se essa conta estava
+   como `OWNER Paulo`, o comando desfaz o vínculo e o Paulo de verdade pode ser ligado depois.
 8. Abra o app no celular, confira a Agenda e o Caixa, e instale na tela inicial.
 
 Nunca deixe a `DIRECT_URL` de produção no `.env` do Codespace: um `pnpm db:seed` esquecido seria recusado

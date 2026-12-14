@@ -5,11 +5,12 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { hasOwnerAccess, isStaffRole, type UserRoleValue } from "@/domain/roles";
 import { getDb } from "@/lib/db";
 import { DEV_SESSION_COOKIE, devAuthEnabled, isUuid } from "./dev-auth";
 import { supabaseUserId } from "./supabase";
 
-export type Role = "CLIENT" | "BARBER" | "OWNER";
+export type Role = UserRoleValue;
 
 export type Session = {
   userId: string;
@@ -46,18 +47,18 @@ export const getSession = cache(async (): Promise<Session | null> => {
   };
 });
 
-export const isStaff = (s: Session | null): s is Session => s?.role === "BARBER" || s?.role === "OWNER";
+export const isStaff = (s: Session | null): s is Session => isStaffRole(s?.role);
 
-/** Barbeiro ou dono; senão vai para /entrar. Use no topo de toda página e action de /b. */
+/** Barbeiro, dono ou administrador; senão vai para /entrar. Use no topo de toda página e action de /b. */
 export async function requireStaff(): Promise<Session> {
   const session = await getSession();
   if (!isStaff(session)) redirect("/entrar?area=barbeiro");
   return session;
 }
 
-/** Só o dono (configurações: catálogo, taxas, horários, metas, clube, despesas). */
+/** Só quem tem acesso de dono: OWNER ou ADMIN (catálogo, taxas, horários, metas, clube, despesas). */
 export async function requireOwner(): Promise<Session> {
   const session = await requireStaff();
-  if (session.role !== "OWNER") redirect("/b/mais?sem-permissao=1");
+  if (!hasOwnerAccess(session.role)) redirect("/b/mais?sem-permissao=1");
   return session;
 }

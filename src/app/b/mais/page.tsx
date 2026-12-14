@@ -6,6 +6,7 @@ import { MenuSection, type MenuEntry } from "@/components/ui-barber/menu-list";
 import { Notice, StatusBadge } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { getDb } from "@/lib/db";
+import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { pendingBadgeCount } from "@/server/classify";
 
@@ -43,7 +44,7 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
   const session = await requireStaff();
   const sp = await searchParams;
   await connection();
-  const owner = session.role === "OWNER";
+  const owner = hasOwnerAccess(session.role);
   const visible = (entries: Entry[]): MenuEntry[] => entries.filter((e) => owner || !e.ownerOnly);
   const pending = await pendingBadgeCount(getDb());
   const history = visible(HISTORY).map((e) =>

@@ -614,8 +614,8 @@ async function main() {
         });
       }
 
-      // Usuários fictícios do DevAuth (src/server/auth/dev-users.ts): Paulo dono, Luiz barbeiro e
-      // um cliente assinante em dia. No Postgres de teste existe a imitação de auth.users (FK).
+      // Usuários fictícios do DevAuth (src/server/auth/dev-users.ts): Paulo dono, Luiz barbeiro, um
+      // cliente assinante em dia e um administrador sem barbeiro. No Postgres de teste existe a imitação de auth.users (FK).
       const hasAuthUsers = await tx.$queryRaw<{ ok: boolean }[]>`SELECT to_regclass('auth.users') IS NOT NULL AS ok`;
       if (hasAuthUsers[0]?.ok) {
         for (const user of Object.values(DEV_USERS)) {
@@ -627,6 +627,7 @@ async function main() {
           { id: DEV_USERS.paulo.id, role: "OWNER", barberId: paulo.id },
           { id: DEV_USERS.luiz.id, role: "BARBER", barberId: luiz.id },
           { id: DEV_USERS.cliente.id, role: "CLIENT", customerId: customers[4].id },
+          { id: DEV_USERS.admin.id, role: "ADMIN" },
         ],
       });
 

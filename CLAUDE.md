@@ -152,8 +152,9 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   corrigidos (excluí-la não adiantaria, ela voltaria na próxima importação).
 
 ### Ecossistema (decisões aprovadas)
-- Papéis: CLIENT, BARBER, OWNER (Paulo é dono e barbeiro; Luiz é barbeiro). Autorização no servidor;
-  RLS por papel como segunda barreira.
+- Papéis: CLIENT, BARBER, OWNER (Paulo é dono e barbeiro; Luiz é barbeiro) e ADMIN (administrador do
+  sistema, sem barbeiro: os acessos do dono, mas nunca aparece como barbeiro; `pnpm set-role <email> ADMIN`).
+  Autorização no servidor; RLS por papel como segunda barreira.
 - Agendamento sem cadastro (nome + WhatsApp). O cliente sem conta vê, remarca e cancela os horários só
   no aparelho em que agendou (cookie); com conta, vê tudo. "Me lembrar 1 hora antes" só guarda a
   preferência. Dois agendamentos ativos do mesmo barbeiro nunca se sobrepõem (garantido no banco).

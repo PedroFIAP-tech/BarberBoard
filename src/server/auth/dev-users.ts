@@ -6,6 +6,7 @@ export const DEV_USERS = {
   paulo: { id: "00000000-0000-4000-8000-000000000001", label: "Paulo (dono e barbeiro)", role: "OWNER" },
   luiz: { id: "00000000-0000-4000-8000-000000000002", label: "Luiz (barbeiro)", role: "BARBER" },
   cliente: { id: "00000000-0000-4000-8000-000000000003", label: "Cliente assinante (fictício)", role: "CLIENT" },
+  admin: { id: "00000000-0000-4000-8000-000000000004", label: "Administrador (sem barbeiro)", role: "ADMIN" },
 } as const;
 
 export type DevUserKey = keyof typeof DEV_USERS;

@@ -9,6 +9,7 @@ import { BigActionLink, bigActionClass } from "@/components/ui-barber/buttons";
 import { MenuSection } from "@/components/ui-barber/menu-list";
 import { SectionTitle } from "@/components/ui-barber/screen-top";
 import { getDb } from "@/lib/db";
+import { roleLabel } from "@/domain/roles";
 import { getSession, isStaff } from "@/server/auth/session";
 import { getOwnCustomer } from "@/server/customers-public";
 
@@ -36,7 +37,7 @@ async function Conta() {
       {isStaff(session) && (
         <section aria-labelledby="barbearia" className="space-y-3">
           <SectionTitle id="barbearia">{session.name ?? "Barbearia"}</SectionTitle>
-          <p className="text-tinta-2">Você entrou com a conta da barbearia ({session.role === "OWNER" ? "dono" : "barbeiro"}).</p>
+          <p className="text-tinta-2">Você entrou com a conta da barbearia ({roleLabel(session.role)}).</p>
           <BigActionLink href="/b/agenda">Ir para a área do barbeiro</BigActionLink>
         </section>
       )}

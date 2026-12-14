@@ -19,6 +19,7 @@ import {
   type WalkInActionInput,
 } from "@/schemas/comanda";
 import { createAgendaBlock, moveBookingByStaff, removeAgendaBlock, type MovedBooking } from "@/server/agenda";
+import { moveActorRole } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { ComandaError, createWalkIn, openComandaFromBooking, undoBookingNoShow } from "@/server/comanda";
 
@@ -102,7 +103,7 @@ export async function moveBookingAction(input: MoveBookingInput): Promise<MoveAc
     moved = await moveBookingByStaff(getDb(), {
       ...parsed.data,
       expectedStartsAt: new Date(parsed.data.expectedStartsAt),
-      actor: { role: session.role === "OWNER" ? "OWNER" : "BARBER", barberId: session.barberId },
+      actor: { role: moveActorRole(session.role), barberId: session.barberId },
       now: new Date(),
     });
   } catch (error) {
