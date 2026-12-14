@@ -16,6 +16,7 @@ import { firstName } from "@/domain/agenda-move";
 import { fromMinutes } from "@/domain/availability";
 import { formatWhatsAppBR, waMeLink } from "@/domain/phone";
 import { cn } from "@/lib/utils";
+import { bp } from "./grid-scale";
 import { useAgendaAction } from "./use-agenda-action";
 
 /** Bloco com menos que isso (px) mostra só a faixa com horário e nome. */
@@ -104,8 +105,8 @@ export function EventBlock({
       data-evento={row.type === "booking" ? row.id : row.comanda.id}
       className={cn("@container absolute z-10 touch-manipulation", className)}
       style={{
-        top: (event.startMin - windowStart) * pxPerMin + 1,
-        height,
+        top: bp((event.startMin - windowStart) * pxPerMin + 1),
+        height: bp(height),
         left: `calc(${(event.lane / event.lanes) * 100}% + 2px)`,
         width: `calc(${100 / event.lanes}% - 4px)`,
         ...style,
@@ -124,7 +125,7 @@ export function EventBlock({
           noShow && "opacity-60",
         )}
       >
-        <div className={cn("flex h-7 shrink-0 items-center gap-1 px-2 text-[13px] font-semibold tabular-nums", s.className)}>
+        <div className={cn("flex h-7 shrink-0 items-center gap-1 px-2 text-[0.8125rem] font-semibold tabular-nums", s.className)}>
           <span className="truncate @max-[100px]:hidden">{time}</span>
           <span className="hidden @max-[100px]:inline">{fromMinutes(event.startMin)}</span>
           {compact && <span className="min-w-0 truncate font-normal">· {name}</span>}
@@ -152,12 +153,12 @@ export function EventBlock({
           <div className="min-w-0 px-2 py-1 leading-tight">
             <p className={cn("truncate font-semibold @max-[100px]:hidden", noShow && "line-through")}>{name}</p>
             <p className={cn("hidden truncate font-semibold @max-[100px]:block", noShow && "line-through")}>{firstName(name)}</p>
-            {phone && <p className="hidden truncate text-[13px] text-tinta-2 @min-[130px]:block">{formatWhatsAppBR(phone)}</p>}
-            <p className="truncate text-[13px] text-tinta-2">
+            {phone && <p className="hidden truncate text-[0.8125rem] text-tinta-2 @min-[130px]:block">{formatWhatsAppBR(phone)}</p>}
+            <p className="truncate text-[0.8125rem] text-tinta-2">
               {service}
               {barberName ? ` · ${barberName}` : ""}
             </p>
-            {row.comanda?.status === "OPEN" && <p className="mt-0.5 truncate text-[13px] font-semibold text-tinta">Em atendimento</p>}
+            {row.comanda?.status === "OPEN" && <p className="mt-0.5 truncate text-[0.8125rem] font-semibold text-tinta">Em atendimento</p>}
           </div>
         )}
         {children}

@@ -2,7 +2,8 @@
 // Uso: node scripts/screenshots.mjs http://localhost:3100 screenshots
 //
 // Além dos prints, confere em 360 px que nenhuma tela tem rolagem horizontal e, em todas as
-// larguras, que a barra de navegação de baixo está na tela.
+// larguras, que há UMA navegação principal visível: a barra de baixo (cliente sempre; barbeiro abaixo
+// de 1024 px) ou o menu lateral (barbeiro no desktop). SHOTS_WIDTHS=1280,1440 escolhe as larguras.
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ const USERS = {
   paulo: "00000000-0000-4000-8000-000000000001",
   luiz: "00000000-0000-4000-8000-000000000002",
   cliente: "00000000-0000-4000-8000-000000000003",
+  admin: "00000000-0000-4000-8000-000000000004",
 };
 // Dia dos prints da Agenda: hoje em Brasília, ou terça se hoje for segunda (a barbearia fecha).
 const AGENDA_DAY = (() => {
@@ -106,7 +108,7 @@ async function runFlow(page, flow) {
 
 const only = process.env.SHOTS_ONLY?.split(",").filter(Boolean);
 const SCREENS = only ? ALL_SCREENS.filter((s) => only.includes(s.name)) : ALL_SCREENS;
-const WIDTHS = [390, 1280];
+const WIDTHS = process.env.SHOTS_WIDTHS ? process.env.SHOTS_WIDTHS.split(",").map(Number) : [390, 1280, 1440];
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
@@ -137,10 +139,14 @@ try {
       await page.waitForTimeout(1000); // fim da animação da barra do poste
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 0) problems.push(`${screen.path} em ${width}px: rolagem horizontal de ${overflow}px`);
-      // A barra de navegação de baixo aparece em TODAS as telas, inclusive nos fluxos.
-      const nav = page.locator('nav[aria-label="Principal"]');
-      const navOk = (await nav.count()) === 1 && (await nav.isVisible());
-      if (!navOk) problems.push(`${screen.path} em ${width}px: sem a barra de navegação de baixo`);
+      // Uma navegação principal visível em TODAS as telas, inclusive nos fluxos.
+      const navs = page.locator('nav[aria-label="Principal"]');
+      let visible = 0;
+      for (let i = 0; i < (await navs.count()); i++) if (await navs.nth(i).isVisible()) visible++;
+      if (visible !== 1) problems.push(`${screen.path} em ${width}px: ${visible} navegações principais visíveis (esperado 1)`);
+      const side = screen.path.startsWith("/b/") && width >= 1024;
+      const sideOk = !side || (await page.locator('nav[aria-label="Principal"].fixed.inset-y-0').isVisible());
+      if (!sideOk) problems.push(`${screen.path} em ${width}px: sem o menu lateral do desktop`);
       if (width === 360) continue;
       const file = join(out, `${screen.name}-${width}.png`);
       // Página inteira com a barra fixa no fim: a janela cresce até a altura do documento (no

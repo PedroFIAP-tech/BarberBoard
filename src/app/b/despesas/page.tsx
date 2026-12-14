@@ -65,7 +65,7 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/b/despesas
             <Link href={`/b/despesas?mes=${shiftMonthKey(month, -1)}`} aria-label="Mês anterior" className={arrow}>
               <ChevronLeft aria-hidden className="size-5" />
             </Link>
-            <span className="min-w-20 text-center text-[15px] font-semibold first-letter:uppercase">{sameYear ? name : formatMonthLongBR(month)}</span>
+            <span className="min-w-20 text-center text-[0.9375rem] font-semibold first-letter:uppercase">{sameYear ? name : formatMonthLongBR(month)}</span>
             {month < currentMonth ? (
               <Link href={`/b/despesas?mes=${shiftMonthKey(month, 1)}`} aria-label="Próximo mês" className={arrow}>
                 <ChevronRight aria-hidden className="size-5" />
@@ -80,7 +80,7 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/b/despesas
       >
         <div>
           <p className="text-tinta-2">Saiu em {name}</p>
-          <MoneyValue cents={data.totalCents} size="xl" className="text-[60px] leading-none font-bold" />
+          <MoneyValue cents={data.totalCents} size="xl" className="text-[3.75rem] leading-none font-bold" />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <BigStat value={<MoneyValue cents={data.fixedCents} size="md" className="font-bold" />} label="fixas, todo mês" />

@@ -61,7 +61,7 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
       <MenuSection title="Barbearia" entries={visible(SHOP)} />
       <MenuSection title="Histórico do App Barber" entries={history} />
       <section aria-labelledby="menu-conta" className="space-y-1.5">
-        <h2 id="menu-conta" className="text-[22px] leading-7 font-bold text-tinta-2">
+        <h2 id="menu-conta" className="text-[1.375rem] leading-7 font-bold text-tinta-2">
           Conta
         </h2>
         <form action="/sair" method="post" className="border-t border-linha">

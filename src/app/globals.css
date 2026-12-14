@@ -231,8 +231,38 @@
   background-image: repeating-linear-gradient(135deg, var(--color-linha) 0 2px, transparent 2px 10px);
 }
 
-/* Altura da barra de navegação de baixo (em todas as larguras). Usada no espaço do fim da página e
-   nos botões fixos no rodapé. */
+/* Medidas da moldura (components/nav/area-shell.tsx):
+   --bottom-nav-h  altura da barra de baixo (espaço do fim da página e botões fixos no rodapé);
+   --side-nav-w    largura do menu lateral (só no desktop do barbeiro);
+   --gutter        margem lateral do conteúdo (o topo preto sangra por ela);
+   --agenda-scale  escala da grade da Agenda (components/agenda/grid-scale.ts).
+   Celular e cliente: barra embaixo, margem de 16/24 px, grade com 2 px por minuto. Desktop do barbeiro
+   (>= 1024 px): menu lateral, sem barra embaixo, margens maiores e tudo 12,5% maior (a fonte da raiz
+   sobe para 18 px, e o que é rem acompanha). */
 :root {
   --bottom-nav-h: calc(4rem + env(safe-area-inset-bottom));
+  --side-nav-w: 0px;
+  --gutter: 1rem;
+  --agenda-scale: 1px;
+}
+@media (width >= 40rem) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+@media (width >= 64rem) {
+  html:has([data-area="barbeiro"]) {
+    font-size: 112.5%;
+  }
+  [data-area="barbeiro"] {
+    --bottom-nav-h: 0px;
+    --side-nav-w: 15rem;
+    --gutter: 2rem;
+    --agenda-scale: 1.125px;
+  }
+}
+@media (width >= 80rem) {
+  [data-area="barbeiro"] {
+    --gutter: 3rem;
+  }
 }

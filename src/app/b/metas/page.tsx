@@ -75,7 +75,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
         {scope.hasGoal && (
           <>
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-condensed text-[64px] leading-[0.95] font-bold whitespace-nowrap">{reaisInt(p.doneCents)}</span>
+              <span className="font-condensed text-[4rem] leading-[0.95] font-bold whitespace-nowrap">{reaisInt(p.doneCents)}</span>
               <span className="whitespace-nowrap text-tinta-topo">de {reaisInt(p.targetCents)}</span>
             </div>
             <div
@@ -183,7 +183,7 @@ function PaceCard({ progress: p, finished, subject }: { progress: GoalProgress; 
   return (
     <section className="flex flex-col gap-1.5 rounded-md border border-tinta bg-cartao p-4">
       <span className="text-tinta-2">{p.remainingCents === 0 || finished ? "Resultado" : "Pra bater a meta"}</span>
-      <span className="font-condensed text-[34px] leading-tight font-bold">{title}</span>
+      <span className="font-condensed text-[2.125rem] leading-tight font-bold">{title}</span>
       <span>{body}</span>
     </section>
   );
@@ -204,7 +204,7 @@ function TypeTable({ scope }: { scope: GoalScopeView }) {
   ];
   return (
     <div className="overflow-hidden rounded-md border border-linha" role="table" aria-label="Meta por tipo">
-      <div role="row" className={cn(grid, "bg-cartao py-2.5 text-[13px] text-tinta-2")}>
+      <div role="row" className={cn(grid, "bg-cartao py-2.5 text-[0.8125rem] text-tinta-2")}>
         <span role="columnheader" />
         <span role="columnheader" className="text-right">Feito</span>
         <span role="columnheader" className="text-right">Falta</span>
@@ -215,7 +215,7 @@ function TypeTable({ scope }: { scope: GoalScopeView }) {
           <span role="rowheader" className="min-w-0">
             <span className="font-semibold">{label}</span>
             <br />
-            <span className="text-[13px] font-normal text-tinta-2">
+            <span className="text-[0.8125rem] font-normal text-tinta-2">
               meta {reaisInt(p.targetCents)} · {p.percentDone}%
             </span>
           </span>
@@ -235,7 +235,7 @@ function PaceTable({ scope }: { scope: GoalScopeView }) {
   ];
   return (
     <div className="overflow-hidden rounded-md border border-linha" role="table" aria-label="Ritmo da meta por tipo">
-      <div role="row" className={cn(grid, "bg-cartao py-2.5 text-[13px] text-tinta-2")}>
+      <div role="row" className={cn(grid, "bg-cartao py-2.5 text-[0.8125rem] text-tinta-2")}>
         <span role="columnheader" />
         <span role="columnheader" className="text-right">Meta/dia</span>
         <span role="columnheader" className="text-right">Esperado</span>

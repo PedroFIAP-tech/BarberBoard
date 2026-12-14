@@ -183,7 +183,7 @@ async function Numbers({ searchParams }: { searchParams: PageProps<"/b/numeros">
           <div className="grid grid-cols-3 gap-2">
             {c.extrasByType.map((e) => (
               <div key={e.refId} className="min-w-0 rounded-md border border-linha bg-cartao p-3">
-                <div className="font-condensed text-[28px] leading-none font-bold">{e.count}</div>
+                <div className="font-condensed text-[1.75rem] leading-none font-bold">{e.count}</div>
                 <div className="text-sm break-words text-tinta-2">{pluralName(e.name, e.count)}</div>
               </div>
             ))}

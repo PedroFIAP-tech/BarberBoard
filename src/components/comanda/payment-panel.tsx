@@ -114,7 +114,7 @@ export function PaymentPanel({
                 aria-pressed={selected}
                 disabled={disabled}
                 onClick={() => onChange({ kind: "SINGLE", method, installments: 1 })}
-                className={cn("font-condensed text-[22px] font-bold", selected && "ring-[3px] ring-tinta ring-offset-2 ring-offset-fundo")}
+                className={cn("font-condensed text-[1.375rem] font-bold", selected && "ring-[3px] ring-tinta ring-offset-2 ring-offset-fundo")}
               />
             );
           })}
@@ -129,7 +129,7 @@ export function PaymentPanel({
             aria-pressed={choice.kind === "CLUB"}
             disabled={disabled || !clubOffer.eligible}
             onClick={() => onChange({ kind: "CLUB" })}
-            className={cn("w-full font-condensed text-[22px] font-bold", choice.kind === "CLUB" && "ring-[3px] ring-tinta ring-offset-2 ring-offset-fundo")}
+            className={cn("w-full font-condensed text-[1.375rem] font-bold", choice.kind === "CLUB" && "ring-[3px] ring-tinta ring-offset-2 ring-offset-fundo")}
           >
             Clube (assinante){clubOffer.eligible && <span className="ml-2 font-sans text-base font-semibold">{clubOffer.label}</span>}
           </PaymentButton>

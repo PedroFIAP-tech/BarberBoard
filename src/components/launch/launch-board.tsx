@@ -150,7 +150,7 @@ export function LaunchBoard({
                       />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="font-condensed text-[22px] leading-7 font-bold">{formatTimeBR(p.scheduledAt)}</p>
+                      <p className="font-condensed text-[1.375rem] leading-7 font-bold">{formatTimeBR(p.scheduledAt)}</p>
                       <p className={cn("truncate", !p.ruleLabel && "text-tinta-2")}>{p.ruleLabel ?? "A classificar depois"}</p>
                     </div>
                     <MoneyValue cents={p.valueCents} size="lg" />

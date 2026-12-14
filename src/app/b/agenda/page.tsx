@@ -60,7 +60,7 @@ function Stats({ stats }: { stats: AgendaStats }) {
   return (
     <div className="grid grid-cols-3 gap-2 lg:max-w-2xl">
       <div>
-        <p className="font-condensed text-[30px] leading-none font-bold whitespace-nowrap">
+        <p className="font-condensed text-[1.875rem] leading-none font-bold whitespace-nowrap">
           {stats.attended} de {stats.expected}
         </p>
         <p className="text-sm text-tinta-topo">atendidos</p>
@@ -156,7 +156,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
 
   return (
     // Desktop: o topo preto ocupa a largura toda; embaixo, a grade e a lateral começam na mesma altura.
-    <div data-largura="ampla" className="space-y-4">
+    <div className="space-y-4">
       <ScreenTop title="Agenda">
         <div className="space-y-4">
           <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />

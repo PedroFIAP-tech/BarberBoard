@@ -25,7 +25,7 @@ export function AccountForm({ name, whatsapp }: { name: string; whatsapp: string
     <form action={action} className="space-y-4">
       <label className="block">
         <span className="mb-1.5 block font-semibold">Nome</span>
-        <input name="nome" required minLength={2} maxLength={80} autoComplete="name" defaultValue={state.values?.nome ?? name} className={cn(fieldClass, "h-[52px] text-[17px]")} />
+        <input name="nome" required minLength={2} maxLength={80} autoComplete="name" defaultValue={state.values?.nome ?? name} className={cn(fieldClass, "h-[52px] text-[1.0625rem]")} />
       </label>
       <label className="block">
         <span className="mb-1.5 block font-semibold">WhatsApp</span>
@@ -36,7 +36,7 @@ export function AccountForm({ name, whatsapp }: { name: string; whatsapp: string
           autoComplete="tel"
           placeholder="(11) 98765-4321"
           defaultValue={state.values?.whatsapp ?? whatsapp}
-          className={cn(fieldClass, "h-[52px] text-[17px]")}
+          className={cn(fieldClass, "h-[52px] text-[1.0625rem]")}
         />
         <span className="mt-1.5 block text-sm text-tinta-2">Para a barbearia falar com você sobre os horários.</span>
       </label>

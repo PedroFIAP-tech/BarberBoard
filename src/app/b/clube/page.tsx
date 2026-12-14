@@ -75,7 +75,7 @@ async function Club({ searchParams }: { searchParams: PageProps<"/b/clube">["sea
     <div className="space-y-6">
       <ScreenTop title="Clube PH" back={{ href: "/b/mais", label: "Mais" }} stripe>
         <div className="grid grid-cols-2 gap-2">
-          <BigStat value={<span className="text-[40px] leading-none">{stats.activeCount}</span>} label="assinantes ativos" />
+          <BigStat value={<span className="text-[2.5rem] leading-none">{stats.activeCount}</span>} label="assinantes ativos" />
           <BigStat value={<MoneyValue cents={stats.paymentsMonthCents} size="xl" className="font-bold" />} label={`mensalidades em ${monthName}`} />
         </div>
         {planLine && <p className="text-sm text-tinta-2">{planLine}.</p>}
@@ -83,7 +83,7 @@ async function Club({ searchParams }: { searchParams: PageProps<"/b/clube">["sea
 
       <FlashNotice ok={sp.ok} erro={sp.erro} />
 
-      <p className="rounded-md border border-linha bg-cartao px-4 py-3.5 text-[15px] text-tinta-2">
+      <p className="rounded-md border border-linha bg-cartao px-4 py-3.5 text-[0.9375rem] text-tinta-2">
         Mensalidade entra como <strong className="text-tinta">Recorrência</strong> nos Números, separada do caixa do dia. A visita do assinante entra
         como <strong className="text-tinta">Clube</strong>, sem cobrar.
       </p>
@@ -144,7 +144,7 @@ function SubscriberItem({ subscriber: s, today, open }: { subscriber: Subscriber
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <StatusBadge tone={tone}>{s.label}</StatusBadge>
-            {s.situation === "OVERDUE" && <span className="text-[13px] text-tinta-2 group-open:hidden">Registrar pagamento</span>}
+            {s.situation === "OVERDUE" && <span className="text-[0.8125rem] text-tinta-2 group-open:hidden">Registrar pagamento</span>}
           </div>
         </summary>
         <div className="space-y-3 pb-4">
@@ -170,7 +170,7 @@ function SubscriberItem({ subscriber: s, today, open }: { subscriber: Subscriber
             </Link>
           </div>
           <details>
-            <summary className="flex min-h-11 cursor-pointer list-none items-center text-[15px] text-tinta-2 underline underline-offset-4 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-[0.9375rem] text-tinta-2 underline underline-offset-4 [&::-webkit-details-marker]:hidden">
               Cancelar assinatura…
             </summary>
             <form action={cancelSubscriptionAction.bind(null, s.id)} className="mt-2 space-y-2 rounded-md border border-alerta bg-alerta-fundo p-3">
@@ -225,12 +225,12 @@ function PlanItem({ plan: p }: { plan: PlanRow }) {
             </div>
           </div>
           <MoneyValue cents={p.priceCents} className="font-semibold" />
-          <span className="inline-flex min-h-11 items-center px-1 text-[15px]">Editar</span>
+          <span className="inline-flex min-h-11 items-center px-1 text-[0.9375rem]">Editar</span>
         </summary>
         <div className="mb-4 space-y-2 rounded-md border border-linha bg-cartao p-4">
           <PlanForm plan={p} />
           <form action={togglePlanAction.bind(null, p.id, !p.active)}>
-            <button type="submit" className="min-h-11 w-full text-[15px] text-tinta-2 underline underline-offset-4">
+            <button type="submit" className="min-h-11 w-full text-[0.9375rem] text-tinta-2 underline underline-offset-4">
               {p.active ? "Desativar plano (quem assina continua)" : "Reativar plano"}
             </button>
           </form>

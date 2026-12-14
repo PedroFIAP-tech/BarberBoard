@@ -22,7 +22,7 @@ export function CashTop({ cash, segments, isToday }: { cash: CashDayTotals; segm
       </div>
       <div className="flex flex-wrap gap-x-7 gap-y-3">
         <div>
-          <p className="font-condensed text-[28px] leading-none font-bold">{cash.clients}</p>
+          <p className="font-condensed text-[1.75rem] leading-none font-bold">{cash.clients}</p>
           <p className="text-sm text-tinta-topo">{cash.clients === 1 ? "cliente" : "clientes"}</p>
         </div>
         <div>
