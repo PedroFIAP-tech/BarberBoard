@@ -12,6 +12,7 @@ import { changeText, comparisonLabel, entrouLabel, monthName, periodFromParams }
 import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
+import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { ensureRecurringExpenses } from "@/server/expenses";
 import { getMonthGoalsSummary } from "@/server/goals";
@@ -56,7 +57,7 @@ async function Numbers({ searchParams }: { searchParams: PageProps<"/b/numeros">
   const [view, goals] = await Promise.all([getNumbersView(db, { period, barberId, today }), getMonthGoalsSummary(db, { monthKey, today })]);
   const c = view.current;
   const isUnit = barberId === null;
-  const isOwner = session.role === "OWNER";
+  const isOwner = hasOwnerAccess(session.role);
   const comparison = comparisonLabel(period, today);
   const keep = { periodo: period.kind, data: period.end < today ? period.end : today, recorte: barberId ?? undefined };
   const empty = c.clients === 0 && c.totalCents === 0;

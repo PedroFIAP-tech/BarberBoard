@@ -439,11 +439,13 @@ model PendingConfirmation {
 
 // ─── Contas, clientes e configuração ──────────────────────────────────────────
 
-/// Papel de quem entra no app. Paulo é OWNER e barbeiro; Luiz é BARBER.
+/// Papel de quem entra no app. Paulo é OWNER e barbeiro; Luiz é BARBER. ADMIN = administrador do
+/// sistema SEM barbeiro (o dev): os acessos do OWNER, mas nunca aparece como barbeiro.
 enum UserRole {
   CLIENT
   BARBER
   OWNER
+  ADMIN
 }
 
 /// Como o cliente entrou no cadastro.

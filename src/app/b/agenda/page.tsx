@@ -19,6 +19,7 @@ import type { AgendaStats } from "@/domain/agenda-day";
 import { gridWindow, type GridColumnInput } from "@/domain/agenda-grid";
 import { unionRanges, WEEKDAY_SHORT } from "@/domain/booking-rules";
 import { formatDayRangeBR, formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
+import { moveActorRole } from "@/domain/roles";
 import { getDb } from "@/lib/db";
 import { columnOf, getAgendaDays, getAgendaView, getDaysLoad, getWalkInOptions, listAgendaServices, loadDayKeys, type AgendaDayInputs } from "@/server/agenda";
 import { requireStaff } from "@/server/auth/session";
@@ -91,7 +92,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
   const db = getDb();
 
   const barbers = await db.barber.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  // Padrão: o barbeiro da sessão (o dono também é barbeiro); quem não tem barbeiro vê todos.
+  // Padrão: o barbeiro da sessão (o dono também é barbeiro); quem não tem barbeiro (ADMIN) vê todos.
   const fallback = barbers.some((b) => b.id === session.barberId) ? session.barberId! : ALL_BARBERS;
   const selected = barbeiro === ALL_BARBERS || barbers.some((b) => b.id === barbeiro) ? (barbeiro as string) : fallback;
   const barberIds = selected === ALL_BARBERS ? barbers.map((b) => b.id) : [selected];
@@ -111,7 +112,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
     ...barbers.map((b) => ({ key: b.id, name: b.name, href: href({ barbeiro: b.id }), active: selected === b.id })),
   ];
   const defaultBarberId = selected !== ALL_BARBERS ? selected : session.barberId && barberIds.includes(session.barberId) ? session.barberId : (barberIds[0] ?? "");
-  const actor = { role: session.role === "OWNER" ? ("OWNER" as const) : ("BARBER" as const), barberId: session.barberId };
+  const actor = { role: moveActorRole(session.role), barberId: session.barberId };
 
   // Semana: 3 dias a partir do escolhido no celular, a semana inteira (dom–sáb) no desktop.
   const mobileWeek = [0, 1, 2].map((i) => shiftDayKey(dayKey, i));

@@ -1,7 +1,7 @@
 // Proxy (antigo middleware do Next):
 // 1. renova a sessão do Supabase Auth nos cookies (quando o Supabase está configurado);
 // 2. quem abre /b/* sem nenhum cookie de sessão vai para /entrar.
-// É só atalho: a verificação de papel (BARBER/OWNER) é feita no servidor, em requireStaff() no
+// É só atalho: a verificação de papel (BARBER/OWNER/ADMIN) é feita no servidor, em requireStaff() no
 // layout de /b e em cada Server Action.
 
 import { createServerClient } from "@supabase/ssr";

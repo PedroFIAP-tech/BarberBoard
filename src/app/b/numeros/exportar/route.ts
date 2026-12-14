@@ -6,6 +6,7 @@ import { periodFromParams } from "@/domain/periods";
 import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
+import { hasOwnerAccess } from "@/domain/roles";
 import { getSession } from "@/server/auth/session";
 import { ensureRecurringExpenses } from "@/server/expenses";
 import { buildNumbersWorkbook } from "@/server/export-xlsx";
@@ -14,7 +15,7 @@ import { listActiveBarbers } from "@/server/numbers";
 export async function GET(request: NextRequest) {
   const session = await getSession();
   if (!session) return new Response("Entre para exportar.", { status: 401 });
-  if (session.role !== "OWNER") return new Response("Só o dono exporta os números.", { status: 403 });
+  if (!hasOwnerAccess(session.role)) return new Response("Só o dono exporta os números.", { status: 403 });
 
   const params = request.nextUrl.searchParams;
   const today = toDayKeyBR(new Date());

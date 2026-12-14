@@ -12,6 +12,7 @@ import { monthName } from "@/domain/periods";
 import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
+import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { ensureRecurringExpenses } from "@/server/expenses";
 import { getMonthlyView, listActiveBarbers, monthsForTable } from "@/server/numbers";
@@ -146,7 +147,7 @@ async function Monthly({ searchParams }: { searchParams: PageProps<"/b/mes-a-mes
         </section>
       )}
 
-      {session.role === "OWNER" && (
+      {hasOwnerAccess(session.role) && (
         <a
           href={hrefWith("/b/numeros/exportar", { periodo: "ano", data: exportDate, recorte })}
           download

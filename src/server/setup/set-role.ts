@@ -1,13 +1,14 @@
 // Papel de uma conta (pnpm set-role): só para quem JÁ fez login (tem perfil em profiles, ligado a
 // auth.users pelo id). Procura pelo e-mail da conta no Supabase Auth, mostra o antes e o depois e só
-// grava depois da confirmação. BARBER e OWNER ligam a conta a um barbeiro (Paulo ou Luiz); CLIENT
-// desliga do barbeiro. É a única forma de mudar papel fora do banco: o login nunca rebaixa ninguém.
+// grava depois da confirmação. BARBER e OWNER ligam a conta a um barbeiro (Paulo ou Luiz); CLIENT e
+// ADMIN (administrador do sistema, sem barbeiro) desligam do barbeiro, o que o deixa livre para a
+// conta de verdade dele. É a única forma de mudar papel fora do banco: o login nunca rebaixa ninguém.
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
-export const ROLES = ["OWNER", "BARBER", "CLIENT"] as const;
+export const ROLES = ["OWNER", "BARBER", "ADMIN", "CLIENT"] as const;
 export type Role = (typeof ROLES)[number];
 
 export class SetRoleError extends Error {
@@ -36,7 +37,7 @@ export async function planSetRole(db: Db, input: SetRoleInput): Promise<SetRoleP
   const email = input.email.trim().toLowerCase();
   if (!EMAIL.test(email)) throw new SetRoleError(`E-mail inválido: "${input.email}".`);
   const role = input.role.trim().toUpperCase();
-  if (!(ROLES as readonly string[]).includes(role)) throw new SetRoleError(`Papel inválido: "${input.role}". Use OWNER, BARBER ou CLIENT.`);
+  if (!(ROLES as readonly string[]).includes(role)) throw new SetRoleError(`Papel inválido: "${input.role}". Use OWNER, BARBER, ADMIN ou CLIENT.`);
   const newRole = role as Role;
   const barberName = input.barberName?.trim() || null;
 
@@ -55,9 +56,14 @@ export async function planSetRole(db: Db, input: SetRoleInput): Promise<SetRoleP
   let barberId: string | null = null;
   let toBarberName: string | null = null;
   const warnings: string[] = [];
-  if (newRole === "CLIENT") {
-    if (barberName) throw new SetRoleError("CLIENT não leva barbeiro: rode sem o nome.");
-    if (profile.role !== "CLIENT") warnings.push(`Rebaixa ${email} de ${profile.role} para CLIENT: a pessoa perde o acesso à área da barbearia.`);
+  if (newRole === "CLIENT" || newRole === "ADMIN") {
+    if (barberName) throw new SetRoleError(`${newRole} não leva barbeiro: rode sem o nome.`);
+    if (newRole === "CLIENT" && profile.role !== "CLIENT") warnings.push(`Rebaixa ${email} de ${profile.role} para CLIENT: a pessoa perde o acesso à área da barbearia.`);
+    if (profile.barber) {
+      warnings.push(
+        `Desfaz o vínculo de ${email} com o barbeiro ${profile.barber.name}. Depois ligue a conta de verdade dele com: pnpm set-role <email> ${profile.role === "BARBER" ? "BARBER" : "OWNER"} ${profile.barber.name}.`,
+      );
+    }
   } else {
     if (!barberName) throw new SetRoleError(`${newRole} precisa do barbeiro: Paulo ou Luiz.`);
     const barber = await db.barber.findFirst({ where: { name: { equals: barberName, mode: "insensitive" } }, include: { profile: { select: { id: true } } } });
@@ -66,7 +72,9 @@ export async function planSetRole(db: Db, input: SetRoleInput): Promise<SetRoleP
     if (barber.profile && barber.profile.id !== profile.id) throw new SetRoleError(`O barbeiro ${barber.name} já está ligado a outra conta. Mude a outra conta primeiro.`);
     barberId = barber.id;
     toBarberName = barber.name;
-    if (profile.role === "OWNER" && newRole === "BARBER") warnings.push(`Rebaixa ${email} de OWNER para BARBER: perde Despesas, Catálogo, Taxas, Clube, Horários e Exportar.`);
+    if ((profile.role === "OWNER" || profile.role === "ADMIN") && newRole === "BARBER") {
+      warnings.push(`Rebaixa ${email} de ${profile.role} para BARBER: perde Despesas, Catálogo, Taxas, Clube, Horários e Exportar.`);
+    }
   }
 
   return {

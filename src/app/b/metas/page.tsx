@@ -11,6 +11,7 @@ import { isValidMonthKey, shiftMonthKey, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
 import { cn } from "@/lib/utils";
+import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { getGoalsView, type GoalScopeView } from "@/server/goals";
 
@@ -47,7 +48,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
   const mine = view.scopes.find((s) => s.barberId === session.barberId);
   const scope: GoalScopeView = params.recorte === "unidade" ? view.unit : (fromUrl ?? mine ?? view.unit);
   const p = scope.progress;
-  const isOwner = session.role === "OWNER";
+  const isOwner = hasOwnerAccess(session.role);
   const isCurrent = monthKey === currentMonth;
   const finished = monthKey < currentMonth;
   const name = monthName(monthKey, today);

@@ -4,7 +4,7 @@ import { BottomNavView } from "@/components/nav/bottom-nav";
 import { BarberBottomNav } from "@/components/nav/nav-with-badges";
 import { requireStaff } from "@/server/auth/session";
 
-// Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. Só BARBER e OWNER entram
+// Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. Só BARBER, OWNER e ADMIN entram
 // (requireStaff no servidor; o proxy só adianta o redirecionamento de quem não tem sessão).
 export default function BarberLayout({ children }: LayoutProps<"/b">) {
   return (

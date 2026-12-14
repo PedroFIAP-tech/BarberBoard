@@ -102,6 +102,11 @@ describe("linkProfile (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente o
     assert.equal(p.role, "OWNER");
     assert.equal(p.customerId, null);
     assert.equal(await db.customer.count(), 0);
+    // ADMIN (sem barbeiro) também nunca é rebaixado nem vira cliente.
+    const admin = await newUser();
+    await db.profile.create({ data: { id: admin, role: "ADMIN" } });
+    assert.deepEqual(await linkProfile(db, { userId: admin, phone: "5511900000006", name: "Dev" }), { role: "ADMIN", barberId: null, customerId: null, created: false });
+    assert.equal(await db.customer.count(), 0);
   });
 
   test("perfil CLIENT sem cadastro ganha o cliente; logins simultâneos não duplicam", async () => {
@@ -122,6 +127,8 @@ describe("linkProfile (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente o
 describe("destino depois do login", () => {
   test("staff vai para a agenda; cliente para Meus horários ou o ?volta= seguro", () => {
     assert.equal(afterLoginPath("OWNER", null), "/b/agenda");
+    assert.equal(afterLoginPath("ADMIN", null), "/b/agenda");
+    assert.equal(afterLoginPath("ADMIN", "/b/taxas"), "/b/taxas");
     assert.equal(afterLoginPath("BARBER", "/b/caixa"), "/b/caixa");
     assert.equal(afterLoginPath("BARBER", "/clube"), "/b/agenda");
     assert.equal(afterLoginPath("CLIENT", null), "/meus-horarios");

@@ -102,7 +102,7 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Papéis: quem é equipe, quem tem acesso de dono (OWNER e ADMIN), o papel no arrastar e o nome na tela (`roles`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
 | `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (dias da agenda lidos de uma vez para a lista, o Dia e a Semana; lotação dos dias; remarcar pelo arrastar com `moveBookingByStaff`; encaixe; bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
@@ -173,7 +173,7 @@ Convenções de todas as tabelas:
 | `Expense` | Despesa: dia (`@db.Date`), categoria, valor, barbeiro, forma de pagamento (em dinheiro abate a gaveta do dia), `recurringExpenseId`, `receiptPath` (comprovante no bucket privado `receipts`). | valor > 0; **trigger**: categoria COMMISSION exige barbeiro; único (recorrência, data) |
 | `RecurringExpense` | Despesa fixa mensal (aluguel, luz): gera uma `Expense` por mês no `dayOfMonth` (31 em mês de 30 cai no último dia). | mesma trigger de comissão |
 | `CashClosing` | Conferência de caixa do dia: fundo de troco, esperado, contado, diferença, `cashExpensesCents` (despesas em dinheiro no momento do fechamento). | um por dia (`date` único); o esperado é recalculado no servidor ao salvar |
-| `Profile` | Usuário do Supabase Auth (`id` = `auth.users.id`) e o papel: CLIENT, BARBER ou OWNER; `barberId` ou `customerId`. | FK para `auth.users` só onde o schema existe (Supabase) |
+| `Profile` | Usuário do Supabase Auth (`id` = `auth.users.id`) e o papel: CLIENT, BARBER, OWNER ou ADMIN (administrador do sistema, sem barbeiro); `barberId` ou `customerId`. | FK para `auth.users` só onde o schema existe (Supabase) |
 | `Customer` | Cliente: nome, WhatsApp (E.164), e-mail opcional, `origin` (BOOKING, ACCOUNT, BARBER). | WhatsApp único; CHECK formato E.164 |
 | `ShopSettings` | Configuração: nome, endereço, WhatsApp (só dígitos com DDI) e Instagram (sem "@") da barbearia, editados em Horários e mostrados na tela Barbearia ("Chamar no WhatsApp"), passo dos horários (15 min), horizonte de agendamento, aceita parcelado. | uma linha só (CHECK `id = 1`), criada pela migration |
 | `WorkingHours` | Faixa de atendimento por barbeiro e dia da semana, em minutos desde 00:00 (terça 09:00–12:00 e 13:00–19:00 = 2 linhas). Dia sem faixa = fechado. | CHECK 0–1440; **EXCLUDE**: faixas do mesmo barbeiro e dia não se sobrepõem |
@@ -205,10 +205,14 @@ testes de banco.
   | `anon` e usuário sem perfil | nada |
   | CLIENT | lê o próprio perfil, cadastro, agendamentos, comandas, assinatura e mensalidades |
   | BARBER | lê tudo; grava clientes, agenda, bloqueios, comandas (itens e pagamentos), clube e caixa |
-  | OWNER | tudo |
+  | OWNER e ADMIN | tudo (`app.is_owner()`; o ADMIN entrou por uma migration nova que troca o corpo de `app.is_staff()` e `app.is_owner()`) |
 
+- **ADMIN** (administrador do sistema, sem barbeiro): os acessos do OWNER no servidor (`hasOwnerAccess`
+  em `domain/roles.ts`, usado por `requireOwner` e pelas telas) e no RLS. Nunca aparece como barbeiro:
+  colunas da Agenda, "Tanto faz", Números/Metas por barbeiro e filtros vêm da tabela `Barber`, onde ele
+  não está; sem `barberId`, a Agenda abre em "Todos" e as Metas na Unidade.
 - Comprovantes: bucket privado `receipts` no Supabase Storage, criado pela migration (só onde o schema
-  `storage` existe). A equipe lê; o OWNER envia e apaga.
+  `storage` existe). A equipe lê; OWNER e ADMIN enviam e apagam.
 - `anon` e `authenticated` são criados pela migration quando não existem (Postgres comum, testes). No
   Supabase eles já existem.
 
@@ -303,7 +307,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Google (`signInWithOAuth`, volta em `/auth/callback`, que faz `exchangeCodeForSession`) ou código por
   telefone sem senha (`signInWithOtp` + `verifyOtp` type sms; o telefone digitado fica num cookie curto,
   nunca na URL). Os dois passam por `server/auth/link-profile.ts`: cria ou liga o `Profile` CLIENT a um
-  `Customer` (pelo telefone; no Google, cliente sem WhatsApp), **nunca rebaixa BARBER/OWNER**, e se o
+  `Customer` (pelo telefone; no Google, cliente sem WhatsApp), **nunca rebaixa BARBER/OWNER/ADMIN**, e se o
   WhatsApp já é de outra conta cria um cadastro sem WhatsApp (sem mesclar).
 - Depois do login: staff vai para `/b/agenda`, cliente para `/meus-horarios` (ou um `?volta=` seguro).
 - Send SMS Hook (`/api/auth/otp-hook`): assinatura Standard Webhooks (HMAC-SHA256 de
@@ -311,7 +315,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   interface `OtpSender`: `ConsoleOtpSender` só fora de produção e da Vercel (loga só os 2 últimos
   dígitos), `NotConfiguredOtpSender` nos demais até a escolha do canal (WhatsApp ou SMS).
 - **DevAuth** (`server/auth/dev-auth.ts`): cookie `bb_dev_session` com o uuid de um perfil fictício do seed
-  (`dev-users.ts`: Paulo OWNER, Luiz BARBER, um cliente assinante). Liga só com `BARBERBOARD_DEV_AUTH=1`
+  (`dev-users.ts`: Paulo OWNER, Luiz BARBER, um cliente assinante e um ADMIN sem barbeiro). Liga só com `BARBERBOARD_DEV_AUTH=1`
   **e** banco local **e** fora da Vercel (o `next start` dos prints roda com NODE_ENV=production, por isso
   a trava é o banco, não o NODE_ENV). `/entrar` mostra os botões só nesse caso.
 - **Configurar no painel do Supabase (dono)**: Auth → Providers: Google (client id/secret do Google
@@ -421,7 +425,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   primeira leitura depois do fim do mês e, antes disso, sempre que Horários ou folgas mudam
   (`server/schedule`). Daí em diante o mês nunca recalcula pelos Horários atuais.
 - Mês a mês: `monthly.monthlyTable` (média só dos meses fechados), sem os meses vazios do começo.
-- Exportação: GET `/b/numeros/exportar` (route handler, só OWNER; 401/403), exceljs com 3 abas
+- Exportação: GET `/b/numeros/exportar` (route handler, só OWNER e ADMIN; 401/403), exceljs com 3 abas
   (Indicadores, Mês a mês, Comandas), sem dados de cliente, moeda `"R$" #,##0.00`.
 
 ### Telas de entrada (`/b/despesas`, `/b/catalogo`, `/b/horarios`, `/b/taxas`, `/b/clube`, `/b/clientes`, `/b/mais`)
@@ -563,7 +567,9 @@ Nunca rodar em produção:
   planeja o que falta (barbeiros, catálogo, combos "a confirmar", regras de valor do histórico, plano do
   clube, taxas zeradas, categorias de despesa, dados da barbearia, horários de exemplo), mostra e só grava
   com a confirmação, numa transação que replaneja; nunca apaga nem altera o que existe. Os papéis vêm do
-  `pnpm set-role <email> <papel> [barbeiro]` (`server/setup/set-role.ts`), só para quem já entrou.
+  `pnpm set-role <email> <papel> [barbeiro]` (`server/setup/set-role.ts`), só para quem já entrou. OWNER e
+  BARBER levam barbeiro; ADMIN e CLIENT não, e passar para um deles desfaz o vínculo com o barbeiro (com
+  aviso), o que libera o barbeiro para a conta de verdade.
 - `prisma migrate dev` (pode propor resetar o banco). Em produção, só o workflow "Migrations de produção"
   (`migrate status`, aprovação, `migrate deploy`).
 - `pnpm test:db` ou qualquer `TEST_DATABASE_URL` apontando para o Supabase.

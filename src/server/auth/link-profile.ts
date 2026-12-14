@@ -9,6 +9,7 @@
 
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { normalizeWhatsApp } from "@/domain/phone";
+import { isStaffRole } from "@/domain/roles";
 import type { Role } from "./session";
 
 export type LinkProfileInput = {
@@ -92,7 +93,7 @@ export async function linkProfile(db: PrismaClient, input: LinkProfileInput, att
 
 /** Para onde ir depois do login: staff → área do barbeiro; cliente → Meus horários (ou ?volta= seguro). */
 export function afterLoginPath(role: Role, volta: string | null | undefined): string {
-  if (role === "BARBER" || role === "OWNER") {
+  if (isStaffRole(role)) {
     return safeVolta(volta)?.startsWith("/b/") ? safeVolta(volta)! : "/b/agenda";
   }
   const back = safeVolta(volta);

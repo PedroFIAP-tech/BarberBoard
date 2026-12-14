@@ -106,7 +106,8 @@ describe("setup de produção e set-role (banco)", { skip: !isLocal && "TEST_DAT
     await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "OWNER", barberName: "Paulo" }), /ainda não tem perfil/);
     await db.profile.create({ data: { id: userId, role: "CLIENT" } });
 
-    await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "ADMIN" }), SetRoleError);
+    await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "GERENTE" }), SetRoleError);
+    await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "ADMIN", barberName: "Paulo" }), /ADMIN não leva barbeiro/);
     await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "OWNER" }), /precisa do barbeiro/);
     await assert.rejects(planSetRole(db, { email: "dono@exemplo.com", role: "OWNER", barberName: "Fulano" }), /não encontrado/);
 
@@ -134,5 +135,34 @@ describe("setup de produção e set-role (banco)", { skip: !isLocal && "TEST_DAT
       await db.profile.findUniqueOrThrow({ where: { id: userId }, select: { role: true, barberId: true } }),
       { role: "CLIENT", barberId: null },
     );
+  });
+
+  test("set-role ADMIN: sem barbeiro; tirar o OWNER Paulo para ADMIN libera o Paulo para a conta de verdade", async () => {
+    const paulo = await db.barber.findUniqueOrThrow({ where: { appBarberCode: "PH" } });
+    const dev = randomUUID();
+    const real = randomUUID();
+    await db.$executeRaw`INSERT INTO auth.users (id, email) VALUES (${dev}::uuid, 'dev@exemplo.com'), (${real}::uuid, 'paulo.real@exemplo.com')`;
+    await db.profile.create({ data: { id: dev, role: "CLIENT" } });
+    await db.profile.create({ data: { id: real, role: "CLIENT" } });
+
+    // A conta do dev estava como OWNER Paulo: o Paulo de verdade não consegue ser ligado.
+    await applySetRole(db, { email: "dev@exemplo.com", role: "OWNER", barberName: "Paulo" });
+    await assert.rejects(planSetRole(db, { email: "paulo.real@exemplo.com", role: "OWNER", barberName: "Paulo" }), /já está ligado a outra conta/);
+
+    // OWNER Paulo → ADMIN: desfaz o vínculo, com aviso e o comando para ligar o Paulo depois.
+    const plan = await planSetRole(db, { email: "dev@exemplo.com", role: "admin" });
+    assert.deepEqual([plan.from.role, plan.from.barberName, plan.to.role, plan.to.barberId], ["OWNER", "Paulo", "ADMIN", null]);
+    assert.match(plan.warnings.join(" "), /Desfaz o vínculo .* barbeiro Paulo.*set-role <email> OWNER Paulo/);
+    await applySetRole(db, { email: "dev@exemplo.com", role: "ADMIN" });
+    assert.deepEqual(await db.profile.findUniqueOrThrow({ where: { id: dev }, select: { role: true, barberId: true } }), { role: "ADMIN", barberId: null });
+    assert.equal((await planSetRole(db, { email: "dev@exemplo.com", role: "ADMIN" })).unchanged, true);
+
+    // Agora o Paulo de verdade vira OWNER Paulo.
+    await applySetRole(db, { email: "paulo.real@exemplo.com", role: "OWNER", barberName: "Paulo" });
+    assert.deepEqual(await db.profile.findUniqueOrThrow({ where: { id: real }, select: { role: true, barberId: true } }), { role: "OWNER", barberId: paulo.id });
+
+    // ADMIN → BARBER avisa que perde o acesso de dono.
+    const down = await planSetRole(db, { email: "dev@exemplo.com", role: "BARBER", barberName: "Luiz" });
+    assert.match(down.warnings.join(" "), /Rebaixa dev@exemplo.com de ADMIN para BARBER/);
   });
 });
