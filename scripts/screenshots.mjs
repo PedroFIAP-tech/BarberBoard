@@ -81,7 +81,16 @@ async function runFlow(page, flow) {
     // Abre a comanda do primeiro agendamento de hoje (uma vez) e reusa o endereço nas outras larguras.
     if (!comandaUrl) {
       await page.goto(`${base}/b/agenda?visao=lista`, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "Abrir comanda", exact: true }).first().click();
+      const open = page.getByRole("button", { name: "Abrir comanda", exact: true });
+      if ((await open.count()) > 0) {
+        await open.first().click();
+      } else {
+        // Segunda (fechado) não tem agendamento hoje: abre um encaixe agora (vale em qualquer dia), pelo
+        // mesmo evento que os botões da lateral da Agenda disparam.
+        await page.goto(`${base}/b/agenda?barbeiro=todos`, { waitUntil: "networkidle" });
+        await page.evaluate(() => window.dispatchEvent(new CustomEvent("agenda:acao", { detail: "encaixe" })));
+        await page.getByRole("button", { name: "Abrir comanda agora", exact: true }).click();
+      }
       await page.waitForURL(/\/b\/comanda\//);
       comandaUrl = page.url();
     } else {
