@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { AgendaBookingInput } from "./agenda-day";
-import { assignLanes, blockLabel, buildGridColumn, closedDayLabel, emptySlotAt, gridWindow, nowLineMin, unavailableBands } from "./agenda-grid";
+import { assignLanes, blockLabel, bookingSlotsOf, buildGridColumn, closedDayLabel, emptySlotAt, gridWindow, nowLineMin, openGapsOf, unavailableBands } from "./agenda-grid";
 
 const H = (h: number, m = 0) => h * 60 + m;
 const WORK = [{ start: H(9), end: H(12) }, { start: H(13), end: H(19) }];
@@ -134,5 +134,26 @@ describe("nowLineMin e emptySlotAt", () => {
   test("o horário de quem não veio fica livre para tocar", () => {
     const c = buildGridColumn({ workRanges: WORK, closedLabel: "x", blocks: [], bookings: [booking({ id: "n", startMin: H(10), status: "NO_SHOW" })], walkIns: [] }, window);
     assert.equal(emptySlotAt(c, H(10), { kind: "future" }), H(10));
+  });
+});
+
+describe("bookingSlotsOf e openGapsOf (painel do horário vazio)", () => {
+  const input = {
+    workRanges: WORK,
+    blocks: [{ id: "k", barberId: "p", kind: "BLOCK" as const, startMin: H(16), endMin: H(19), reason: null }],
+    bookings: [booking({ id: "b", startMin: H(10) }), booking({ id: "n", startMin: H(13), status: "NO_SHOW" })],
+  };
+  test("inícios livres para a duração, sem bloqueio nem agendamento ativo; hoje a partir do próximo passo", () => {
+    assert.deepEqual(bookingSlotsOf(input, 45, { kind: "future" }).filter((m) => m < H(12)), [H(9), H(9, 15), H(10, 45), H(11), H(11, 15)]);
+    assert.deepEqual(bookingSlotsOf(input, 45, { kind: "today", nowMin: H(14, 50) }), [H(15), H(15, 15)]);
+    assert.deepEqual(bookingSlotsOf(input, 45, { kind: "past" }), []);
+  });
+  test("trechos livres para bloquear (não veio não ocupa)", () => {
+    assert.deepEqual(openGapsOf(input, { kind: "future" }), [
+      { start: H(9), end: H(10) },
+      { start: H(10, 45), end: H(12) },
+      { start: H(13), end: H(16) },
+    ]);
+    assert.deepEqual(openGapsOf(input, { kind: "today", nowMin: H(13, 5) }), [{ start: H(13, 15), end: H(16) }]);
   });
 });

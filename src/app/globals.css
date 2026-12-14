@@ -28,6 +28,8 @@
  *   poste-vermelho, poste-azul  listra do poste (com tinta)
  *   pix, dinheiro, debito, credito (+ -listra) e clube: formas de pagamento, fixas em todo o app,
  *   sempre com o nome escrito junto.
+ *   lotacao-vaga, lotacao-quase, lotacao-lotado: fundo do dia no calendário da Agenda, sempre com
+ *   a marca de lotação (medidor de 3 partes) e a legenda escrita.
  */
 
 @theme {
@@ -61,6 +63,10 @@
   --color-credito: #7a4e8c;
   --color-credito-listra: #9468a6;
   --color-clube: #5b6470;
+
+  --color-lotacao-vaga: #1d3324;
+  --color-lotacao-quase: #47380f;
+  --color-lotacao-lotado: #3a1416;
 
 /* Tipografia: Barlow Condensed (números grandes e títulos de seção) e Barlow (o resto). */
   --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
@@ -217,6 +223,12 @@
     var(--color-poste-azul) 20px 30px,
     var(--color-tinta) 30px 40px
   );
+}
+
+/* Horário indisponível na grade da Agenda (fora do expediente, folga, bloqueio): hachurado diagonal. */
+@utility hachurado {
+  background-color: var(--color-fundo);
+  background-image: repeating-linear-gradient(135deg, var(--color-linha) 0 2px, transparent 2px 10px);
 }
 
 /* Altura da barra de navegação de baixo (em todas as larguras). Usada no espaço do fim da página e

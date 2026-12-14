@@ -1,22 +1,29 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AgendaDayPicker } from "@/components/agenda/agenda-day-picker";
+import { AgendaGrid, type GridColumnProp } from "@/components/agenda/agenda-grid";
 import { AgendaSections, CurrentCard } from "@/components/agenda/agenda-list";
+import { agendaHref, ALL_BARBERS, parseVisao, VISOES, type AgendaVisao } from "@/components/agenda/agenda-url";
+import { BarberAvatarRow, BarberList, type BarberOption } from "@/components/agenda/barber-filter";
+import { DesktopActions } from "@/components/agenda/desktop-actions";
+import { LoadLegend, MonthCalendar, WeekStrip } from "@/components/agenda/load-calendar";
+import { AutoRefresh } from "@/components/agenda/use-auto-refresh";
 import { WalkInForm } from "@/components/agenda/walk-in-form";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { Segmented } from "@/components/ui-barber/segmented";
-import { isValidDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
+import type { AgendaStats } from "@/domain/agenda-day";
+import { gridWindow, type GridColumnInput } from "@/domain/agenda-grid";
+import { unionRanges, WEEKDAY_SHORT } from "@/domain/booking-rules";
+import { formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
-import { getAgendaView, getWalkInOptions } from "@/server/agenda";
+import { columnOf, getAgendaDays, getAgendaView, getDaysLoad, getWalkInOptions, listAgendaServices, loadDayKeys, type AgendaDayInputs } from "@/server/agenda";
 import { requireStaff } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Agenda · Barbearia PH" };
-
-/** ?barbeiro=todos mostra os dois barbeiros juntos. */
-const BOTH = "todos";
 
 export default function AgendaPage({ searchParams }: PageProps<"/b/agenda">) {
   return (
@@ -33,83 +40,238 @@ export default function AgendaPage({ searchParams }: PageProps<"/b/agenda">) {
   );
 }
 
+/** "qui 17" (cabeçalho da Semana). */
+const dayTitle = (dayKey: string) => `${WEEKDAY_SHORT[weekdayOfDayKey(dayKey)].toLowerCase()} ${Number(dayKey.slice(8))}`;
+
+/** Semana com "Todos": uma coluna por dia juntando os barbeiros (expediente de qualquer um deles). */
+function mergedColumn(inputs: AgendaDayInputs, barberIds: string[], dayKey: string): GridColumnInput {
+  const perBarber = barberIds.map((id) => columnOf(inputs, id, dayKey));
+  return {
+    workRanges: unionRanges(perBarber.flatMap((c) => c.workRanges)),
+    closedLabel: perBarber[0]?.closedLabel ?? "",
+    blocks: inputs.blocks.filter((b) => b.barberId === null),
+    bookings: inputs.bookings,
+    walkIns: inputs.walkIns,
+  };
+}
+
+function Stats({ stats }: { stats: AgendaStats }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <div>
+        <p className="font-condensed text-[30px] leading-none font-bold whitespace-nowrap">
+          {stats.attended} de {stats.expected}
+        </p>
+        <p className="text-sm text-tinta-topo">atendidos</p>
+      </div>
+      <div>
+        <p>
+          <MoneyValue cents={stats.entrouCents} size="lg" className="font-bold" />
+        </p>
+        <p className="text-sm text-tinta-topo">já entrou</p>
+      </div>
+      <div>
+        <p>
+          <MoneyValue cents={stats.previstoCents} size="lg" className="font-bold" />
+        </p>
+        <p className="text-sm text-tinta-topo">previsto</p>
+      </div>
+    </div>
+  );
+}
+
 async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agenda">["searchParams"] }) {
   const session = await requireStaff();
-  const { dia, barbeiro } = await searchParams;
+  const { dia, barbeiro, visao: rawVisao } = await searchParams;
   await connection(); // "hoje" e "agora" dependem do relógio da requisição
   const now = new Date();
   const today = toDayKeyBR(now);
   const dayKey = isValidDayKey(dia) ? dia : today;
+  const visao = parseVisao(rawVisao);
   const db = getDb();
 
   const barbers = await db.barber.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
-  // Padrão: o barbeiro da sessão (o dono também é barbeiro); quem não tem barbeiro vê os dois.
-  const fallback = barbers.some((b) => b.id === session.barberId) ? session.barberId! : BOTH;
-  const selected = barbeiro === BOTH || barbers.some((b) => b.id === barbeiro) ? (barbeiro as string) : fallback;
-  const barberIds = selected === BOTH ? barbers.map((b) => b.id) : [selected];
+  // Padrão: o barbeiro da sessão (o dono também é barbeiro); quem não tem barbeiro vê todos.
+  const fallback = barbers.some((b) => b.id === session.barberId) ? session.barberId! : ALL_BARBERS;
+  const selected = barbeiro === ALL_BARBERS || barbers.some((b) => b.id === barbeiro) ? (barbeiro as string) : fallback;
+  const barberIds = selected === ALL_BARBERS ? barbers.map((b) => b.id) : [selected];
 
-  const [view, walkIn] = await Promise.all([
-    getAgendaView(db, { dayKey, barberIds, now }),
-    dayKey >= today ? getWalkInOptions(db, { dayKey, barberIds, now }) : Promise.resolve(null),
+  const href = (p: { dia?: string; barbeiro?: string; visao?: AgendaVisao } = {}) => agendaHref({ dia: dayKey, barbeiro: selected, visao, ...p });
+  const dayHref = (d: string) => href({ dia: d, visao: visao === "mes" ? "dia" : visao });
+  const monthKey = monthKeyOf(dayKey);
+  const monthHref = (delta: number) => {
+    const m = shiftMonthKey(monthKey, delta);
+    return href({ dia: m === monthKeyOf(today) ? today : `${m}-01` });
+  };
+  const weekStart = shiftDayKey(dayKey, -weekdayOfDayKey(dayKey));
+  const stripDays = Array.from({ length: 7 }, (_, i) => shiftDayKey(weekStart, i));
+
+  const barberOptions: BarberOption[] = [
+    ...(barbers.length > 1 ? [{ key: ALL_BARBERS, name: "Todos", href: href({ barbeiro: ALL_BARBERS }), active: selected === ALL_BARBERS, all: true }] : []),
+    ...barbers.map((b) => ({ key: b.id, name: b.name, href: href({ barbeiro: b.id }), active: selected === b.id })),
+  ];
+  const defaultBarberId = selected !== ALL_BARBERS ? selected : session.barberId && barberIds.includes(session.barberId) ? session.barberId : (barberIds[0] ?? "");
+  const actor = { role: session.role === "OWNER" ? ("OWNER" as const) : ("BARBER" as const), barberId: session.barberId };
+
+  // Semana: 3 dias a partir do escolhido no celular, a semana inteira (dom–sáb) no desktop.
+  const mobileWeek = [0, 1, 2].map((i) => shiftDayKey(dayKey, i));
+  const weekDays = [...new Set([...mobileWeek, ...stripDays])].sort();
+
+  const [loads, view, weekData, services, walkIn] = await Promise.all([
+    getDaysLoad(db, { dayKeys: loadDayKeys(monthKey, stripDays), barberIds, now }),
+    visao === "dia" || visao === "lista" ? getAgendaView(db, { dayKey, barberIds, now }) : Promise.resolve(null),
+    visao === "semana" ? getAgendaDays(db, { dayKeys: weekDays, barberIds, now }) : Promise.resolve(null),
+    visao === "dia" || visao === "semana" ? listAgendaServices(db) : Promise.resolve([]),
+    visao === "lista" && dayKey >= today ? getWalkInOptions(db, { dayKey, barberIds, now }) : Promise.resolve(null),
   ]);
-  const { day, moment } = view;
-  const href = (b: string) => `/b/agenda?${new URLSearchParams({ dia: dayKey, barbeiro: b }).toString()}`;
-  const nextBookingId = day.current && day.current.row.type === "booking" && !day.current.row.comanda ? day.current.row.id : null;
-  const empty = day.sections.length === 0;
+
+  let columns: GridColumnProp[] = [];
+  if (visao === "dia" && view) {
+    columns = barberIds.map((id) => {
+      const input = columnOf(view.inputs, id, dayKey);
+      return { key: id, dayKey, barberId: id, title: view.barberNames[id] ?? "", moment: view.moment, display: input, perBarber: { [id]: input } };
+    });
+  }
+  if (visao === "semana" && weekData) {
+    columns = weekData.map(({ dayKey: d, moment, inputs }) => {
+      const perBarber = Object.fromEntries(barberIds.map((id) => [id, columnOf(inputs, id, d)]));
+      const inMobile = mobileWeek.includes(d);
+      const inDesktop = stripDays.includes(d);
+      return {
+        key: d,
+        dayKey: d,
+        barberId: selected === ALL_BARBERS ? null : selected,
+        title: dayTitle(d),
+        href: href({ dia: d, visao: "dia" }),
+        moment,
+        display: selected === ALL_BARBERS ? mergedColumn(inputs, barberIds, d) : perBarber[selected],
+        perBarber,
+        show: inMobile && inDesktop ? "sempre" : inMobile ? "celular" : "desktop",
+      };
+    });
+  }
+  const gridWin = gridWindow(columns.flatMap((c) => [c.display, ...Object.values(c.perBarber)]));
   const monday = weekdayOfDayKey(dayKey) === 1;
 
   return (
-    <div className="space-y-6">
-      <ScreenTop title="Agenda">
-        <AgendaDayPicker basePath="/b/agenda" dayKey={dayKey} today={today} params={{ barbeiro: selected }} />
-        {barbers.length > 1 && (
-          <Segmented
-            label="Barbeiro"
-            options={[...barbers.map((b) => ({ href: href(b.id), label: b.name, active: selected === b.id })), { href: href(BOTH), label: "Os dois", active: selected === BOTH }]}
-          />
+    <div data-largura="ampla" className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
+      <div className="min-w-0 space-y-4">
+        <ScreenTop title="Agenda">
+          <div className="space-y-4">
+            <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />
+            {visao !== "mes" && (
+              <div className="hidden lg:block">
+                <AgendaDayPicker basePath="/b/agenda" dayKey={dayKey} today={today} params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }} />
+              </div>
+            )}
+            {visao !== "mes" && (
+              <div className="lg:hidden">
+                <WeekStrip
+                  days={stripDays}
+                  selected={dayKey}
+                  today={today}
+                  loads={loads}
+                  href={dayHref}
+                  monthLabel={formatMonthLongBR(monthKeyOf(stripDays[3]))}
+                  monthHref={href({ visao: "mes" })}
+                  prevHref={href({ dia: shiftDayKey(dayKey, -7) })}
+                  nextHref={href({ dia: shiftDayKey(dayKey, 7) })}
+                />
+              </div>
+            )}
+            {barberOptions.length > 1 && (
+              <div className="lg:hidden">
+                <BarberAvatarRow options={barberOptions} />
+              </div>
+            )}
+            {view && (visao === "dia" || visao === "lista") && <Stats stats={view.day.stats} />}
+          </div>
+        </ScreenTop>
+
+        {visao === "dia" && view && (
+          <>
+            {view.day.current && <CurrentCard current={view.day.current} />}
+            {view.day.sections.length === 0 && monday && (
+              <Notice tone="neutro" title="A barbearia fecha às segundas">
+                Toque em outro dia na faixa de cima.
+              </Notice>
+            )}
+            <p className="text-sm text-tinta-2">
+              Toque num horário vazio para agendar, encaixar ou bloquear. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
+            </p>
+            <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="dia" />
+          </>
         )}
-        <div className="grid grid-cols-3 gap-2">
-          <div>
-            <p className="font-condensed text-[30px] leading-none font-bold whitespace-nowrap">
-              {day.stats.attended} de {day.stats.expected}
+
+        {visao === "semana" && (
+          <>
+            <p className="text-sm text-tinta-2">
+              Toque no dia para abrir. <Link href={href({ visao: "lista" })} className="underline underline-offset-4">Ver em lista</Link>
             </p>
-            <p className="text-sm text-tinta-topo">atendidos</p>
-          </div>
-          <div>
-            <p>
-              <MoneyValue cents={day.stats.entrouCents} size="lg" className="font-bold" />
-            </p>
-            <p className="text-sm text-tinta-topo">já entrou</p>
-          </div>
-          <div>
-            <p>
-              <MoneyValue cents={day.stats.previstoCents} size="lg" className="font-bold" />
-            </p>
-            <p className="text-sm text-tinta-topo">previsto</p>
-          </div>
-        </div>
-      </ScreenTop>
+            <AgendaGrid columns={columns} window={gridWin} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} view="semana" />
+          </>
+        )}
 
-      {day.current && <CurrentCard current={day.current} />}
+        {visao === "mes" && (
+          <>
+            <AutoRefresh />
+            <MonthCalendar
+              monthKey={monthKey}
+              selected={dayKey}
+              today={today}
+              loads={loads}
+              href={(d) => href({ dia: d, visao: "dia" })}
+              prevHref={monthHref(-1)}
+              nextHref={monthHref(1)}
+              size="grande"
+            />
+            <LoadLegend />
+            {barberOptions.length > 1 && (
+              <div className="lg:hidden">
+                <p className="text-sm text-tinta-2">Lotação de {barbers.find((b) => b.id === selected)?.name ?? "todos os barbeiros"}.</p>
+              </div>
+            )}
+          </>
+        )}
 
-      {empty && (
-        <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nada na agenda deste dia"}>
-          {moment.kind === "past" ? "Nenhum atendimento registrado neste dia." : "Sem horário de trabalho cadastrado ou sem clientes marcados."}
-        </Notice>
-      )}
+        {visao === "lista" && view && (
+          <>
+            <AutoRefresh />
+            {view.day.current && <CurrentCard current={view.day.current} />}
+            {view.day.sections.length === 0 && (
+              <Notice tone="neutro" title={monday ? "A barbearia fecha às segundas" : "Nada na agenda deste dia"}>
+                {view.moment.kind === "past" ? "Nenhum atendimento registrado neste dia." : "Sem horário de trabalho cadastrado ou sem clientes marcados."}
+              </Notice>
+            )}
+            <AgendaSections
+              sections={view.day.sections}
+              moment={view.moment}
+              barberNames={selected === ALL_BARBERS ? view.barberNames : null}
+              dayKey={dayKey}
+              nextBookingId={view.day.current && view.day.current.row.type === "booking" && !view.day.current.row.comanda ? view.day.current.row.id : null}
+            />
+            {walkIn && walkIn.services.length > 0 && (
+              <WalkInForm
+                key={`${dayKey}-${selected}`}
+                dayKey={dayKey}
+                isToday={dayKey === today}
+                barbers={barbers.filter((b) => barberIds.includes(b.id))}
+                defaultBarberId={defaultBarberId}
+                options={walkIn}
+              />
+            )}
+          </>
+        )}
+      </div>
 
-      <AgendaSections sections={day.sections} moment={moment} barberNames={selected === BOTH ? view.barberNames : null} dayKey={dayKey} nextBookingId={nextBookingId} />
-
-      {walkIn && walkIn.services.length > 0 && (
-        <WalkInForm
-          key={`${dayKey}-${selected}`}
-          dayKey={dayKey}
-          isToday={dayKey === today}
-          barbers={barbers.filter((b) => barberIds.includes(b.id))}
-          defaultBarberId={selected === BOTH ? (session.barberId && barberIds.includes(session.barberId) ? session.barberId : barberIds[0]) : selected}
-          options={walkIn}
-        />
-      )}
+      <aside aria-label="Calendário e barbeiros" className="hidden space-y-6 pt-4 lg:block">
+        {visao !== "mes" && (
+          <MonthCalendar monthKey={monthKey} selected={dayKey} today={today} loads={loads} href={dayHref} prevHref={monthHref(-1)} nextHref={monthHref(1)} />
+        )}
+        {visao !== "mes" && <LoadLegend />}
+        {barberOptions.length > 1 && <BarberList options={barberOptions} />}
+        {(visao === "dia" || visao === "semana") && <DesktopActions />}
+      </aside>
     </div>
   );
 }

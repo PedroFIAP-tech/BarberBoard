@@ -322,8 +322,30 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   acesso ou exclusão (contato do ShopSettings). Link em `/entrar`, no Confirmar do agendamento e em
   Barbearia → Detalhes (`components/client/legal.tsx`). O Google exige as duas para publicar o login.
 
-### Agenda e Comanda (`/b/agenda?dia=&barbeiro=`, `/b/comanda/[id]`)
-- Agenda do dia por barbeiro ou "Os dois": agendamentos, trechos livres (só de hoje em diante, a partir do
+### Agenda e Comanda (`/b/agenda?dia=&barbeiro=<id>|todos&visao=dia|semana|mes|lista`, `/b/comanda/[id]`)
+- **Visões** (`components/agenda/`): **Dia** (padrão) e **Semana** em grade (`agenda-grid.tsx`, 2 px por
+  minuto, eixo das horas preso à esquerda, cabeçalho preso em cima); **Mês** com a lotação de cada dia
+  (tocar abre o Dia); **Lista** = a lista do dia de antes, também a alternativa acessível ("Ver em lista").
+  - Dia: uma coluna por barbeiro; "Todos" = colunas lado a lado com largura mínima e rolagem lateral.
+    Semana: 3 dias a partir do escolhido no celular, dom–sáb no desktop (a página manda a união e cada
+    coluna se esconde por CSS); com "Todos", cada dia junta os barbeiros (expediente de qualquer um, só
+    bloqueios da barbearia toda desenhados) e os blocos ficam em raias com o nome do barbeiro.
+  - Bloco (`grid-event.tsx`): faixa com "10:00–10:45" (branca = principal/combo, cinza = extra, cor da
+    forma de pagamento com o nome no finalizado), nome, WhatsApp e serviço; atalhos WhatsApp e Abrir/Ver
+    comanda (toque de 44 px pela área estendida); tocar no resto abre o painel (detalhes, Não veio,
+    Desfazer). Bloco estreito (container query) mostra só o início e o primeiro nome.
+  - Indisponível = `hachurado` com o motivo escrito (`unavailableBands`); linha do agora em `alerta`.
+  - Tocar num horário vazio (`emptySlotAt`) ou no botão + (celular, preso sobre o eixo das horas, some ao
+    rolar para baixo; no desktop, os botões da lateral via evento `agenda:acao`) abre o painel (`Sheet`,
+    `<dialog>` nativo): Novo agendamento (`createWalkIn` com horário: nome ou WhatsApp, serviço, horários
+    livres de `bookingSlotsOf`), Encaixe agora (só hoje, abre a comanda) e Bloquear (`openGapsOf`).
+  - Celular, no padrão do App Barber: faixa da semana com a lotação (setas andam uma semana; tocar no mês
+    abre a visão Mês) e fila de avatares ("Todos" primeiro). Desktop (≥ 1024 px): lateral com o mini
+    calendário colorido pela lotação + legenda, a lista de barbeiros e as ações; a página marca
+    `data-largura="ampla"` e o `AreaShell` libera até 1152 px (`lg:has-[[data-largura=ampla]]`).
+  - Atualiza sozinha (`use-auto-refresh.ts`): `router.refresh()` a cada 30 s com a aba visível e ao
+    voltar o foco, pausado com painel aberto ou durante o arrasto/desfazer.
+- Agenda do dia por barbeiro ou "Todos": agendamentos, trechos livres (só de hoje em diante, a partir do
   próximo múltiplo de 15 min; trechos com menos de 15 min escondidos), bloqueios e o número do dia.
   CANCELLED some; NO_SHOW aparece, mas não conta. Qualquer barbeiro alterna entre os barbeiros.
 - Agendamento → **Abrir comanda** (Booking IN_PROGRESS; serviço simples ao preço do agendamento, combo vira
@@ -426,6 +448,7 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
 | alerta / alerta-fundo | #C1272D / #3A1416 | selo "Atrasado", erro |
 | poste-vermelho / poste-azul | #C1272D / #2B4C9B | listra do poste (`listra-poste`), com tinta |
 | pix, dinheiro, debito, credito (+ `-listra`), clube | fixas | formas de pagamento, sempre com o nome escrito |
+| lotacao-vaga / -quase / -lotado | #1D3324 / #47380F / #3A1416 | fundo do dia no calendário da Agenda, sempre com o medidor de 3 partes e a legenda |
 
 - O tema do shadcn é remapeado para os tokens (background = fundo, primary = acao, border = linha,
   input = campo, ring = tinta, raio 6 px, `color-scheme: dark`). Não há modo claro.
@@ -434,6 +457,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   No código os títulos continuam escritos com só a primeira letra maiúscula (o CSS deixa em caixa alta).
 - **Formas**: pílula nos botões (principal 56 px, `pillClass` 44 px), 14 px nos botões de serviço,
   6 px nos cartões, 12 px nos avisos, listas com divisória. Foco: anel de 3 px no azul do débito.
+- **Hachurado** (`hachurado`, linhas `linha` a 135° sobre `fundo`): horário indisponível na grade da Agenda
+  e dia fechado no calendário.
 - **Listra do poste** (vermelho, branco, azul, branco a 135°): `PoleStripe` embaixo do topo das telas
   de entrada e do cliente. A barra do poste das formas de pagamento (`PoleBar`) continua.
 - **Logo**: `BrandMark` (monograma "PH") até o arquivo chegar em `public/logo-ph.png`.
@@ -441,9 +466,10 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   PaymentBadge/PaymentButton (`payment-style.ts`), BigActionButton/BigActionLink, PillLink/pillClass,
   ServiceButton/ServiceLink, Notice (aviso, erro, neutro) e StatusBadge, ScreenTop/PoleStripe/
   SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
-  Toast, MoneyField. Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+  Toast (com duração e ação extra opcionais), MoneyField, Sheet (painel com `<dialog>` nativo) e Avatar
+  (inicial hoje; a foto entra no mesmo círculo). Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
 - **Navegação**: barra fixa embaixo em **todas as telas e larguras** (inclusive nos fluxos de agendar
-  e de comanda), com o conteúdo numa coluna de até 672 px. Duas barras (`components/nav/`):
+  e de comanda), com o conteúdo numa coluna de até 672 px (a Agenda usa até 1152 px no desktop). Duas barras (`components/nav/`):
   - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
   - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
     classificar fica no Mais).

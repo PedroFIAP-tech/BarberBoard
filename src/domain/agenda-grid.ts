@@ -4,7 +4,7 @@
 // Tudo em minutos do dia (Brasília), como em availability.ts; a tela só converte minutos em pixels.
 
 import type { AgendaBlockInput, AgendaBookingInput, AgendaWalkInInput, DayMoment } from "./agenda-day";
-import { freeGaps, type MinuteRange } from "./availability";
+import { freeGaps, freeSlots, type MinuteRange } from "./availability";
 
 /** Altura usada para o encaixe sem duração conhecida. */
 export const WALK_IN_FALLBACK_MIN = 30;
@@ -193,4 +193,28 @@ export function emptySlotAt(column: GridColumn, minute: number, moment: DayMomen
   if (column.unavailable.some((u) => hits(u.startMin, u.endMin))) return null;
   if (column.events.some((ev) => (ev.row.type !== "booking" || ev.row.status !== "NO_SHOW") && hits(ev.startMin, ev.endMin))) return null;
   return start;
+}
+
+const OCCUPYING = new Set(["SCHEDULED", "IN_PROGRESS", "DONE"]);
+
+/** O que ocupa a agenda do barbeiro no dia: bloqueios, folgas e agendamentos ativos; hoje, também o que já passou. */
+function busyOf(input: Pick<GridColumnInput, "blocks" | "bookings">, moment: DayMoment, stepMin: number): MinuteRange[] {
+  const busy: MinuteRange[] = [
+    ...input.blocks.map((b) => ({ start: b.startMin, end: b.endMin })),
+    ...input.bookings.filter((b) => OCCUPYING.has(b.status)).map((b) => ({ start: b.startMin, end: b.endMin })),
+  ];
+  if (moment.kind === "today") busy.push({ start: 0, end: Math.min(1440, Math.ceil(moment.nowMin / stepMin) * stepMin) });
+  return busy;
+}
+
+/** Inícios livres para um serviço de `durationMin` (Novo agendamento do painel). Dia passado: nenhum. */
+export function bookingSlotsOf(input: Pick<GridColumnInput, "workRanges" | "blocks" | "bookings">, durationMin: number, moment: DayMoment, stepMin = 15): number[] {
+  if (moment.kind === "past") return [];
+  return freeSlots({ workRanges: input.workRanges, busy: busyOf(input, moment, stepMin), durationMin, stepMin });
+}
+
+/** Trechos livres do dia (Bloquear do painel), a partir de agora quando é hoje. Dia passado: nenhum. */
+export function openGapsOf(input: Pick<GridColumnInput, "workRanges" | "blocks" | "bookings">, moment: DayMoment, stepMin = 15): MinuteRange[] {
+  if (moment.kind === "past") return [];
+  return freeGaps(input.workRanges, busyOf(input, moment, stepMin)).filter((g) => g.end - g.start >= stepMin);
 }

@@ -1,8 +1,9 @@
 "use client";
 
-// Toast escuro no rodapé, com "Desfazer" (~6 s). Anunciado ao leitor de tela (aria-live).
+// Toast escuro no rodapé, com "Desfazer" (~6 s, ou o tempo pedido) e, se precisar, outra ação ao
+// lado (ex.: "Avisar no WhatsApp"). Anunciado ao leitor de tela (aria-live).
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 export const TOAST_MS = 6000;
 
@@ -11,17 +12,22 @@ export function Toast({
   onUndo,
   onClose,
   undoing = false,
+  durationMs = TOAST_MS,
+  children,
 }: {
   message: string | null;
   onUndo?: () => void;
   onClose: () => void;
   undoing?: boolean;
+  durationMs?: number;
+  /** Ação extra, entre a mensagem e o "Desfazer". */
+  children?: ReactNode;
 }) {
   useEffect(() => {
     if (!message || undoing) return;
-    const timer = setTimeout(onClose, TOAST_MS);
+    const timer = setTimeout(onClose, durationMs);
     return () => clearTimeout(timer);
-  }, [message, onClose, undoing]);
+  }, [message, onClose, undoing, durationMs]);
 
   return (
     <div
@@ -31,6 +37,7 @@ export function Toast({
       {message && (
         <div data-surface="topo" className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-xl border border-contorno bg-cartao-alto py-2 pr-2 pl-4 text-tinta">
           <p className="min-w-0 flex-1 text-base">{message}</p>
+          {children}
           {onUndo && (
             <button
               type="button"

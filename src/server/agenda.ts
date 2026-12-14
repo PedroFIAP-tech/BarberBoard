@@ -364,6 +364,20 @@ export async function moveBookingByStaff(
   }
 }
 
+// ─── Serviços do painel ─────────────────────────────────────────────────────
+
+export type AgendaService = { id: string; name: string; priceCents: number; durationMin: number };
+
+/** Serviços que dá para agendar ou encaixar pelo painel da grade (ativos, com duração). */
+export async function listAgendaServices(db: PrismaClient): Promise<AgendaService[]> {
+  const services = await db.service.findMany({
+    where: { active: true, durationMin: { not: null } },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, defaultPriceCents: true, durationMin: true },
+  });
+  return services.map((s) => ({ id: s.id, name: s.name, priceCents: s.defaultPriceCents, durationMin: s.durationMin! }));
+}
+
 // ─── Encaixe ────────────────────────────────────────────────────────────────
 
 export type WalkInOptions = {
