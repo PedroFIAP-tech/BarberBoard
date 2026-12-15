@@ -5,8 +5,8 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PaymentMethodValue } from "@/domain/payments";
 import { calcFee } from "@/domain/pricing";
-import { nextCycle, situationLabel, subscriptionSituation, type SubscriptionSituationKind } from "@/domain/subscription";
-import { dayBoundsBR, dayKeyFromDbDate, monthKeyOf, shiftMonthKey, toDayKeyBR, toDbDate } from "@/lib/dates";
+import { nextCycle, paymentDayLimits, situationLabel, subscriptionSituation, type SubscriptionSituationKind } from "@/domain/subscription";
+import { dayBoundsBR, dayKeyFromDbDate, instantFromDayAndTime, monthKeyOf, shiftMonthKey, toDayKeyBR, toDbDate } from "@/lib/dates";
 import { findOrCreateCustomer, type NewCustomer } from "./customers";
 import { feeFor } from "./payments";
 import { cutsUsedInCycle } from "./subscriptions";
@@ -129,7 +129,20 @@ export async function clubStats(db: Db, todayKey: string) {
   return { activeCount: active, paymentsMonthCents: payments._sum.amountCents ?? 0, byPlan: byPlan.map((p) => ({ planId: p.planId, count: p._count._all })) };
 }
 
-export type PaymentInput = { method: PaymentMethodValue; requestId: string; now: Date };
+/** `paidDayKey`: dia em que pagou (sem ele, hoje). */
+export type PaymentInput = { method: PaymentMethodValue; requestId: string; now: Date; paidDayKey?: string };
+
+/** Dia e instante do pagamento: hoje = agora; dia passado = meio-dia dele. */
+function paidWhen({ now, paidDayKey }: PaymentInput, cycleStartKey: string | null): { dayKey: string; at: Date } {
+  const today = toDayKeyBR(now);
+  if (!paidDayKey || paidDayKey === today) return { dayKey: today, at: now };
+  const { min, max } = paymentDayLimits(cycleStartKey, today);
+  const at = instantFromDayAndTime(paidDayKey, "12:00");
+  if (!at) throw new ClubError("Dia do pagamento inválido.");
+  if (paidDayKey > max) throw new ClubError("O dia do pagamento não pode ser no futuro.");
+  if (paidDayKey < min) throw new ClubError(cycleStartKey ? "O dia do pagamento é de antes do ciclo atual." : "O dia do pagamento pode ser de até 1 mês atrás.");
+  return { dayKey: paidDayKey, at };
+}
 
 async function paymentRow(tx: Prisma.TransactionClient, priceCents: number, method: PaymentMethodValue) {
   const feeBps = await feeFor(tx, method, 1);
@@ -138,7 +151,7 @@ async function paymentRow(tx: Prisma.TransactionClient, priceCents: number, meth
 
 /**
  * Novo assinante: escolhe um cliente (ou cria pelo nome + WhatsApp; WhatsApp que já existe reaproveita
- * o cliente) e já registra a primeira mensalidade (o ciclo começa hoje). Um ACTIVE por cliente (índice
+ * o cliente) e já registra a primeira mensalidade (o ciclo começa no dia do pagamento). Um ACTIVE por cliente (índice
  * no banco). Toque duplo: o mesmo requestId devolve a assinatura já criada.
  */
 export async function createSubscriber(
@@ -154,8 +167,8 @@ export async function createSubscriber(
       const customerId = "id" in input.customer ? input.customer.id : await findOrCreateCustomer(tx, input.customer);
       if (!(await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) throw new ClubError("Cliente não encontrado.");
       if (await tx.subscription.findFirst({ where: { customerId, status: "ACTIVE" }, select: { id: true } })) throw new ClubError(ALREADY_SUBSCRIBED);
-      const today = toDayKeyBR(input.now);
-      const cycle = nextCycle({ currentDueDayKey: null, paidDayKey: today });
+      const paid = paidWhen(input, null);
+      const cycle = nextCycle({ currentDueDayKey: null, paidDayKey: paid.dayKey });
       const sub = await tx.subscription.create({
         data: { customerId, planId: input.planId, cycleStart: toDbDate(cycle.cycleStart), dueDate: toDbDate(cycle.dueDate) },
         select: { id: true },
@@ -163,7 +176,7 @@ export async function createSubscriber(
       await tx.subscriptionPayment.create({
         data: {
           subscriptionId: sub.id,
-          paidAt: input.now,
+          paidAt: paid.at,
           ...(await paymentRow(tx, plan.priceCents, input.method)),
           cycleStart: toDbDate(cycle.cycleStart),
           cycleEnd: toDbDate(cycle.dueDate),
@@ -184,7 +197,7 @@ export async function createSubscriber(
 
 /**
  * Registrar mensalidade: valor do plano, taxa da forma congelada, ciclo novo (domain nextCycle: paga
- * em dia continua do vencimento; atrasada começa hoje). A assinatura fica travada (FOR UPDATE) e o
+ * em dia continua do vencimento; atrasada começa no dia do pagamento). A assinatura fica travada (FOR UPDATE) e o
  * requestId impede dois registros num toque duplo.
  */
 export async function registerPayment(db: PrismaClient, subscriptionId: string, input: PaymentInput): Promise<{ dueKey: string; repeated: boolean }> {
@@ -193,14 +206,15 @@ export async function registerPayment(db: PrismaClient, subscriptionId: string, 
       await tx.$queryRaw`SELECT id FROM subscriptions WHERE id = ${subscriptionId} FOR UPDATE`;
       const repeated = await tx.subscriptionPayment.findUnique({ where: { requestId: input.requestId }, select: { subscription: { select: { dueDate: true } } } });
       if (repeated) return { dueKey: dayKeyFromDbDate(repeated.subscription.dueDate), repeated: true };
-      const sub = await tx.subscription.findUnique({ where: { id: subscriptionId }, select: { status: true, dueDate: true, plan: { select: { priceCents: true } } } });
+      const sub = await tx.subscription.findUnique({ where: { id: subscriptionId }, select: { status: true, cycleStart: true, dueDate: true, plan: { select: { priceCents: true } } } });
       if (!sub) throw new ClubError("Assinatura não encontrada.");
       if (sub.status !== "ACTIVE") throw new ClubError("Assinatura cancelada: faça uma nova.");
-      const cycle = nextCycle({ currentDueDayKey: dayKeyFromDbDate(sub.dueDate), paidDayKey: toDayKeyBR(input.now) });
+      const paid = paidWhen(input, dayKeyFromDbDate(sub.cycleStart));
+      const cycle = nextCycle({ currentDueDayKey: dayKeyFromDbDate(sub.dueDate), paidDayKey: paid.dayKey });
       await tx.subscriptionPayment.create({
         data: {
           subscriptionId,
-          paidAt: input.now,
+          paidAt: paid.at,
           ...(await paymentRow(tx, sub.plan.priceCents, input.method)),
           cycleStart: toDbDate(cycle.cycleStart),
           cycleEnd: toDbDate(cycle.dueDate),

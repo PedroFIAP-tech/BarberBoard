@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { formatDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
-import { methodSchema, newSubscriberSchema, planSchema, requestIdSchema } from "@/schemas/club";
+import { methodSchema, newSubscriberSchema, paidDaySchema, planSchema, requestIdSchema } from "@/schemas/club";
 import { formText, isId } from "@/server/action-helpers";
 import { requireOwner } from "@/server/auth/session";
 import { cancelSubscription, ClubError, createSubscriber, registerPayment, savePlan, setPlanActive } from "@/server/club-admin";
@@ -29,9 +29,11 @@ export async function registerPaymentAction(subscriptionId: string, formData: Fo
   const method = methodSchema.safeParse(formText(formData, "method"));
   const requestId = requestIdSchema.safeParse(formText(formData, "requestId"));
   if (!isId(subscriptionId) || !method.success || !requestId.success) back({ erro: "Escolha a forma de pagamento." });
+  const paidDay = paidDaySchema.safeParse(formText(formData, "paidDay"));
+  if (!paidDay.success) back({ erro: "Escolha o dia do pagamento." });
   let params: Record<string, string>;
   try {
-    const { dueKey } = await registerPayment(getDb(), subscriptionId, { method: method.data, requestId: requestId.data, now: new Date() });
+    const { dueKey } = await registerPayment(getDb(), subscriptionId, { method: method.data, requestId: requestId.data, paidDayKey: paidDay.data, now: new Date() });
     params = { ok: `Mensalidade registrada. Próximo vencimento: ${formatDayKeyBR(dueKey)}.` };
   } catch (e) {
     params = { erro: failure(e, "registrar mensalidade") };
@@ -63,16 +65,18 @@ export async function createSubscriberAction(formData: FormData) {
     whatsapp: formText(formData, "whatsapp"),
     planId: formText(formData, "planId"),
     method: formText(formData, "method"),
+    paidDay: formText(formData, "paidDay"),
     requestId: formText(formData, "requestId"),
   });
   if (!parsed.success) back({ q, erro: parsed.error.issues[0]?.message ?? "Confira os campos." }, "/b/clube/novo");
-  const { customerId, name, whatsapp, planId, method, requestId } = parsed.data;
+  const { customerId, name, whatsapp, planId, method, paidDay, requestId } = parsed.data;
   let error: string | null = null;
   try {
     await createSubscriber(getDb(), {
       customer: customerId === "novo" ? { name, whatsapp: whatsapp || null } : { id: customerId },
       planId,
       method,
+      paidDayKey: paidDay,
       requestId,
       now: new Date(),
     });

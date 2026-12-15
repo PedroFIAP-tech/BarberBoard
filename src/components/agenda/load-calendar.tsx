@@ -4,6 +4,7 @@
 // já é Pix no app. Dia passado não tem lotação: aparece esmaecido e neutro.
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { LOAD_LABELS, monthWeeks, type LoadLevel } from "@/domain/month-load";
 import { formatDayShortBR, formatMonthLongBR, weekdayOfDayKey } from "@/lib/dates";
@@ -144,6 +145,7 @@ export function WeekStrip({
   monthHref,
   prevHref,
   nextHref,
+  calendar,
 }: {
   days: string[];
   selected: string;
@@ -154,6 +156,8 @@ export function WeekStrip({
   monthHref: string;
   prevHref: string;
   nextHref: string;
+  /** Botão do calendário, ao lado das setas. */
+  calendar?: ReactNode;
 }) {
   return (
     <nav aria-label="Dias da semana" className="space-y-1">
@@ -168,6 +172,7 @@ export function WeekStrip({
         <Link href={nextHref} aria-label="Próxima semana" className="inline-flex size-11 items-center justify-center rounded-full hover:bg-tinta/10">
           <ChevronRight aria-hidden className="size-5" />
         </Link>
+        {calendar}
       </div>
       <ul className="grid grid-cols-7 gap-1">
         {days.map((day) => {

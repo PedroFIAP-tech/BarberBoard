@@ -14,10 +14,11 @@ test("planSchema", () => {
 });
 
 test("newSubscriberSchema: cliente novo precisa de nome", () => {
-  const base = { whatsapp: "", planId: "p1", method: "PIX", requestId: "123e4567-e89b-42d3-a456-426614174000" };
+  const base = { whatsapp: "", planId: "p1", method: "PIX", paidDay: "2026-12-15", requestId: "123e4567-e89b-42d3-a456-426614174000" };
   assert.equal(newSubscriberSchema.safeParse({ ...base, customerId: "c1", name: "" }).success, true);
   const missing = newSubscriberSchema.safeParse({ ...base, customerId: "novo", name: "" });
   assert.equal(missing.success, false);
   assert.equal(missing.error?.issues[0]?.message, "Informe o nome do cliente novo.");
   assert.equal(newSubscriberSchema.safeParse({ ...base, customerId: "", name: "" }).success, false);
+  assert.equal(newSubscriberSchema.safeParse({ ...base, customerId: "c1", name: "", paidDay: "2026-02-30" }).success, false);
 });

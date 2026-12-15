@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { DayPickerLink } from "@/components/calendar/date-picker";
+import { DayStrip } from "@/components/calendar/day-strip";
 import { bookingHref, one, type BookingParams } from "@/components/client/booking-url";
 import { BarberAvatar, ClientTop, ServiceRow, dayLabel } from "@/components/client/parts";
 import { bigActionClass } from "@/components/ui-barber/buttons";
@@ -9,11 +11,12 @@ import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
 import { SectionTitle } from "@/components/ui-barber/screen-top";
 import { WEEKDAY_LONG, slotPeriods } from "@/domain/booking-rules";
+import type { DayMarks } from "@/domain/date-picker";
 import { weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { currentBookingAccess } from "@/server/auth/client-access";
-import { BOOKING_TAKEN_MESSAGE, BookingError, getBookingPicker, type PickerView } from "@/server/booking";
+import { BOOKING_TAKEN_MESSAGE, BookingError, getBookingDayMarks, getBookingPicker, type PickerView } from "@/server/booking";
 import { rescheduleAction } from "./actions";
 
 export const metadata: Metadata = { title: "Agendar · Barbearia PH" };
@@ -84,10 +87,11 @@ async function Agendar({ searchParams }: { searchParams: PageProps<"/agendar">["
     );
   }
 
-  return <SlotPicker view={view} taken={one(sp.erro) === "ocupado"} />;
+  const marks = await getBookingDayMarks(getDb(), view, new Date());
+  return <SlotPicker view={view} marks={marks} taken={one(sp.erro) === "ocupado"} />;
 }
 
-function SlotPicker({ view, taken }: { view: Extract<PickerView, { kind: "slots" }>; taken: boolean }) {
+function SlotPicker({ view, marks, taken }: { view: Extract<PickerView, { kind: "slots" }>; marks: DayMarks; taken: boolean }) {
   const base: BookingParams = { servico: view.reschedule ? undefined : view.service.id, remarcar: view.reschedule?.id, barbeiro: view.barberChoice, dia: view.dayKey };
   const chosenBarber = view.barbers.find((b) => b.id === view.barberChoice);
   const weekdayName = WEEKDAY_LONG[weekdayOfDayKey(view.dayKey)].toLowerCase();
@@ -144,8 +148,23 @@ function SlotPicker({ view, taken }: { view: Extract<PickerView, { kind: "slots"
       </section>
 
       <section aria-labelledby="que-dia" className="space-y-3">
-        <SectionTitle id="que-dia">Que dia?</SectionTitle>
-        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6" aria-label="Dias">
+        <SectionTitle
+          id="que-dia"
+          action={
+            <DayPickerLink
+              basePath="/agendar"
+              params={{ ...base, dia: undefined, barbeiro: view.barberChoice === "any" ? undefined : view.barberChoice }}
+              value={view.dayKey}
+              min={view.days[0].dayKey}
+              max={view.days[view.days.length - 1].dayKey}
+              marks={marks}
+              disableClosed
+            />
+          }
+        >
+          Que dia?
+        </SectionTitle>
+        <DayStrip label="Dias" selected={view.dayKey}>
           {view.days.map((d) => {
             const active = d.dayKey === view.dayKey;
             const box = "flex h-[76px] w-[52px] shrink-0 flex-col items-center justify-center rounded-servico";
@@ -170,7 +189,7 @@ function SlotPicker({ view, taken }: { view: Extract<PickerView, { kind: "slots"
               </li>
             );
           })}
-        </ul>
+        </DayStrip>
       </section>
 
       <section aria-labelledby="que-horas" className="space-y-3">

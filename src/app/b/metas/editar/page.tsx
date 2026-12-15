@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { GoalForm } from "@/components/metas/goal-form";
-import { RecorteNav } from "@/components/numeros/parts";
+import { MonthNav, RecorteNav } from "@/components/numeros/parts";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { monthName, workDaysExplanation } from "@/domain/periods";
@@ -55,6 +55,15 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
   return (
     <div className={cn("space-y-6", FORM_COLUMN)}>
       <ScreenTop title={`Metas de ${name}`} back={back}>
+        <MonthNav
+          basePath="/b/metas/editar"
+          monthKey={monthKey}
+          label={monthName(monthKey)}
+          prevMonth={shiftMonthKey(monthKey, -1)}
+          nextMonth={monthKey < maxMonth ? shiftMonthKey(monthKey, 1) : null}
+          maxMonth={maxMonth}
+          params={{ barbeiro: view.barber.id }}
+        />
         <RecorteNav basePath="/b/metas/editar" params={{ mes: monthKey }} barbers={view.barbers} selected={view.barber.id} withUnit={false} />
       </ScreenTop>
       <p className="text-tinta-2">A meta da Unidade é a soma das metas dos barbeiros.</p>

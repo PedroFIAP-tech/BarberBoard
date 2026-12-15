@@ -53,7 +53,7 @@ async function CashDay({ searchParams }: { searchParams: PageProps<"/b/caixa">["
   return (
     <div className="space-y-7">
       <ScreenTop eyebrow="Barbearia PH" title="Caixa do dia">
-        <DayStepper basePath="/b/caixa" dayKey={dayKey} today={today} />
+        <DayStepper basePath="/b/caixa" dayKey={dayKey} today={today} max={today} />
         <CashTop cash={cash} segments={segments} isToday={dayKey === today} />
       </ScreenTop>
 

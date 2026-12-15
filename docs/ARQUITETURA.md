@@ -102,7 +102,7 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Papéis: quem é equipe, quem tem acesso de dono (OWNER e ADMIN), o papel no arrastar e o nome na tela (`roles`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Papéis: quem é equipe, quem tem acesso de dono (OWNER e ADMIN), o papel no arrastar e o nome na tela (`roles`). Calendário: limites, dias desabilitados com o motivo, teclado, texto e marcas de cada dia (`date-picker`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
 | `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (dias da agenda lidos de uma vez para a lista, o Dia e a Semana; lotação dos dias; remarcar pelo arrastar com `moveBookingByStaff`; encaixe; bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
@@ -289,6 +289,9 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   bloqueios; dia aberto = há trecho em que o serviço cabe), até `ShopSettings.bookingHorizonDays`; os
   horários, de `server/availability.ts` `freeSlotsByBarber` (passo `slotIntervalMin`). "Tanto faz" =
   `domain/availability.anyBarberSlots`, com o barbeiro menos ocupado primeiro.
+- "Que dia?": faixa de dias (`calendar/day-strip.tsx`: desliza no celular, setas a partir de 640 px, sem barra
+  de rolagem) e o calendário, com cada dia livre, sem horário ou fechado (`getBookingDayMarks`, que lê a
+  faixa toda em 3 consultas com `availability.freeDays`). O Remarcar usa a mesma tela.
 - `createBooking` revalida o horário, faz o upsert do `Customer` pelo WhatsApp (o nome já cadastrado não
   muda; origin BOOKING) e cria o `Booking` (preço e duração congelados, CLIENT_APP, `requestId`) numa
   transação. A EXCLUDE (23P01) vira "Esse horário acabou de ser ocupado. Escolha outro." Toque duplo
@@ -345,7 +348,8 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   - Tocar num horário vazio (`emptySlotAt`) ou no botão + (celular, preso sobre o eixo das horas, some ao
     rolar para baixo; no desktop, os botões da lateral via evento `agenda:acao`) abre o painel (`Sheet`,
     `<dialog>` nativo): Novo agendamento (`createWalkIn` com horário: nome ou WhatsApp, serviço, horários
-    livres de `bookingSlotsOf`), Encaixe agora (só hoje, abre a comanda) e Bloquear (`openGapsOf`).
+    livres de `bookingSlotsOf`), Encaixe agora (só hoje, abre a comanda) e Bloquear (`openGapsOf`; o dia pode
+    ser outro, escolhido no calendário: se não está na grade, `blockDayAction` lê a agenda dele).
   - Celular, no padrão do App Barber: faixa da semana com a lotação (setas andam uma semana; tocar no mês
     abre a visão Mês) e fila de avatares ("Todos" primeiro; todos em círculo do tamanho da futura foto, o
     escolhido com contorno e o nome em pílula). Desktop (≥ 1024 px): o topo preto ocupa a largura toda e,
@@ -459,7 +463,8 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   lado maior até 1600 px, JPEG 0,8), bem abaixo do limite de 4,5 MB do corpo na Vercel; PDF acima de 4 MB
   recebe erro claro antes de enviar.
 - Combo: 2 ou mais componentes diferentes; preço = soma dos componentes com o selo "a confirmar".
-- Clube: novo assinante paga a 1ª mensalidade na hora e o ciclo começa hoje; mensalidade atrasada reinicia
+- Clube: "Pago em" = hoje ou um dia passado (`paymentDayLimits`: desde o início do ciclo; assinatura nova, até 1
+  mês atrás); o vencimento é sempre calculado. Novo assinante paga a 1ª mensalidade e o ciclo começa no dia do pagamento; mensalidade atrasada reinicia
   o ciclo a partir de hoje (`domain/subscription.nextCycle`).
 
 ## 7. Interface e tokens ("Barbearia PH", preto e branco)
@@ -504,6 +509,14 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
   Toast (com duração e ação extra opcionais), MoneyField, Sheet (painel com `<dialog>` nativo) e Avatar
   (inicial hoje; a foto entra no mesmo círculo). Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
+- **Calendário** (`components/calendar/date-picker.tsx`): toda data do app passa por ele (nunca
+  `<input type="date">`). `DayPickerLink` (?dia=) e `MonthPickerLink` (?mes= ou ?data=) navegam; `DateField` é o
+  campo de formulário. É um `<dialog>` nativo: painel embaixo no celular, popover ao lado do botão a partir
+  de 1024 px; Esc ou toque fora fecha e o foco volta. Dia que não dá para escolher fica riscado ou hachurado e
+  com o motivo escrito para o leitor de tela, nunca só na cor. Nas telas do barbeiro os dias mostram a
+  lotação da Agenda, lida a cada mês aberto em `GET /b/calendario` (só a equipe; mesma `getDaysLoad`); se a
+  leitura falhar, o calendário funciona sem ela. Dia fechado só é desabilitado onde não há o que fazer nele
+  (Agendar, Bloquear): na Agenda e nas Comandas dá para abrir, porque pode haver encaixe.
 - **Navegação** (`components/nav/`), em **todas as telas** (inclusive nos fluxos de agendar e de comanda):
   barra fixa embaixo no celular, com o conteúdo numa coluna de até 672 px. O cliente tem a barra em
   todas as larguras. O **barbeiro no desktop (≥ 1024 px)** tem o **menu lateral** (`side-nav.tsx`: logo

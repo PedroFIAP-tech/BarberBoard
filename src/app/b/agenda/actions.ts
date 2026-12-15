@@ -5,9 +5,12 @@
 // Cada action verifica a sessão (requireStaff) e devolve { ok } ou a mensagem de erro pronta.
 
 import { revalidatePath } from "next/cache";
+import type { DayMoment } from "@/domain/agenda-day";
+import type { GridColumnInput } from "@/domain/agenda-grid";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
 import {
+  blockDaySchema,
   blockSchema,
   bookingRefSchema,
   moveBookingSchema,
@@ -18,7 +21,7 @@ import {
   type MoveBookingInput,
   type WalkInActionInput,
 } from "@/schemas/comanda";
-import { createAgendaBlock, moveBookingByStaff, removeAgendaBlock, type MovedBooking } from "@/server/agenda";
+import { columnOf, createAgendaBlock, getAgendaDays, moveBookingByStaff, removeAgendaBlock, type MovedBooking } from "@/server/agenda";
 import { moveActorRole } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { ComandaError, createWalkIn, openComandaFromBooking, undoBookingNoShow } from "@/server/comanda";
@@ -79,6 +82,23 @@ export async function blockAction(input: BlockInput): Promise<AgendaActionResult
     await createAgendaBlock(getDb(), { ...parsed.data, reason: parsed.data.reason || null, now: new Date() });
     return { message: "Horário bloqueado" };
   });
+}
+
+export type BlockDayResult = { ok: true; moment: DayMoment; input: GridColumnInput } | { ok: false; error: string };
+
+/** A agenda de um dia que não está na tela, para o Bloquear oferecer os trechos livres dele. */
+export async function blockDayAction(input: { barberId: string; dayKey: string }): Promise<BlockDayResult> {
+  await requireStaff();
+  const parsed = blockDaySchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Dia inválido." };
+  const { barberId, dayKey } = parsed.data;
+  try {
+    const [day] = await getAgendaDays(getDb(), { dayKeys: [dayKey], barberIds: [barberId], now: new Date() });
+    return { ok: true, moment: day.moment, input: columnOf(day.inputs, barberId, dayKey) };
+  } catch (error) {
+    logActionError("agenda", "dia do bloqueio", error);
+    return { ok: false, error: "Não foi possível abrir esse dia. Tente de novo." };
+  }
 }
 
 export async function removeBlockAction(input: { id: string }): Promise<AgendaActionResult> {

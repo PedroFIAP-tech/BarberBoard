@@ -163,6 +163,16 @@ describe("telas de entrada (banco)", { skip: !isLocal && "TEST_DATABASE_URL ause
     const stats = await clubStats(db, "2026-12-12");
     assert.equal(stats.paymentsMonthCents, 8900 * 2);
 
+    // "Pago em" num dia passado: o ciclo da atrasada e a Recorrência usam o dia em que pagou.
+    const lateCustomer = await findOrCreateCustomer(db, { name: "Pagou ontem", whatsapp: null });
+    const late = await db.subscription.create({ data: { customerId: lateCustomer, planId: id.plan, cycleStart: toDbDate("2026-11-05"), dueDate: toDbDate("2026-12-05") } });
+    const payLate = (paidDayKey: string) => registerPayment(db, late.id, { method: "PIX", requestId: randomUUID(), now: new Date("2026-12-12T15:00:00Z"), paidDayKey });
+    await assert.rejects(payLate("2026-12-13"), /futuro/);
+    await assert.rejects(payLate("2026-11-04"), /antes do ciclo/);
+    assert.equal((await payLate("2026-12-10")).dueKey, "2027-01-10");
+    const latePayment = await db.subscriptionPayment.findFirstOrThrow({ where: { subscriptionId: late.id } });
+    assert.equal(latePayment.paidAt.toISOString(), "2026-12-10T15:00:00.000Z");
+
     await cancelSubscription(db, sub.id, new Date());
     await assert.rejects(registerPayment(db, sub.id, { method: "PIX", requestId: randomUUID(), now: new Date() }), /cancelada/);
     await assert.rejects(cancelSubscription(db, sub.id, new Date()), /já cancelada/);

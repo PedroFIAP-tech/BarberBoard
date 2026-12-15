@@ -70,6 +70,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
           label={capitalize(monthName(monthKey))}
           prevMonth={shiftMonthKey(monthKey, -1)}
           nextMonth={isCurrent ? null : shiftMonthKey(monthKey, 1)}
+          maxMonth={currentMonth}
           params={{ recorte: scope.barberId ?? "unidade" }}
         />
         <RecorteNav basePath="/b/metas" params={{ mes: monthKey }} barbers={view.barbers} selected={scope.barberId} unitFirst={false} />
