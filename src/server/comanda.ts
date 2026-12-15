@@ -219,7 +219,7 @@ type LockedBooking = {
   service_id: string;
   starts_at: Date;
   price_cents: number;
-  origin: "CLIENT_APP" | "BARBER";
+  origin: "CLIENT_APP" | "BARBER" | "WALK_IN";
 };
 
 async function lockBooking(tx: Tx, id: string): Promise<LockedBooking> {
@@ -302,7 +302,7 @@ async function walkInByRequest(db: PrismaClient, requestId: string): Promise<Wal
 }
 
 /**
- * Encaixar cliente. "Agora" (só hoje): agendamento do barbeiro (origin BARBER, IN_PROGRESS, de
+ * Encaixar cliente. "Agora" (só hoje): agendamento de encaixe (origin WALK_IN, IN_PROGRESS, de
  * agora até agora + duração) + comanda ABERTA. Se não houver cliente (o agendamento exige um) ou
  * se o agora cruzar outro agendamento (ex.: o anterior acabou antes da hora), abre só a comanda,
  * sem agendamento: a venda nunca fica travada. Num horário livre do dia: só o agendamento.
@@ -338,7 +338,7 @@ export async function createWalkIn(db: PrismaClient, input: WalkInInput): Promis
                 priceCents: menu.defaultPriceCents,
                 durationMin: menu.durationMin!,
                 status: "IN_PROGRESS",
-                origin: "BARBER",
+                origin: "WALK_IN",
                 requestId: input.requestId,
               },
               select: { id: true },
@@ -647,7 +647,7 @@ export async function discardWalkIn(db: PrismaClient, input: { id: string; now: 
     const comanda = await lockOpenComanda(tx, input.id);
     if (comanda.booking_id) {
       const booking = await lockBooking(tx, comanda.booking_id);
-      if (booking.origin !== "BARBER") throw new ComandaError("Comanda de agendamento do cliente: use “Cliente não veio”.");
+      if (booking.origin === "CLIENT_APP") throw new ComandaError("Comanda de agendamento do cliente: use “Cliente não veio”.");
       await tx.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED", cancelledAt: input.now } });
     }
     await tx.appointment.delete({ where: { id: input.id } });

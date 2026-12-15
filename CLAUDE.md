@@ -33,7 +33,7 @@ src/components/ui-barber/, toques de 44 px ou mais, títulos (h1/h2) em Barlow C
 CSS (no código, só a primeira letra maiúscula), listra do poste, sem emoji. Navegação em TODAS as telas:
 barra embaixo no celular; no desktop (>= 1024 px) o barbeiro tem menu lateral e o conteúdo ocupa a tela
 (até 1440 px, letra e espaçamento maiores); o cliente tem sempre a barra embaixo (cliente: Barbearia ·
-Agendar · Meus horários · Conta; barbeiro, em /b: Agenda · Caixa · Números · Clientes · Mais). O celular
+Agendar · Meus horários · Conta; barbeiro, em /b: Agenda · Comandas · Caixa · Números · Clientes · Mais). O celular
 não muda com o desktop. Detalhes em docs/ARQUITETURA.md ("Interface e tokens").
 
 As planilhas de referência ficam em docs/referencia/ e não são versionadas:
@@ -166,6 +166,10 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   desconto rateado nos itens (os itens sempre somam o total). Clube só para assinante com corte no ciclo:
   consome 1 corte, total 0, itens a preço 0; comanda com produto não vai no clube. Desfazer a finalização
   só no mesmo dia.
+- Aba Comandas: as comandas do dia (Abertas por padrão · Finalizadas · Não veio · Todas), por barbeiro (o
+  barbeiro vê as dele; dono e administrador, todas), com a origem: "Agendada pelo cliente no app" (CLIENT_APP),
+  "Agendada pelo barbeiro" (BARBER) ou "Encaixe" (WALK_IN, gravado pelo "Encaixe agora"; comanda sem
+  agendamento também é encaixe). O ícone mostra quantas comandas estão abertas.
 - Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
   PriceRules ficam só para a importação. Preço dos combos: a confirmar.
 - Clube: plano confirmado 2 cortes por mês por R$ 89. A tela Clube mostra "Avulso sairia R$ X: você economiza R$ Y",

@@ -45,7 +45,8 @@ function finalizeLabel(choice: PaymentChoice, totalCents: number, clubLabel: str
   return "Escolha como pagou";
 }
 
-export function ComandaBoard({ view, agendaHref }: { view: ComandaView; agendaHref: string }) {
+export function ComandaBoard({ view, back }: { view: ComandaView; back: { href: string; label: string } }) {
+  const agendaHref = back.href;
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -265,7 +266,7 @@ export function ComandaBoard({ view, agendaHref }: { view: ComandaView; agendaHr
           </div>
         </>
       ) : (
-        <ClosedSummary view={view} pending={pending} onUndo={() => act(() => undoFinalizeAction({ id: view.id }), (r) => setToast({ message: r.message, undo: false }))} agendaHref={agendaHref} />
+        <ClosedSummary view={view} pending={pending} onUndo={() => act(() => undoFinalizeAction({ id: view.id }), (r) => setToast({ message: r.message, undo: false }))} back={back} />
       )}
 
       <Toast
@@ -282,7 +283,7 @@ export function ComandaBoard({ view, agendaHref }: { view: ComandaView; agendaHr
   );
 }
 
-function ClosedSummary({ view, pending, onUndo, agendaHref }: { view: ComandaView; pending: boolean; onUndo: () => void; agendaHref: string }) {
+function ClosedSummary({ view, pending, onUndo, back }: { view: ComandaView; pending: boolean; onUndo: () => void; back: { href: string; label: string } }) {
   return (
     <section aria-labelledby="pagamento" className="space-y-3">
       <SectionTitle id="pagamento">Como pagou</SectionTitle>
@@ -324,8 +325,8 @@ function ClosedSummary({ view, pending, onUndo, agendaHref }: { view: ComandaVie
         <p className="text-sm text-tinta-2">A finalização só pode ser desfeita no mesmo dia.</p>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <Link href={agendaHref} className={pillClass("contorno", "w-full")}>
-          Voltar à agenda
+        <Link href={back.href} className={pillClass("contorno", "w-full")}>
+          {back.label === "Agenda" ? "Voltar à agenda" : `Voltar a ${back.label}`}
         </Link>
         <Link href={`/b/caixa?dia=${view.dayKey}`} className={pillClass("contorno", "w-full")}>
           Ver o caixa

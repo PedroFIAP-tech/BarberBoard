@@ -40,11 +40,13 @@ export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathn
       aria-label="Principal"
       className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)]", area === "barbeiro" && "lg:hidden")}
     >
-      <ul className="mx-auto grid max-w-2xl auto-cols-fr grid-flow-col px-1">
+      {/* Barbeiro (6 itens): cada item com a largura do rótulo mais uma parte igual da sobra, para
+          "Comandas" e "Números" caberem em 360 px sem encostar; cliente (4 itens): colunas iguais. */}
+      <ul className={cn("mx-auto max-w-2xl px-1", items.length > 4 ? "flex" : "grid auto-cols-fr grid-flow-col")}>
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <li key={item.href}>
+            <li key={item.href} className={cn(items.length > 4 && "min-w-14 flex-auto")}>
               <Link
                 href={item.href}
                 aria-current={isActive(pathname, item) ? "page" : undefined}
@@ -57,7 +59,8 @@ export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathn
                   <Icon aria-hidden strokeWidth={2} className="size-6" />
                   <Counter count={badges?.[item.href]} />
                 </span>
-                <span className="whitespace-nowrap">{item.label}</span>
+                {/* text-nav fica aqui, e não no cn() acima: o cn o confunde com uma cor e o descarta. */}
+                <span className={items.length > 4 ? "text-nav whitespace-nowrap" : "whitespace-nowrap"}>{item.label}</span>
               </Link>
             </li>
           );

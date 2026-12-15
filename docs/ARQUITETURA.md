@@ -178,7 +178,7 @@ Convenções de todas as tabelas:
 | `ShopSettings` | Configuração: nome, endereço, WhatsApp (só dígitos com DDI) e Instagram (sem "@") da barbearia, editados em Horários e mostrados na tela Barbearia ("Chamar no WhatsApp"), passo dos horários (15 min), horizonte de agendamento, aceita parcelado. | uma linha só (CHECK `id = 1`), criada pela migration |
 | `WorkingHours` | Faixa de atendimento por barbeiro e dia da semana, em minutos desde 00:00 (terça 09:00–12:00 e 13:00–19:00 = 2 linhas). Dia sem faixa = fechado. | CHECK 0–1440; **EXCLUDE**: faixas do mesmo barbeiro e dia não se sobrepõem |
 | `ScheduleBlock` | Folga, férias (TIME_OFF) ou bloqueio da agenda (BLOCK); `barberId` vazio = barbearia toda. | fim > início |
-| `Booking` | Agendamento: cliente, barbeiro, serviço (ou combo), início e fim, preço e duração congelados, `status` (SCHEDULED, IN_PROGRESS, DONE, NO_SHOW, CANCELLED), `origin`, `remindMe` (só a preferência), `accessTokenHash` (cookie do cliente sem conta), `requestId` (toque duplo). | **EXCLUDE com btree_gist**: dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem |
+| `Booking` | Agendamento: cliente, barbeiro, serviço (ou combo), início e fim, preço e duração congelados, `status` (SCHEDULED, IN_PROGRESS, DONE, NO_SHOW, CANCELLED), `origin` (CLIENT_APP = o cliente pelo app; BARBER = o barbeiro marcou um horário; WALK_IN = "Encaixe agora", desde a migration `booking_origin_walk_in`, que preencheu os antigos com `origin = BARBER AND created_at >= starts_at`), `remindMe` (só a preferência), `accessTokenHash` (cookie do cliente sem conta), `requestId` (toque duplo). | **EXCLUDE com btree_gist**: dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem |
 | `Plan` | Plano do clube (2 cortes por mês por R$ 89). | preço ≥ 0, cortes > 0 |
 | `Subscription` | Assinatura: cliente, plano, `status`, ciclo (`cycleStart`, `dueDate`). Cortes usados = comandas de clube da assinatura no ciclo (contados, nunca digitados). | **índice parcial**: uma ACTIVE por cliente |
 | `SubscriptionPayment` | Mensalidade paga (forma, parcela, valor, taxa congelada, ciclo). Entra como Recorrência nos números, fora do caixa do dia. | valor > 0 |
@@ -393,6 +393,22 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
   `feeBps = round(taxa × 10000 / total)`; os pagamentos ficam em `appointment_payments`.
 
+### Comandas (`/b/comandas?dia=&barbeiro=<id>|todos&filtro=abertas|finalizadas|nao-veio|todas`)
+- Lista das comandas do app do dia (`server/comandas.ts` → `listComandas`): abertas e finalizadas (comanda
+  com agendamento ou serviço do cardápio; o histórico importado fica no Caixa) e os agendamentos "não
+  veio" (sem comanda). Também conta as abertas de dias anteriores, com aviso.
+- `domain/comandas-list.ts` (puro, testado): origem só pelo campo `Booking.origin` (sem agendamento =
+  encaixe), rótulos ("Agendada pelo cliente no app", "Agendada pelo barbeiro", "Encaixe"), filtros (padrão
+  Abertas), totais do dia (abertas e R$ em aberto; finalizadas e R$, clube a R$ 0) e resumo dos itens.
+- Topo: dia (setas + seletor de data, hoje por padrão), avatares por barbeiro (barbeiro vê as dele; dono e
+  administrador, todas) e os totais. "Nova comanda" = encaixe agora (mesmo `WalkInNowForm` da Agenda, num
+  `Sheet`), só hoje. Linha: hora, cliente, barbeiro, itens, origem, situação (com a forma de pagamento) e
+  total; abre `/b/comanda/[id]?de=comandas` (o voltar da comanda volta à lista); o não veio abre a Agenda
+  em lista naquele dia, onde fica o Desfazer. No desktop, a lista vira tabela na largura toda, com os
+  filtros e "Nova comanda" na mesma linha.
+- Selo da aba (`openComandasCount`): comandas abertas de qualquer dia (do barbeiro; de todos para dono e
+  administrador). O aviso do Caixa "Ver comandas abertas" leva a esta tela.
+
 ### Caixa do dia (`/b/caixa`; antes /fechamento)
 - `domain/cash-day.ts`: entrou, "Clientes que pagaram" (pagamento > 0, sem clube), **Ticket de quem pagou =
   entrou ÷ clientes que pagaram**, por forma (pagamentos de cada comanda) e por barbeiro.
@@ -507,11 +523,11 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
     detalhe nunca esticam: `FORM_COLUMN` limita os filhos da tela (menos o topo preto) a 48rem.
   As barras:
   - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
-  - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
-    classificar fica no Mais).
+  - barbeiro (layout `app/b`): Agenda · Comandas · Caixa · Números · Clientes · Mais (6 itens, cabem em
+    360 px; o contador de comandas abertas fica em Comandas e o de visitas a classificar, no Mais).
   Item ativo com filete claro de 3 px em cima e `aria-current="page"`; `also` liga sub-telas ao item
   (Despesas acende o Mais). `pnpm screenshots` (390, 1280 e 1440 px; `SHOTS_WIDTHS` escolhe) falha se
-  uma tela não tiver exatamente uma navegação visível, ou se a do barbeiro no desktop não for o menu lateral.
+  uma tela não tiver exatamente uma navegação visível, se um item dela sair cortado, ou se a do barbeiro no desktop não for o menu lateral.
 - **Rotas**: a visão do cliente fica na raiz (`/` = Barbearia); a do barbeiro em `/b/*`. Os endereços
   antigos (/fechamento, /lancar, /importar...) redirecionam para `/b/...` (next.config.ts).
 - Toques ≥ 44 px; sem rolagem lateral em 360 px (conferido no `pnpm screenshots`).

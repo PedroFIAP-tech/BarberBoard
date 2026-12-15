@@ -2,7 +2,7 @@
 // para true. Telas ainda não feitas ficam ocultas. `also` = outras rotas em que o item fica ativo
 // (ex.: Despesas e Catálogo acendem o "Mais").
 
-import { CalendarDays, ChartColumn, CirclePlus, Ellipsis, House, ReceiptText, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, CirclePlus, ClipboardList, Ellipsis, House, ReceiptText, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
 export type NavItem = {
   href: string;
@@ -20,9 +20,10 @@ export const CLIENT_NAV: NavItem[] = [
   { href: "/conta", label: "Conta", icon: UserRound, ready: true, also: ["/entrar"] },
 ];
 
-/** Visão do barbeiro: Agenda · Caixa · Números · Clientes · Mais. */
+/** Visão do barbeiro: Agenda · Comandas · Caixa · Números · Clientes · Mais. */
 export const BARBER_NAV: NavItem[] = [
-  { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: true, also: ["/b/comanda"] },
+  { href: "/b/agenda", label: "Agenda", icon: CalendarDays, ready: true },
+  { href: "/b/comandas", label: "Comandas", icon: ClipboardList, ready: true, also: ["/b/comanda"] },
   { href: "/b/caixa", label: "Caixa", icon: ReceiptText, ready: true, also: ["/b/lancar", "/b/visitas"] },
   { href: "/b/numeros", label: "Números", icon: ChartColumn, ready: true, also: ["/b/metas", "/b/mes-a-mes"] },
   { href: "/b/clientes", label: "Clientes", icon: UsersRound, ready: true },

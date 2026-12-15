@@ -45,6 +45,9 @@ const ALL_SCREENS = [
   { name: "barbeiro-agenda-mes", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=mes`, as: "paulo" },
   { name: "barbeiro-agenda-lista", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=lista`, as: "paulo" },
   { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
+  // Depois da comanda: ela aparece aberta na lista.
+  { name: "barbeiro-comandas", path: "/b/comandas", as: "paulo" },
+  { name: "barbeiro-comandas-todas", path: "/b/comandas?filtro=todas&barbeiro=todos", as: "luiz" },
   { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },
   { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
   { name: "barbeiro-metas", path: "/b/metas?recorte=unidade", as: "paulo" },
@@ -153,6 +156,14 @@ try {
       let visible = 0;
       for (let i = 0; i < (await navs.count()); i++) if (await navs.nth(i).isVisible()) visible++;
       if (visible !== 1) problems.push(`${screen.path} em ${width}px: ${visible} navegações principais visíveis (esperado 1)`);
+      // A barra de baixo é fixa: um item cortado não vira rolagem, então confere item por item.
+      const cut = await page.evaluate(() =>
+        [...document.querySelectorAll('nav[aria-label="Principal"] li')]
+          .filter((li) => li.getClientRects().length > 0)
+          .filter((li) => [li, ...li.querySelectorAll("span")].some((el) => el.getBoundingClientRect().right > window.innerWidth + 0.5))
+          .map((li) => li.innerText.replace(/\s+/g, " ")),
+      );
+      if (cut.length > 0) problems.push(`${screen.path} em ${width}px: item da navegação cortado (${cut.join(", ")})`);
       const side = screen.path.startsWith("/b/") && width >= 1024;
       const sideOk = !side || (await page.locator('nav[aria-label="Principal"].fixed.inset-y-0').isVisible());
       if (!sideOk) problems.push(`${screen.path} em ${width}px: sem o menu lateral do desktop`);

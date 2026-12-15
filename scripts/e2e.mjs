@@ -256,11 +256,26 @@ try {
   const metas0 = await readMetas(p);
 
   await openComanda(p, booking);
+  // Aba Comandas: a comanda aberta aparece em Abertas (padrão) e o toque abre a mesma comanda.
+  const comandaPath = new URL(p.url()).pathname;
+  await goto(p, "/b/comandas?barbeiro=todos");
+  const listed = p.locator(`a[href^="${comandaPath}?de=comandas"]`);
+  check("Comandas: aberta aparece em Abertas", await listed.count(), 1);
+  await listed.click();
+  await p.waitForURL((u) => u.pathname === comandaPath);
+  await p.waitForLoadState("networkidle");
+  check("Comandas: o toque abre a mesma comanda", new URL(p.url()).pathname === comandaPath ? 1 : 0, 1);
+  await p.getByRole("button", { name: "+ Produto" }).waitFor(); // a comanda chega por streaming
+  const semProduto = await comandaTotal(p);
   await p.getByRole("button", { name: "+ Produto" }).click();
   await p.locator("ul.grid-cols-2 button").first().click();
-  await p.waitForLoadState("networkidle");
-  await p.waitForTimeout(500);
-  const total = await comandaTotal(p);
+  // Espera o total subir (e não um tempo fixo): com o servidor lento, o total lido seria o antigo.
+  let total = semProduto;
+  for (let i = 0; i < 150 && total === semProduto; i++) {
+    await p.waitForTimeout(100);
+    total = await comandaTotal(p);
+  }
+  if (total === semProduto) throw new Error(`O produto não entrou no total da comanda (${total} centavos).`);
   const pix = Math.floor(total / 2 / 100) * 100; // Pix em reais inteiros; o resto no dinheiro
   const dinheiro = total - pix;
   await p.getByRole("button", { name: "Dividir em duas formas ou mais" }).click();
