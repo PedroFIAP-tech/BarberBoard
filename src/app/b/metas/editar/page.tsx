@@ -38,7 +38,7 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
   // Dá para planejar o mês seguinte também.
   const maxMonth = shiftMonthKey(today.slice(0, 7), 1);
   const monthKey = isValidMonthKey(params.mes) && params.mes <= maxMonth ? params.mes : today.slice(0, 7);
-  const requested = typeof params.barbeiro === "string" ? params.barbeiro : (session.barberId ?? null);
+  const requested = typeof params.recorte === "string" ? params.recorte : (session.barberId ?? null);
   const view = await getGoalEditView(getDb(), { monthKey, barberId: requested, today });
   const name = monthName(monthKey, today);
   const back = { href: `/b/metas?mes=${monthKey}${view ? `&recorte=${view.barber.id}` : ""}`, label: "Metas" };
@@ -62,7 +62,7 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
           prevMonth={shiftMonthKey(monthKey, -1)}
           nextMonth={monthKey < maxMonth ? shiftMonthKey(monthKey, 1) : null}
           maxMonth={maxMonth}
-          params={{ barbeiro: view.barber.id }}
+          params={{ recorte: view.barber.id }}
         />
         <RecorteNav basePath="/b/metas/editar" params={{ mes: monthKey }} barbers={view.barbers} selected={view.barber.id} withUnit={false} />
       </ScreenTop>

@@ -54,7 +54,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
   const finished = monthKey < currentMonth;
   const name = monthName(monthKey, today);
   const subject = scope.barberId === null ? "a Unidade está" : scope.barberId === session.barberId ? "você está" : `${scope.name} está`;
-  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, barbeiro: scope.barberId ?? undefined });
+  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, recorte: scope.barberId ?? undefined });
   const elapsedShown = Math.min(scope.workDays.elapsed, p.totalWorkDays);
 
   return (
