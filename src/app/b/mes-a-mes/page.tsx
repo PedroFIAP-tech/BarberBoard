@@ -93,9 +93,9 @@ async function Monthly({ searchParams }: { searchParams: PageProps<"/b/mes-a-mes
         <p className="text-tinta-2">Arraste a tabela pro lado. A média usa os meses fechados.</p>
         {barberId !== null && <p className="text-sm text-tinta-2">No recorte por barbeiro não há recorrência (a mensalidade é da Unidade).</p>}
         <div className="-mr-4 overflow-x-auto border-t border-linha sm:-mr-6" tabIndex={0} role="region" aria-label="Tabela mês a mês">
-          <table className="border-collapse text-[15px] whitespace-nowrap">
+          <table className="border-collapse text-[0.9375rem] whitespace-nowrap">
             <thead>
-              <tr className="text-[13px] text-tinta-2">
+              <tr className="text-[0.8125rem] text-tinta-2">
                 <th scope="col" className="sticky left-0 z-10 bg-fundo py-2.5 pr-3 text-left font-medium">
                   <span className="sr-only">Indicador</span>
                 </th>

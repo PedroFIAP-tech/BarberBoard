@@ -7,17 +7,17 @@ export type MoneySize = "sm" | "md" | "lg" | "xl" | "total";
 
 const SIZE: Record<Exclude<MoneySize, "total">, string> = {
   sm: "text-base",
-  md: "text-[22px] leading-7",
-  lg: "text-[28px] leading-8",
-  xl: "text-[34px] leading-9",
+  md: "text-[1.375rem] leading-7",
+  lg: "text-[1.75rem] leading-8",
+  xl: "text-[2.125rem] leading-9",
 };
 
 /** O total de 104 px encolhe a partir de R$ 1.000 para caber em 360 px. */
 function totalSize(cents: number): string {
   const reais = Math.abs(cents) / 100;
   if (reais < 1000) return "text-total";
-  if (reais < 10_000) return "text-[84px] leading-none";
-  return "text-[64px] leading-none";
+  if (reais < 10_000) return "text-[5.25rem] leading-none";
+  return "text-[4rem] leading-none";
 }
 
 export function MoneyValue({

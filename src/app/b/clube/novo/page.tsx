@@ -14,6 +14,7 @@ import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { requireOwner } from "@/server/auth/session";
 import { customersWithoutSubscription, listPlans } from "@/server/club-admin";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
 
 export const metadata: Metadata = { title: "Novo assinante · Barbearia PH" };
 
@@ -35,7 +36,7 @@ async function NewSubscriber({ searchParams }: { searchParams: PageProps<"/b/clu
   const active = plans.filter((p) => p.active);
 
   return (
-    <div className="space-y-5 pb-6">
+    <div className={cn("space-y-5 pb-6", FORM_COLUMN)}>
       <ScreenTop title="Novo assinante" back={{ href: "/b/clube", label: "Clube" }} compact />
       <FlashNotice erro={sp.erro} />
 

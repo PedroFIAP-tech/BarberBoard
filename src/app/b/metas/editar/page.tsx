@@ -10,6 +10,8 @@ import { isValidMonthKey, shiftMonthKey, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { requireOwner } from "@/server/auth/session";
 import { getGoalEditView } from "@/server/goals";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Editar metas · Barbearia PH" };
 
@@ -51,7 +53,7 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
   }
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", FORM_COLUMN)}>
       <ScreenTop title={`Metas de ${name}`} back={back}>
         <RecorteNav basePath="/b/metas/editar" params={{ mes: monthKey }} barbers={view.barbers} selected={view.barber.id} withUnit={false} />
       </ScreenTop>

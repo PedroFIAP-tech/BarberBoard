@@ -10,6 +10,7 @@ import { pillClass } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
 import { ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
 import { Segmented } from "@/components/ui-barber/segmented";
+import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { fromMinutes } from "@/domain/availability";
 import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
@@ -68,111 +69,113 @@ async function Schedule({ searchParams }: { searchParams: PageProps<"/b/horarios
         Esses horários definem os horários que o cliente vê no app, os dias de trabalho das metas e a ocupação da agenda.
       </p>
 
-      <section aria-labelledby="semana" className="space-y-1.5">
-        <SectionTitle id="semana" action={<span className="text-sm text-tinta-2">{barber.name}</span>}>
-          Semana
-        </SectionTitle>
-        {/* key: depois de salvar, o editor recomeça do que ficou gravado. */}
-        <WeekEditor key={`${barber.id}-${JSON.stringify(weekText)}`} barberId={barber.id} week={weekText} />
-      </section>
+      <SectionColumns>
+        <section aria-labelledby="semana" className="space-y-1.5">
+          <SectionTitle id="semana" action={<span className="text-sm text-tinta-2">{barber.name}</span>}>
+            Semana
+          </SectionTitle>
+          {/* key: depois de salvar, o editor recomeça do que ficou gravado. */}
+          <WeekEditor key={`${barber.id}-${JSON.stringify(weekText)}`} barberId={barber.id} week={weekText} />
+        </section>
 
-      <section aria-labelledby="folgas" className="space-y-1.5">
-        <SectionTitle id="folgas">Folgas e férias</SectionTitle>
-        <ul className="border-t border-linha">
-          {timeOff.map((t) => (
-            <li key={t.id} className="flex min-h-14 items-center gap-3 border-b border-linha py-1.5">
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold">{timeOffLabel(t)}</span>
-                {t.reason && <span className="text-tinta-2"> {t.reason}</span>}
-                <span className="block text-sm text-tinta-2">{t.barberName ?? "Barbearia toda"}</span>
-              </span>
-              <form action={removeTimeOffAction.bind(null, barber.id, t.id)}>
-                <button
-                  type="submit"
-                  aria-label={`Tirar folga de ${timeOffLabel(t)}`}
-                  className="inline-flex size-11 items-center justify-center rounded-full text-tinta-2 hover:bg-cartao"
-                >
-                  <Trash2 aria-hidden className="size-5" />
-                </button>
-              </form>
-            </li>
-          ))}
-          {timeOff.length === 0 && <li className="border-b border-linha py-3 text-tinta-2">Nenhuma folga marcada.</li>}
-        </ul>
-        <details className="group pt-2.5">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center rounded-full border border-dashed border-campo font-medium [&::-webkit-details-marker]:hidden">
-            Adicionar folga
-          </summary>
-          <form action={addTimeOffAction.bind(null, barber.id)} className="mt-3 space-y-3 rounded-md border border-linha bg-cartao p-4">
-            <Field label="De quem">
-              <select name="who" defaultValue={barber.id} className={fieldClass}>
-                {barbers.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
+        <section aria-labelledby="folgas" className="space-y-1.5">
+          <SectionTitle id="folgas">Folgas e férias</SectionTitle>
+          <ul className="border-t border-linha">
+            {timeOff.map((t) => (
+              <li key={t.id} className="flex min-h-14 items-center gap-3 border-b border-linha py-1.5">
+                <span className="min-w-0 flex-1">
+                  <span className="font-semibold">{timeOffLabel(t)}</span>
+                  {t.reason && <span className="text-tinta-2"> {t.reason}</span>}
+                  <span className="block text-sm text-tinta-2">{t.barberName ?? "Barbearia toda"}</span>
+                </span>
+                <form action={removeTimeOffAction.bind(null, barber.id, t.id)}>
+                  <button
+                    type="submit"
+                    aria-label={`Tirar folga de ${timeOffLabel(t)}`}
+                    className="inline-flex size-11 items-center justify-center rounded-full text-tinta-2 hover:bg-cartao"
+                  >
+                    <Trash2 aria-hidden className="size-5" />
+                  </button>
+                </form>
+              </li>
+            ))}
+            {timeOff.length === 0 && <li className="border-b border-linha py-3 text-tinta-2">Nenhuma folga marcada.</li>}
+          </ul>
+          <details className="group pt-2.5">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center justify-center rounded-full border border-dashed border-campo font-medium [&::-webkit-details-marker]:hidden">
+              Adicionar folga
+            </summary>
+            <form action={addTimeOffAction.bind(null, barber.id)} className="mt-3 space-y-3 rounded-md border border-linha bg-cartao p-4">
+              <Field label="De quem">
+                <select name="who" defaultValue={barber.id} className={fieldClass}>
+                  {barbers.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                  <option value="shop">Barbearia toda</option>
+                </select>
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Primeiro dia">
+                  <input type="date" name="start" required min={today} defaultValue={today} className={fieldClass} />
+                </Field>
+                <Field label="Último dia">
+                  <input type="date" name="end" min={today} className={fieldClass} />
+                </Field>
+              </div>
+              <Field label="Motivo" optional>
+                <input name="reason" maxLength={80} placeholder="Ex.: Natal, férias" className={fieldClass} />
+              </Field>
+              <p className="text-sm text-tinta-2">Dias inteiros. Sem o último dia, a folga é só de um dia.</p>
+              <button type="submit" className={pillClass("primaria", "w-full min-h-[52px]")}>
+                Salvar folga
+              </button>
+            </form>
+          </details>
+        </section>
+
+        <section aria-labelledby="agenda" className="space-y-3">
+          <SectionTitle id="agenda">Agenda do app</SectionTitle>
+          <form action={saveShopSettingsAction.bind(null, barber.id)} className="space-y-4">
+            <Field label="Intervalo dos horários" hint={`Os horários livres no app andam de ${settings.slotIntervalMin} em ${settings.slotIntervalMin} minutos.`}>
+              <select name="slotIntervalMin" defaultValue={settings.slotIntervalMin} className={fieldClass}>
+                {SLOT_INTERVALS.map((m) => (
+                  <option key={m} value={m}>
+                    {m} min
                   </option>
                 ))}
-                <option value="shop">Barbearia toda</option>
               </select>
             </Field>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Primeiro dia">
-                <input type="date" name="start" required min={today} defaultValue={today} className={fieldClass} />
-              </Field>
-              <Field label="Último dia">
-                <input type="date" name="end" min={today} className={fieldClass} />
-              </Field>
-            </div>
-            <Field label="Motivo" optional>
-              <input name="reason" maxLength={80} placeholder="Ex.: Natal, férias" className={fieldClass} />
+            <Field label="Até quantos dias à frente o cliente agenda">
+              <input name="bookingHorizonDays" required inputMode="numeric" defaultValue={settings.bookingHorizonDays} className={fieldClass} />
             </Field>
-            <p className="text-sm text-tinta-2">Dias inteiros. Sem o último dia, a folga é só de um dia.</p>
-            <button type="submit" className={pillClass("primaria", "w-full min-h-[52px]")}>
-              Salvar folga
+            <Field label="Nome da barbearia">
+              <input name="name" required maxLength={60} defaultValue={settings.name} className={fieldClass} />
+            </Field>
+            <Field label="Endereço" optional>
+              <input name="address" maxLength={200} defaultValue={settings.address ?? ""} className={fieldClass} />
+            </Field>
+            <Field label="WhatsApp da barbearia" optional hint="Aparece no botão “Chamar no WhatsApp” da tela Barbearia.">
+              <input
+                name="whatsapp"
+                type="tel"
+                inputMode="tel"
+                maxLength={30}
+                placeholder="11 94326-6755"
+                defaultValue={settings.whatsapp ? formatWhatsAppBR(`+${settings.whatsapp}`) : ""}
+                className={fieldClass}
+              />
+            </Field>
+            <Field label="Instagram" optional>
+              <input name="instagram" maxLength={40} placeholder="@barbearia" defaultValue={settings.instagram ? `@${settings.instagram}` : ""} className={fieldClass} />
+            </Field>
+            <button type="submit" className={pillClass("contorno", "w-full min-h-[52px]")}>
+              Salvar configuração da agenda
             </button>
           </form>
-        </details>
-      </section>
-
-      <section aria-labelledby="agenda" className="space-y-3">
-        <SectionTitle id="agenda">Agenda do app</SectionTitle>
-        <form action={saveShopSettingsAction.bind(null, barber.id)} className="space-y-4">
-          <Field label="Intervalo dos horários" hint={`Os horários livres no app andam de ${settings.slotIntervalMin} em ${settings.slotIntervalMin} minutos.`}>
-            <select name="slotIntervalMin" defaultValue={settings.slotIntervalMin} className={fieldClass}>
-              {SLOT_INTERVALS.map((m) => (
-                <option key={m} value={m}>
-                  {m} min
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Até quantos dias à frente o cliente agenda">
-            <input name="bookingHorizonDays" required inputMode="numeric" defaultValue={settings.bookingHorizonDays} className={fieldClass} />
-          </Field>
-          <Field label="Nome da barbearia">
-            <input name="name" required maxLength={60} defaultValue={settings.name} className={fieldClass} />
-          </Field>
-          <Field label="Endereço" optional>
-            <input name="address" maxLength={200} defaultValue={settings.address ?? ""} className={fieldClass} />
-          </Field>
-          <Field label="WhatsApp da barbearia" optional hint="Aparece no botão “Chamar no WhatsApp” da tela Barbearia.">
-            <input
-              name="whatsapp"
-              type="tel"
-              inputMode="tel"
-              maxLength={30}
-              placeholder="11 94326-6755"
-              defaultValue={settings.whatsapp ? formatWhatsAppBR(`+${settings.whatsapp}`) : ""}
-              className={fieldClass}
-            />
-          </Field>
-          <Field label="Instagram" optional>
-            <input name="instagram" maxLength={40} placeholder="@barbearia" defaultValue={settings.instagram ? `@${settings.instagram}` : ""} className={fieldClass} />
-          </Field>
-          <button type="submit" className={pillClass("contorno", "w-full min-h-[52px]")}>
-            Salvar configuração da agenda
-          </button>
-        </form>
-      </section>
+        </section>
+      </SectionColumns>
     </div>
   );
 }

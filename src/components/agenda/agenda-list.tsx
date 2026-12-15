@@ -10,7 +10,7 @@ import { PaymentBadge } from "@/components/ui-barber/payment";
 import { cn } from "@/lib/utils";
 import { BookingActions, FreeSlotBlock, OpenComandaButton, RemoveBlock, UndoNoShow } from "./row-actions";
 
-const pill = "inline-flex items-center rounded-full px-2 py-0.5 text-[13px] font-semibold whitespace-nowrap";
+const pill = "inline-flex items-center rounded-full px-2 py-0.5 text-[0.8125rem] font-semibold whitespace-nowrap";
 
 function Done({ comanda }: { comanda: AgendaComanda }) {
   return (
@@ -139,7 +139,7 @@ export function CurrentCard({ current }: { current: AgendaCurrent }) {
       </div>
       <div className="flex items-baseline justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-condensed text-[28px] leading-tight font-bold">{name}</p>
+          <p className="truncate font-condensed text-[1.75rem] leading-tight font-bold">{name}</p>
           <p className="text-tinta-2">{service}</p>
         </div>
         <MoneyValue cents={value} size="lg" className="shrink-0 font-bold" />
@@ -147,7 +147,7 @@ export function CurrentCard({ current }: { current: AgendaCurrent }) {
       {comanda ? (
         <Link
           href={`/b/comanda/${comanda.id}`}
-          className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-acao text-[17px] font-semibold text-acao-tinta hover:bg-branco"
+          className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-acao text-[1.0625rem] font-semibold text-acao-tinta hover:bg-branco"
         >
           Ver comanda
         </Link>

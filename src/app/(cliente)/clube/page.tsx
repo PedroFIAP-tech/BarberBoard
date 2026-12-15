@@ -68,9 +68,9 @@ function PlanCard({ plan, cutPrice, highlight, subscribed }: { plan: ShopPlan; c
   const economy = cutPrice !== null ? savingsCents(plan.priceCents, plan.cutsPerCycle, cutPrice) : null;
   return (
     <div className={highlight ? "space-y-2.5 rounded-md border-[3px] border-tinta bg-cartao p-4" : "space-y-2.5 rounded-md border border-linha bg-cartao p-4"}>
-      {highlight && <span className="inline-block rounded-full bg-linha px-2.5 py-0.5 text-[13px] font-semibold">Disponível agora</span>}
+      {highlight && <span className="inline-block rounded-full bg-linha px-2.5 py-0.5 text-[0.8125rem] font-semibold">Disponível agora</span>}
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className="text-[28px] leading-8 font-bold">{plan.name}</h2>
+        <h2 className="text-[1.75rem] leading-8 font-bold">{plan.name}</h2>
         <span className="whitespace-nowrap">
           <MoneyValue cents={plan.priceCents} size="lg" className="font-bold" />
           <span className="text-tinta-2">/mês</span>
@@ -109,7 +109,7 @@ function MySubscription({ sub, today }: { sub: ActiveSubscription; today: string
   return (
     <section aria-labelledby="minha-assinatura" data-surface="topo" className="space-y-3 rounded-md bg-topo p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="minha-assinatura" className="text-[26px] leading-8 font-bold">
+        <h2 id="minha-assinatura" className="text-[1.625rem] leading-8 font-bold">
           Sua assinatura
         </h2>
         <StatusBadge tone={situation.kind === "OVERDUE" ? "alerta" : situation.kind === "OK" ? "ok" : "neutro"}>{situationLabel(situation, sub.dueKey)}</StatusBadge>

@@ -19,7 +19,7 @@ const initialState: CashActionState = { error: null };
 function Result({ cents }: { cents: number }) {
   if (cents === 0) {
     return (
-      <p className="flex items-center gap-2 font-condensed text-[28px] leading-8 font-bold text-ok">
+      <p className="flex items-center gap-2 font-condensed text-[1.75rem] leading-8 font-bold text-ok">
         <Check aria-hidden strokeWidth={3} className="size-7" />
         Bateu certinho
       </p>
@@ -91,7 +91,7 @@ export function CashCheckForm({
 
       {closing && !editing && (
         <div className="space-y-2">
-          <p className="font-condensed text-[22px] font-bold">Caixa fechado às {formatTimeBR(closing.closedAt)}</p>
+          <p className="font-condensed text-[1.375rem] font-bold">Caixa fechado às {formatTimeBR(closing.closedAt)}</p>
           <div className="divide-y divide-linha">
             <Line label="Troco do início">
               <MoneyValue cents={closing.openingCashCents} />

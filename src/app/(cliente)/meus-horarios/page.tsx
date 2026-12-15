@@ -165,7 +165,7 @@ function NextCard({ booking, address }: { booking: ClientBooking; address: strin
       <div className="flex items-center gap-4">
         <DateBlock dayKey={booking.dayKey} size="lg" />
         <div className="min-w-0 flex-1">
-          <div className="font-condensed text-[30px] leading-tight font-bold">{booking.time}</div>
+          <div className="font-condensed text-[1.875rem] leading-tight font-bold">{booking.time}</div>
           <div className="font-semibold">{booking.serviceName}</div>
           <div className="text-tinta-2">
             com {booking.barberName}, <MoneyValue cents={booking.priceCents} />

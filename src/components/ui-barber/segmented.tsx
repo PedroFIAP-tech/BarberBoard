@@ -29,7 +29,7 @@ export function Segmented({ label, options, surface = "topo" }: { label: string;
 /** Abas com sublinhado de 3 px (faixa cartão embaixo do topo). */
 export function TabsNav({ label, options, className }: { label: string; options: SegmentOption[]; className?: string }) {
   return (
-    <nav aria-label={label} className={cn("-mx-4 border-b border-linha bg-cartao px-3 sm:-mx-6", className)}>
+    <nav aria-label={label} className={cn("-mx-[var(--gutter)] border-b border-linha bg-cartao px-3", className)}>
       <ul className="flex overflow-x-auto">
         {options.map((o) => (
           <li key={o.href} className="flex-1">

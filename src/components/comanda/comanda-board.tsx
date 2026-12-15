@@ -222,7 +222,7 @@ export function ComandaBoard({ view, agendaHref }: { view: ComandaView; agendaHr
 
       <section className="flex items-baseline justify-between gap-3 rounded-md border border-linha bg-cartao px-4 py-4">
         <span className="text-tinta-2">Total</span>
-        <MoneyValue cents={view.totalCents} size="xl" className="text-[48px] leading-none font-bold" />
+        <MoneyValue cents={view.totalCents} size="xl" className="text-[3rem] leading-none font-bold" />
       </section>
 
       {error && <Notice tone="erro">{error}</Notice>}

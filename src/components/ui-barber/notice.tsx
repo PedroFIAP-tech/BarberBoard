@@ -38,7 +38,7 @@ export function StatusBadge({ tone = "neutro", children, className }: { tone?: "
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[0.8125rem] font-semibold whitespace-nowrap",
         tone === "alerta" ? "border-alerta bg-alerta-fundo text-tinta" : tone === "ok" ? "border-linha bg-linha text-tinta" : "border-contorno text-tinta-2",
         className,
       )}

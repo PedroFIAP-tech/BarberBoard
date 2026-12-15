@@ -118,7 +118,7 @@ export function ExpenseForm({
   }
 
   return (
-    <form action={formAction} className="space-y-6 pt-5">
+    <form action={formAction} className="space-y-6 pt-5 lg:max-w-3xl">
       {expense && <input type="hidden" name="id" value={expense.id} />}
 
       <MoneyField
@@ -149,7 +149,7 @@ export function ExpenseForm({
             </label>
           ))}
           {!creating && (
-            <button type="button" onClick={() => setCreating(true)} className="inline-flex min-h-11 items-center rounded-full border border-dashed border-campo px-4 text-[15px] text-tinta-2 hover:bg-cartao">
+            <button type="button" onClick={() => setCreating(true)} className="inline-flex min-h-11 items-center rounded-full border border-dashed border-campo px-4 text-[0.9375rem] text-tinta-2 hover:bg-cartao">
               + Criar categoria
             </button>
           )}

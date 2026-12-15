@@ -58,7 +58,7 @@ async function Entrar({ searchParams }: { searchParams: PageProps<"/entrar">["se
     <div className="space-y-5">
       <header data-surface="topo" className="-mx-4 flex flex-col gap-4 bg-topo px-6 pt-12 pb-6 sm:-mx-6">
         <BrandMark size={96} />
-        <h1 className="mt-2 text-[52px] leading-[0.95] font-bold">{area === "barbeiro" ? "Área da barbearia" : "Barbearia PH"}</h1>
+        <h1 className="mt-2 text-[3.25rem] leading-[0.95] font-bold">{area === "barbeiro" ? "Área da barbearia" : "Barbearia PH"}</h1>
         <p className="max-w-xs text-lg text-tinta-2">
           {area === "barbeiro"
             ? "Barbeiro e dono entram com o Google ou com o telefone cadastrado na barbearia para abrir a agenda e o caixa."
@@ -98,7 +98,7 @@ async function Entrar({ searchParams }: { searchParams: PageProps<"/entrar">["se
               pattern="\d{6}"
               maxLength={6}
               placeholder="000000"
-              className={cn(fieldClass, "h-14 text-center font-condensed text-[28px] tracking-[0.3em]")}
+              className={cn(fieldClass, "h-14 text-center font-condensed text-[1.75rem] tracking-[0.3em]")}
             />
             <span className="mt-2 block text-sm text-tinta-2">Mandamos 6 números para {safeFormat(pendingPhone)}.</span>
           </label>

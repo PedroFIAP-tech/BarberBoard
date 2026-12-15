@@ -58,7 +58,7 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div className="rounded-md border border-linha bg-cartao p-3">
       <div className="text-sm text-tinta-2">{label}</div>
-      <div className="mt-0.5 font-condensed text-[28px] leading-8 font-semibold tabular-nums">{value}</div>
+      <div className="mt-0.5 font-condensed text-[1.75rem] leading-8 font-semibold tabular-nums">{value}</div>
       {hint && <div className="mt-0.5 text-sm text-tinta-2">{hint}</div>}
     </div>
   );

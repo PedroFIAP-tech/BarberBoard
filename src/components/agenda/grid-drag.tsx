@@ -15,6 +15,7 @@ import { canDrag, canMove, isSameSlot, snapMinute, type MoveActor, type MoveChec
 import { fromMinutes } from "@/domain/availability";
 import { cn } from "@/lib/utils";
 import { EventBlock } from "./grid-event";
+import { bp, screenPxPerMin } from "./grid-scale";
 
 export const STEP_MIN = 15;
 
@@ -35,9 +36,9 @@ export const blockDrag = (row: AgendaBookingInput, actor: MoveActor) => canDrag(
 const columnWidth = () => document.querySelector<HTMLElement>("[data-coluna]")?.getBoundingClientRect().width ?? 150;
 
 /** Setas: 15 min para cima/baixo; uma coluna para os lados. */
-function makeCoordinateGetter(pxPerMin: number): KeyboardCoordinateGetter {
+function makeCoordinateGetter(): KeyboardCoordinateGetter {
   return (event, { currentCoordinates }) => {
-    const step = STEP_MIN * pxPerMin;
+    const step = STEP_MIN * screenPxPerMin();
     switch (event.code) {
       case "ArrowDown":
         return { ...currentCoordinates, y: currentCoordinates.y + step };
@@ -66,14 +67,12 @@ export const ANNOUNCEMENTS: Announcements = {
 export function useGridDrag({
   columns,
   windowStart,
-  pxPerMin,
   actor,
   onDrop,
   onInvalid,
 }: {
   columns: DropColumn[];
   windowStart: number;
-  pxPerMin: number;
   actor: MoveActor;
   onDrop: (move: PendingMove) => void;
   onInvalid: (reason: string) => void;
@@ -85,7 +84,7 @@ export function useGridDrag({
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] }, coordinateGetter: makeCoordinateGetter(pxPerMin) }),
+    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] }, coordinateGetter: makeCoordinateGetter() }),
   );
 
   const locate = useCallback(
@@ -101,7 +100,7 @@ export function useGridDrag({
         if (!el || el.offsetParent === null) continue;
         const rect = el.getBoundingClientRect();
         if (centerX < rect.left || centerX >= rect.right) continue;
-        const startMin = snapMinute(windowStart + (top - rect.top) / pxPerMin, data.durationMin, STEP_MIN);
+        const startMin = snapMinute(windowStart + (top - rect.top) / screenPxPerMin(), data.durationMin, STEP_MIN);
         // Coluna que junta os barbeiros (Semana, Todos): o agendamento fica com o mesmo barbeiro.
         const barberId = col.barberId ?? data.row.barberId;
         const target: DragTarget = { columnKey: col.key, barberId, dayKey: col.dayKey, startMin };
@@ -123,7 +122,7 @@ export function useGridDrag({
       }
       return { target: null, check: null };
     },
-    [columns, windowStart, pxPerMin, actor],
+    [columns, windowStart, actor],
   );
 
   const handlers = {
@@ -180,10 +179,10 @@ export function DragGhost({ target, durationMin, check, windowStart, pxPerMin, n
     <div
       aria-hidden
       className={cn(
-        "pointer-events-none absolute inset-x-0.5 z-30 overflow-hidden rounded-md border-2 border-dashed px-2 py-1 text-[13px] leading-tight shadow-lg",
+        "pointer-events-none absolute inset-x-0.5 z-30 overflow-hidden rounded-md border-2 border-dashed px-2 py-1 text-[0.8125rem] leading-tight shadow-lg",
         ok ? "border-tinta bg-cartao-alto text-tinta" : "border-alerta bg-alerta-fundo text-tinta",
       )}
-      style={{ top: (target.startMin - windowStart) * pxPerMin + 1, height: durationMin * pxPerMin - 2 }}
+      style={{ top: bp((target.startMin - windowStart) * pxPerMin + 1), height: bp(durationMin * pxPerMin - 2) }}
     >
       <p className="font-semibold tabular-nums">
         {fromMinutes(target.startMin)}–{fromMinutes(Math.min(1440, target.startMin + durationMin))}

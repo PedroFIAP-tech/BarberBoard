@@ -134,16 +134,23 @@ async function gridColumn(page, barber) {
   return { body, start };
 }
 
+/** Px por minuto na tela: 2 no celular, 2,25 no desktop do barbeiro (--agenda-scale, grid-scale.ts). */
+async function ppm(page) {
+  const scale = await page.locator("[data-agenda-grade]").evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue("--agenda-scale")) || 1);
+  return 2 * scale;
+}
+
 /** Rola a grade até o minuto e devolve o ponto (na tela) daquele minuto na coluna do barbeiro. */
 async function pointAt(page, barber, minute) {
   const { body, start } = await gridColumn(page, barber);
+  const px = await ppm(page);
   // A página rola até a grade (ela tem a altura da tela, acima da barra de baixo) e a grade até o minuto.
   await page.locator("[data-agenda-grade]").evaluate((el, y) => {
     el.scrollIntoView({ block: "start" });
     el.scrollTop = Math.max(0, y - 200);
-  }, (minute - start) * 2);
+  }, (minute - start) * px);
   const box = await body.boundingBox();
-  return { x: box.x + box.width / 2, y: box.y + (minute - start) * 2 + 4 };
+  return { x: box.x + box.width / 2, y: box.y + (minute - start) * px + 4 };
 }
 
 /** Bloco de um cliente na grade: coluna (barbeiro) e horário escrito na faixa. */
@@ -341,7 +348,7 @@ try {
 
   // Arrastar no mesmo barbeiro e dia: move direto (sem confirmação), com WhatsApp e Desfazer.
   r = await blockOf(d, "Remarcar Teste");
-  let drop = await mouseDrag(d, r.block, { dy: 60 * 2 });
+  let drop = await mouseDrag(d, r.block, { dy: 60 * (await ppm(d)) });
   await drop();
   const moved = await waitToast(d, /Remarcado: Remarcar, amanhã 21:00/);
   check("Arrastar (mesmo barbeiro): sem confirmação", (await d.getByRole("heading", { name: "Remarcar?" }).count()) === 0 ? 1 : 0, 1);
@@ -359,7 +366,7 @@ try {
   check("Desfazer: bloco volta para 20:00", r.start === "20:00" ? 1 : 0, 1);
 
   // Soltar em cima de outro cliente: prévia vermelha com o motivo e não move.
-  drop = await mouseDrag(d, r.block, { dy: 2 * 60 * 2 });
+  drop = await mouseDrag(d, r.block, { dy: 2 * 60 * (await ppm(d)) });
   const ghost = await d.locator("main").innerText();
   check("Conflito: prévia mostra o motivo enquanto arrasta", ghost.includes(`Choca com Conflito (22:00–${hhmm(22 * 60 + duration)})`) ? 1 : 0, 1);
   await drop();
@@ -385,7 +392,7 @@ try {
   const t = await phone.newPage();
   await goto(t, agenda);
   r = await blockOf(t, "Remarcar Teste");
-  await touchDrag(t, r.block, 30 * 2);
+  await touchDrag(t, r.block, 30 * (await ppm(t)));
   await waitToast(t, /Remarcado: Remarcar, amanhã 20:30/);
   r = await waitBlock(t, "Remarcar Teste", { start: "20:30" });
   check("Celular: toque longo + arrastar move para 20:30", r.start === "20:30" ? 1 : 0, 1);

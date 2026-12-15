@@ -10,7 +10,7 @@ export function DevLogin() {
   if (!devAuthEnabled()) return null;
   return (
     <section aria-labelledby="dev-login" className="space-y-2 rounded-xl border border-contorno bg-cartao-alto p-4">
-      <h2 id="dev-login" className="text-[22px] leading-7 font-bold">
+      <h2 id="dev-login" className="text-[1.375rem] leading-7 font-bold">
         Entrar para teste
       </h2>
       <p className="text-sm text-tinta-2">Só no ambiente local (DevAuth). Usuários fictícios do seed.</p>

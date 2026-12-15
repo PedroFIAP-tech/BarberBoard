@@ -52,7 +52,7 @@ export function ConfirmForm({
         ) : (
           <label className="block">
             <span className="mb-1.5 block font-semibold">Nome</span>
-            <input name="nome" required minLength={2} maxLength={80} autoComplete="name" defaultValue={v?.nome} className={cn(fieldClass, "h-[52px] text-[17px]")} />
+            <input name="nome" required minLength={2} maxLength={80} autoComplete="name" defaultValue={v?.nome} className={cn(fieldClass, "h-[52px] text-[1.0625rem]")} />
           </label>
         )}
         {(!account || !account.whatsappDisplay) && (
@@ -66,7 +66,7 @@ export function ConfirmForm({
               placeholder="(11) 98765-4321"
               defaultValue={v?.whatsapp}
               aria-describedby="zap-dica"
-              className={cn(fieldClass, "h-[52px] text-[17px]")}
+              className={cn(fieldClass, "h-[52px] text-[1.0625rem]")}
             />
             <span id="zap-dica" className="mt-1.5 block text-sm text-tinta-2">
               {account ? "Para a barbearia falar com você sobre o horário." : "Sem cadastro: só nome e WhatsApp. A gente te lembra do horário por aqui."}

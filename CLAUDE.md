@@ -30,9 +30,11 @@ Interface em português (pt-BR), valores em R$, mobile-first (o barbeiro usa no 
 Visual preto e branco do canvas (desde a fase 2 do ecossistema): cores só pelos tokens de
 src/app/globals.css (nunca hex nem cor padrão do Tailwind em outro arquivo; há teste), peças em
 src/components/ui-barber/, toques de 44 px ou mais, títulos (h1/h2) em Barlow Condensed caixa alta pelo
-CSS (no código, só a primeira letra maiúscula), listra do poste, sem emoji. Barra de navegação embaixo
-em TODAS as telas (cliente: Barbearia · Agendar · Meus horários · Conta; barbeiro, em /b: Agenda · Caixa
-· Números · Clientes · Mais). Detalhes em docs/ARQUITETURA.md ("Interface e tokens").
+CSS (no código, só a primeira letra maiúscula), listra do poste, sem emoji. Navegação em TODAS as telas:
+barra embaixo no celular; no desktop (>= 1024 px) o barbeiro tem menu lateral e o conteúdo ocupa a tela
+(até 1440 px, letra e espaçamento maiores); o cliente tem sempre a barra embaixo (cliente: Barbearia ·
+Agendar · Meus horários · Conta; barbeiro, em /b: Agenda · Caixa · Números · Clientes · Mais). O celular
+não muda com o desktop. Detalhes em docs/ARQUITETURA.md ("Interface e tokens").
 
 As planilhas de referência ficam em docs/referencia/ e não são versionadas:
 - RELATORIO-DIARIO.xlsx e PLANILHA-INDICADORES.xlsx: modelos de outras barbearias, com nomes e valores

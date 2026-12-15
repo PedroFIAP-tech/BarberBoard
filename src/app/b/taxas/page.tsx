@@ -13,6 +13,7 @@ import { formatBps, formatBpsForInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { requireOwner } from "@/server/auth/session";
 import { getFeeTable } from "@/server/fees";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
 
 export const metadata: Metadata = { title: "Taxas da maquininha · Barbearia PH" };
 
@@ -22,7 +23,7 @@ const row = "flex min-h-[68px] items-center gap-3 border-b border-linha py-2.5";
 
 export default function TaxasPage({ searchParams }: PageProps<"/b/taxas">) {
   return (
-    <div className="space-y-5">
+    <div className={cn("space-y-5", FORM_COLUMN)}>
       <ScreenTop title="Taxas da maquininha" back={{ href: "/b/mais", label: "Mais" }}>
         <p className="text-tinta-2">Quanto a maquininha fica de cada pagamento.</p>
       </ScreenTop>
