@@ -235,7 +235,8 @@
    --bottom-nav-h  altura da barra de baixo (espaço do fim da página e botões fixos no rodapé);
    --side-nav-w    largura do menu lateral (só no desktop do barbeiro);
    --gutter        margem lateral do conteúdo (o topo preto sangra por ela);
-   --agenda-scale  escala da grade da Agenda (components/agenda/grid-scale.ts).
+   --agenda-scale  escala da grade da Agenda (components/agenda/grid-scale.ts);
+   --bell-w        lugar do sininho no topo preto (só no barbeiro, no celular).
    Celular e cliente: barra embaixo, margem de 16/24 px, grade com 2 px por minuto. Desktop do barbeiro
    (>= 1024 px): menu lateral, sem barra embaixo, margens maiores e tudo 12,5% maior (a fonte da raiz
    sobe para 18 px, e o que é rem acompanha). */
@@ -244,6 +245,10 @@
   --side-nav-w: 0px;
   --gutter: 1rem;
   --agenda-scale: 1px;
+  --bell-w: 0px;
+}
+[data-area="barbeiro"] {
+  --bell-w: 3rem;
 }
 @media (width >= 40rem) {
   :root {
@@ -259,6 +264,7 @@
     --side-nav-w: 15rem;
     --gutter: 2rem;
     --agenda-scale: 1.125px;
+    --bell-w: 0px;
   }
 }
 @media (width >= 80rem) {

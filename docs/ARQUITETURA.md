@@ -179,6 +179,7 @@ Convenções de todas as tabelas:
 | `WorkingHours` | Faixa de atendimento por barbeiro e dia da semana, em minutos desde 00:00 (terça 09:00–12:00 e 13:00–19:00 = 2 linhas). Dia sem faixa = fechado. | CHECK 0–1440; **EXCLUDE**: faixas do mesmo barbeiro e dia não se sobrepõem |
 | `ScheduleBlock` | Folga, férias (TIME_OFF) ou bloqueio da agenda (BLOCK); `barberId` vazio = barbearia toda. | fim > início |
 | `Booking` | Agendamento: cliente, barbeiro, serviço (ou combo), início e fim, preço e duração congelados, `status` (SCHEDULED, IN_PROGRESS, DONE, NO_SHOW, CANCELLED), `origin` (CLIENT_APP = o cliente pelo app; BARBER = o barbeiro marcou um horário; WALK_IN = "Encaixe agora", desde a migration `booking_origin_walk_in`, que preencheu os antigos com `origin = BARBER AND created_at >= starts_at`), `remindMe` (só a preferência), `accessTokenHash` (cookie do cliente sem conta), `requestId` (toque duplo). | **EXCLUDE com btree_gist**: dois agendamentos ativos (SCHEDULED, IN_PROGRESS, DONE) do mesmo barbeiro nunca se sobrepõem |
+| `Notification` | Aviso para a equipe quando o CLIENTE agenda, remarca ou cancela pelo app: uma linha por destinatário (`profileId`), `kind` (BOOKED, RESCHEDULED, CANCELLED), agendamento, texto congelado, `readAt` (vazio = não lida). | gravada na mesma transação da ação; some junto com o agendamento ou o perfil |
 | `Plan` | Plano do clube (2 cortes por mês por R$ 89). | preço ≥ 0, cortes > 0 |
 | `Subscription` | Assinatura: cliente, plano, `status`, ciclo (`cycleStart`, `dueDate`). Cortes usados = comandas de clube da assinatura no ciclo (contados, nunca digitados). | **índice parcial**: uma ACTIVE por cliente |
 | `SubscriptionPayment` | Mensalidade paga (forma, parcela, valor, taxa congelada, ciclo). Entra como Recorrência nos números, fora do caixa do dia. | valor > 0 |
@@ -207,6 +208,9 @@ testes de banco.
   | BARBER | lê tudo; grava clientes, agenda, bloqueios, comandas (itens e pagamentos), clube e caixa |
   | OWNER e ADMIN | tudo (`app.is_owner()`; o ADMIN entrou por uma migration nova que troca o corpo de `app.is_staff()` e `app.is_owner()`) |
 
+- `notifications` foge da regra "a equipe lê tudo": cada um só lê as suas (`own_read`: `profile_id = app.uid()`
+  e papel de equipe; nem o dono lê as dos outros) e não há policy de escrita. No servidor, toda consulta
+  filtra pelo perfil da sessão.
 - **ADMIN** (administrador do sistema, sem barbeiro): os acessos do OWNER no servidor (`hasOwnerAccess`
   em `domain/roles.ts`, usado por `requireOwner` e pelas telas) e no RLS. Nunca aparece como barbeiro:
   colunas da Agenda, "Tanto faz", Números/Metas por barbeiro e filtros vêm da tabela `Barber`, onde ele
@@ -372,7 +376,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
     domain (`agenda-month`) monta os dias (com os de fora do mês, esmaecidos), até 3 atendimentos por dia em
     ordem de hora, o "Ver mais (+N)" (abre o Dia) e o motivo do dia fechado. O calendário inteiro vem de uma
     chamada de `getAgendaDays`. Cor pelo estado: marcado = filete claro, em atendimento = branco, finalizado =
-    cor da forma de pagamento com o visto, não veio = riscado. Arrastar para outro dia mantém hora e
+    cartão neutro com a faixa lateral na cor da forma de pagamento e o visto ao lado da hora, não veio = riscado. Arrastar para outro dia mantém hora e
     barbeiro. O painel, o gravar com Desfazer e o aviso são os mesmos da grade (`agenda-panel.tsx`), e o
     arrastar usa os mesmos sensores e o mesmo `checkDrop` (`grid-drag.tsx`).
   - Atualiza sozinha (`use-auto-refresh.ts`): `router.refresh()` a cada 30 s com a aba visível e ao
@@ -404,6 +408,23 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   pela migration, então não serve). As colunas antigas da visita (forma, taxa, líquido) continuam NOT NULL:
   aberta = PIX/0; fechada = forma do maior pagamento, soma das taxas, total − taxas e
   `feeBps = round(taxa × 10000 / total)`; os pagamentos ficam em `appointment_payments`.
+
+### Notificações (sininho em todas as telas de `/b`)
+- **Gerar** (`server/notifications.ts`, `notifyClientAction`): `createBooking`, `rescheduleBooking` e
+  `cancelBooking` (as ações do cliente) gravam os avisos na mesma transação. Recebem o barbeiro do horário,
+  OWNER e ADMIN, uma vez cada (`recipientsOf`); na remarcação que troca de barbeiro, o de antes também. O que
+  a equipe faz não avisa: a Agenda usa outras funções (`moveBookingByStaff`, `createWalkIn`...), e a equipe
+  logada usando a tela do cliente entra como `actor: "STAFF"` (`bookingActor`).
+- **Textos, destinatários e estado da tela** em `domain/notifications.ts` (puro, testado). O texto guarda a data
+  escrita ("qui 18/12, 15:00"), nunca "hoje"; o link usa o dia e o barbeiro atuais do agendamento.
+- **Tela** (`components/notifications/notification-center.tsx`, montado pelo `BarberNav`): sininho no topo
+  preto no celular (`TopBell`; o `ScreenTop` reserva o lugar com `--bell-w`) e no menu lateral no desktop
+  (`SideBell`), os dois com o total de não lidas. A lista mostra as 30 mais novas; tocar marca como lida e
+  abre o dia na Agenda. "Marcar todas" vai só até a mais nova que estava na tela.
+- **Chegar sozinho**: `useTick` (o relógio de ~30 s da Agenda: aba visível e volta do foco) lê
+  `GET /b/notificacoes` sem recarregar a tela, então vale em qualquer tela e não atrapalha formulário nem
+  arrastar. O que chega depois de abrir o app vira aviso no canto de cima por 8 s; o que já estava não lido
+  fica só no contador. Sem Data API do Supabase e sem push no celular (fica para depois).
 
 ### Comandas (`/b/comandas?dia=&barbeiro=<id>|todos&filtro=abertas|finalizadas|nao-veio|todas`)
 - Lista das comandas do app do dia (`server/comandas.ts` → `listComandas`): abertas e finalizadas (comanda

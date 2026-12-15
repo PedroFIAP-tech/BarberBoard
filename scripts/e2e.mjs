@@ -11,6 +11,8 @@
 //    agendamento → o bloco aparece; arrastar (mouse) no mesmo barbeiro move direto, com "Avisar no
 //    WhatsApp" e Desfazer (volta); arrastar para outro barbeiro pede confirmação; soltar em cima de
 //    outro cliente mostra o motivo em vermelho e não move; toque longo + arrastar no celular move.
+// 7. Notificações: o cliente agenda pelo app → Paulo vê o contador subir e o aviso no canto sem mexer em
+//    nada; tocar na lista abre o dia na Agenda e marca como lida; "Marcar todas como lidas" zera.
 //
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
@@ -517,6 +519,34 @@ try {
   await d.waitForTimeout(450); // o clique logo depois de soltar é ignorado
   await chipIn(dayA).click();
   check("Mês: tocar no atendimento abre os detalhes", (await d.getByRole("dialog").innerText()).includes("14:00–") ? 1 : 0, 1);
+
+  // ── 7. Notificações ────────────────────────────────────────────────────────────────────────────
+  const unreadOf = async (page) => Number((await page.getByRole("button", { name: /^Notificações/ }).first().getAttribute("aria-label")).match(/\d+/)?.[0] ?? 0);
+  await goto(d, "/b/mais"); // uma tela qualquer: não depende da Agenda
+  const unread0 = await unreadOf(d);
+  const noticed = await book(v, { service: "Corte", name: "Cliente do Aviso", whatsapp: "11 97777-0909" });
+  const corner = d.locator("[data-aviso-novo]");
+  await corner.waitFor({ timeout: 40_000 }); // a leitura de ~30 s, sem tocar em nada
+  const cornerText = (await corner.innerText()).replace(/\s+/g, " ");
+  check("Notificações: aviso no canto", cornerText.includes("Novo agendamento pelo cliente") && cornerText.includes(`Cliente do Aviso reservou Corte com ${noticed.barber} para`) && cornerText.includes(noticed.time) ? 1 : 0, 1);
+  check("Notificações: contador sobe 1", (await unreadOf(d)) - unread0, 1);
+  await d.getByRole("button", { name: /^Notificações/ }).first().click();
+  await d.getByRole("dialog").getByRole("link", { name: /Cliente do Aviso/ }).click();
+  await d.waitForURL(/\/b\/agenda\?dia=/);
+  const noticedBlock = d.locator("[data-evento]").filter({ hasText: "Cliente do Aviso" });
+  await noticedBlock.first().waitFor({ timeout: 10_000 }).catch(() => {});
+  check("Notificações: tocar abre o dia na Agenda", await noticedBlock.count(), 1);
+  await d.reload({ waitUntil: "networkidle" });
+  check("Notificações: tocada fica lida (no banco)", await unreadOf(d), unread0);
+  await d.getByRole("button", { name: /^Notificações/ }).first().click();
+  const readAll = d.getByRole("button", { name: "Marcar todas como lidas" });
+  if (unread0 > 0) {
+    await readAll.click();
+    await readAll.waitFor({ state: "detached" });
+    await d.waitForLoadState("networkidle");
+  }
+  await d.reload({ waitUntil: "networkidle" });
+  check("Notificações: marcar todas zera o contador", await unreadOf(d), 0);
 } catch (error) {
   // E2E_DEBUG_DIR=/pasta: print de cada página aberta no momento da falha.
   const dir = process.env.E2E_DEBUG_DIR;

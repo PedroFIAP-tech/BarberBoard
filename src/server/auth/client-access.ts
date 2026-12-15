@@ -3,12 +3,18 @@
 
 import { cookies } from "next/headers";
 import { DEVICE_BOOKINGS_COOKIE, DEVICE_COOKIE_MAX_AGE, accessFrom, addDeviceToken, type BookingAccess } from "@/server/booking-access";
-import { getSession } from "./session";
+import type { BookingActor } from "@/server/notifications";
+import { getSession, isStaff } from "./session";
 
 /** Cliente da conta logada (só papel CLIENT com cadastro). Staff agenda como "sem conta". */
 export async function accountCustomerId(): Promise<string | null> {
   const session = await getSession();
   return session?.role === "CLIENT" ? session.customerId : null;
+}
+
+/** Quem está mexendo no agendamento: a equipe logada na visão do cliente não gera aviso para si mesma. */
+export async function bookingActor(): Promise<BookingActor> {
+  return isStaff(await getSession()) ? "STAFF" : "CLIENT";
 }
 
 export async function currentBookingAccess(): Promise<BookingAccess> {

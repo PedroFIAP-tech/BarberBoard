@@ -197,6 +197,28 @@ describe("ecossistema (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente o
       });
     });
 
+    test("notificações: cada um da equipe só lê as suas, ninguém grava pela API e o cliente não vê", async () => {
+      const { id: bookingId } = await db.booking.findFirstOrThrow({ where: { customerId: ids.customerA } });
+      await db.notification.createMany({
+        data: [ids.owner, ids.barber, ids.barber, ids.clientA].map((profileId, i) => ({ id: `n${i}`, profileId, bookingId, kind: "BOOKED" as const, text: "aviso" })),
+      });
+      const mine = (sub: string) => asUser("authenticated", sub, async (tx) =>
+        (await tx.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "notifications" ORDER BY "id"`)).map((r) => r.id));
+      assert.deepEqual(await mine(ids.owner), ["n0"]); // nem o dono lê as dos outros
+      assert.deepEqual(await mine(ids.barber), ["n1", "n2"]);
+      assert.deepEqual(await mine(ids.clientA), []); // linha no nome dele, mas não é da equipe
+      assert.equal(await asUser("anon", null, (tx) => count(tx, "notifications")), 0);
+      assert.equal(await asUser("authenticated", ids.barber, (tx) => tx.$executeRawUnsafe(`UPDATE "notifications" SET "read_at" = now()`)), 0);
+      assert.equal(await asUser("authenticated", ids.owner, (tx) => tx.$executeRawUnsafe(`DELETE FROM "notifications"`)), 0);
+      await rejects(
+        () => asUser("authenticated", ids.owner, (tx) => tx.$executeRawUnsafe(
+          `INSERT INTO "notifications" ("id", "profile_id", "kind", "booking_id", "text") VALUES ('x', $1::uuid, 'BOOKED', $2, 'x')`, ids.owner, bookingId,
+        )),
+        /42501|row-level security/,
+      );
+      await db.notification.deleteMany();
+    });
+
     test("bucket privado de comprovantes com as policies (onde existe o schema storage)", async () => {
       const bucket = await db.$queryRawUnsafe<{ public: boolean }[]>(`SELECT "public" FROM storage.buckets WHERE "id" = 'receipts'`);
       assert.deepEqual(bucket, [{ public: false }]);

@@ -10,6 +10,7 @@ import { Check, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useMemo } from "react";
 import { Avatar } from "@/components/ui-barber/avatar";
+import { PAYMENT_STYLE } from "@/components/ui-barber/payment-style";
 import { dayChips, closedReason } from "@/domain/agenda-month";
 import type { GridEvent, GridEventRow } from "@/domain/agenda-grid";
 import { needsConfirmation } from "@/domain/agenda-move";
@@ -22,7 +23,7 @@ import type { GridActor } from "./agenda-grid";
 import { useAgendaPanel, type AgendaDayData } from "./agenda-panel";
 import { agendaHref } from "./agenda-url";
 import { ANNOUNCEMENTS, arrowSteps, blockDrag, checkDrop, useDrag, type DragData, type DragState } from "./grid-drag";
-import { eventName, eventService, eventStatus, strip } from "./grid-event";
+import { eventName, eventService, eventStatus } from "./grid-event";
 import { useAutoRefresh } from "./use-auto-refresh";
 
 export type MonthDayProp = AgendaDayData & { inMonth: boolean };
@@ -194,12 +195,16 @@ export function AgendaMonth({
 }
 
 /**
- * Cor pelo estado, como na visão Dia: marcado = cartão com filete claro; em atendimento = branco cheio;
- * finalizado = cor da forma de pagamento, com o visto; não veio = riscado e apagado.
+ * Cor pelo estado: marcado = cartão com filete claro; em atendimento = branco cheio; finalizado = cartão
+ * neutro com a faixa lateral na cor da forma de pagamento e o visto ao lado da hora (a forma está escrita
+ * no rótulo e no painel); não veio = riscado e apagado.
  */
 function chipStyle(row: GridEventRow): string {
   if (row.type === "booking" && row.status === "NO_SHOW") return "border-linha bg-cartao text-tinta-2";
-  if (row.comanda?.status === "CLOSED") return cn("border-transparent", strip(row).className);
+  if (row.comanda?.status === "CLOSED") {
+    const key = row.comanda.club ? "CLUB" : row.comanda.mainMethod;
+    return cn("border-linha bg-cartao text-tinta border-l-4", key ? PAYMENT_STYLE[key].edge : "border-l-contorno");
+  }
   if (row.comanda?.status === "OPEN") return "border-transparent bg-branco text-acao-tinta";
   return cn("border-linha bg-cartao-alto text-tinta border-l-4", row.serviceCategory === "EXTRA" ? "border-l-tinta-2" : "border-l-branco");
 }
@@ -225,10 +230,10 @@ function Chip({ event, barberName, onOpen, dragHandle, className }: { event: Gri
       <span className="flex items-center gap-1">
         <Avatar raised size="xs" name={barberName} />
         <span className={cn("min-w-0 flex-1 truncate font-semibold", noShow && "line-through")}>{name}</span>
-        {row.comanda?.status === "CLOSED" && <Check aria-hidden strokeWidth={2.6} className="size-3.5 shrink-0" />}
       </span>
       <span className={cn("mt-0.5 flex items-baseline gap-1", noShow && "line-through")}>
         <span className="min-w-0 flex-1 truncate text-xs">{working ? "Em atendimento" : eventService(row)}</span>
+        {row.comanda?.status === "CLOSED" && <Check aria-hidden strokeWidth={2.6} className="size-3.5 shrink-0 self-center" />}
         <span className="shrink-0 font-semibold tabular-nums">{time}</span>
       </span>
     </button>

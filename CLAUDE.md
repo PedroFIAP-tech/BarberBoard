@@ -170,6 +170,9 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   barbeiro vê as dele; dono e administrador, todas), com a origem: "Agendada pelo cliente no app" (CLIENT_APP),
   "Agendada pelo barbeiro" (BARBER) ou "Encaixe" (WALK_IN, gravado pelo "Encaixe agora"; comanda sem
   agendamento também é encaixe). O ícone mostra quantas comandas estão abertas.
+- Notificações: quando o cliente agenda, remarca ou cancela pelo app, o barbeiro do horário, o dono e o
+  administrador recebem um aviso no sininho (na troca de barbeiro, o de antes também). Ação da equipe não gera
+  aviso. Cada um só vê as suas. Sem push no celular por enquanto.
 - Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
   PriceRules ficam só para a importação. Preço dos combos: a confirmar.
 - Clube: plano confirmado 2 cortes por mês por R$ 89. A tela Clube mostra "Avulso sairia R$ X: você economiza R$ Y",
