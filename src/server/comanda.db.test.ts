@@ -278,7 +278,7 @@ describe("comanda (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente ou n√
     assert.deepEqual(await createWalkIn(db, { requestId: req1, barberId: ids.luiz, serviceId: ids.corte, customerName: "", customerWhatsapp: "(11) 90000-0002", dayKey: DAY, startMin: null, now: NOW }), first, "toque duplo no encaixe");
     const c1Row = await db.appointment.findUniqueOrThrow({ where: { id: c1 }, include: { booking: true } });
     assert.equal(c1Row.customerId, ids.assinante);
-    assert.deepEqual([c1Row.booking?.origin, c1Row.booking?.status], ["BARBER", "IN_PROGRESS"]);
+    assert.deepEqual([c1Row.booking?.origin, c1Row.booking?.status], ["WALK_IN", "IN_PROGRESS"]);
 
     let view = (await getComandaView(db, { id: c1, now: NOW }))!;
     assert.deepEqual(view.clubOffer, { eligible: true, label: "Corte 1 de 2" });

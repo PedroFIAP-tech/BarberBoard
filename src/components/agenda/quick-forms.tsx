@@ -168,7 +168,7 @@ export function NewBookingForm(props: QuickFormProps) {
 }
 
 /** Encaixe agora (só hoje): abre a comanda na hora. Nome e WhatsApp opcionais. */
-export function WalkInNowForm(props: QuickFormProps) {
+export function WalkInNowForm(props: Pick<QuickFormProps, "dayKey" | "barbers" | "barberId" | "services" | "onCancel">) {
   const { dayKey, barbers, services, onCancel } = props;
   const [name, setName] = useState("");
   const [whatsapp, setWhatsapp] = useState("");

@@ -577,8 +577,10 @@ enum BookingStatus {
 enum BookingOrigin {
   /// O cliente agendou pelo app.
   CLIENT_APP
-  /// O barbeiro agendou (ou encaixou) pelo app.
+  /// O barbeiro marcou um horário na agenda ("Novo agendamento" ou encaixe com horário).
   BARBER
+  /// Encaixe agora: cliente sem horário, comanda aberta na hora.
+  WALK_IN
 }
 
 /// Agendamento. Fim = início + duração do serviço (congelada, assim como o preço).

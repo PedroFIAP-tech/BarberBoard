@@ -55,7 +55,7 @@ export function OpenComandasNotice({ count, totalCents, dayKey }: { count: numbe
         ). Finalize antes de fechar o caixa: {count === 1 ? "ela só entra" : "elas só entram"} no total depois de {count === 1 ? "paga" : "pagas"}.
       </p>
       <Link
-        href={`/b/agenda?dia=${dayKey}&barbeiro=todos`}
+        href={`/b/comandas?dia=${dayKey}&barbeiro=todos&filtro=abertas`}
         className="inline-flex min-h-11 items-center rounded-full bg-acao px-4.5 font-semibold text-acao-tinta hover:bg-branco"
       >
         Ver comandas abertas

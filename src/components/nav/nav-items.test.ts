@@ -29,7 +29,15 @@ test("isActive considera as rotas de `also` (Despesas acende o Mais)", () => {
   assert.equal(isActive("/entrar", conta), true);
 });
 
-test("barras com no máximo 5 itens e toque de 44 px garantido pelo layout", () => {
+test("barras: 4 itens no cliente, 6 no barbeiro (cabem em 360 px, conferido no pnpm screenshots)", () => {
   assert.equal(CLIENT_NAV.length, 4);
-  assert.equal(BARBER_NAV.length, 5);
+  assert.deepEqual(BARBER_NAV.map((i) => i.label), ["Agenda", "Comandas", "Caixa", "Números", "Clientes", "Mais"]);
+});
+
+test("a comanda acende Comandas, não a Agenda", () => {
+  const comandas = BARBER_NAV.find((i) => i.href === "/b/comandas")!;
+  const agenda = BARBER_NAV.find((i) => i.href === "/b/agenda")!;
+  assert.equal(isActive("/b/comanda/abc", comandas), true);
+  assert.equal(isActive("/b/comandas", comandas), true);
+  assert.equal(isActive("/b/comanda/abc", agenda), false);
 });
