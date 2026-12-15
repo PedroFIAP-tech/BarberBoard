@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const SIZE = {
   sm: "size-8 text-base",
-  md: "size-12 text-[22px]",
+  md: "size-12 text-[1.375rem]",
 } as const;
 
 export function Avatar({

@@ -66,7 +66,7 @@ async function Confirmar({ searchParams }: { searchParams: PageProps<"/agendar/c
         <div className="flex items-center gap-4 border-b border-linha px-4 pt-4 pb-3.5">
           <DateBlock dayKey={view.dayKey} />
           <div className="min-w-0 flex-1">
-            <div className="font-condensed text-[28px] leading-tight font-bold">{selected.time}</div>
+            <div className="font-condensed text-[1.75rem] leading-tight font-bold">{selected.time}</div>
             <div className="font-semibold">{service.name}</div>
             <div className="text-tinta-2">
               com {selected.barberName}, até {fromMinutes(selected.start + service.durationMin)}

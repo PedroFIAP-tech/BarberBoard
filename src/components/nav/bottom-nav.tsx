@@ -1,7 +1,8 @@
 "use client";
 
-// Barra de navegação fixa embaixo, em todas as larguras e em todas as telas (inclusive nos fluxos
-// de agendar e de comanda). Item ativo em tinta clara, com filete de 3 px em cima e
+// Barra de navegação fixa embaixo, em todas as telas (inclusive nos fluxos de agendar e de comanda).
+// Cliente: em todas as larguras. Barbeiro: só abaixo de 1024 px; no desktop vira o menu lateral
+// (side-nav.tsx). Item ativo em tinta clara, com filete de 3 px em cima e
 // aria-current="page".
 //
 // Com cacheComponents, usePathname() suspende em rotas com parâmetro dinâmico. Por isso o layout
@@ -35,7 +36,10 @@ export function BottomNav({ area, badges }: { area: NavArea; badges?: NavBadges 
 export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathname: string | null; badges?: NavBadges }) {
   const items = visibleNav(area === "cliente" ? CLIENT_NAV : BARBER_NAV);
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-20 border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)]">
+    <nav
+      aria-label="Principal"
+      className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)]", area === "barbeiro" && "lg:hidden")}
+    >
       <ul className="mx-auto grid max-w-2xl auto-cols-fr grid-flow-col px-1">
         {items.map((item) => {
           const Icon = item.icon;

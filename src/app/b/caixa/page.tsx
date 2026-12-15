@@ -67,42 +67,49 @@ async function CashDay({ searchParams }: { searchParams: PageProps<"/b/caixa">["
         </Notice>
       )}
 
-      {!empty && (
-        <>
-          <RevenueSources summary={summary} />
-          <BarberCashCards cash={cash} barbers={view.barbers} />
-          {cash.clubClients > 0 && (
-            <p className="rounded-md border border-linha bg-cartao px-4 py-3">
-              <span className="font-semibold">{plural(cash.clubClients, "visita de clube", "visitas de clube")}</span>
-              <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket de quem pagou. A mensalidade é Recorrência, fora do caixa.</span>
-            </p>
+      {/* Desktop: o que entrou à esquerda; a gaveta, as taxas e o histórico a confirmar à direita. */}
+      <div className="space-y-7 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:space-y-0">
+        <div className="space-y-7">
+          {!empty && (
+            <>
+              <RevenueSources summary={summary} />
+              <BarberCashCards cash={cash} barbers={view.barbers} />
+              {cash.clubClients > 0 && (
+                <p className="rounded-md border border-linha bg-cartao px-4 py-3">
+                  <span className="font-semibold">{plural(cash.clubClients, "visita de clube", "visitas de clube")}</span>
+                  <span className="block text-sm text-tinta-2">Assinantes: contam em clientes, ficam fora do ticket de quem pagou. A mensalidade é Recorrência, fora do caixa.</span>
+                </p>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
 
-      {(!empty || view.closing || view.cashExpensesCents > 0) && (
-        <CashCheckForm
-          key={`${dayKey}-${view.closing?.closedAt.toISOString() ?? "novo"}`}
-          dayKey={dayKey}
-          cashSalesCents={cash.cashCents}
-          cashExpensesCents={view.cashExpensesCents}
-          suggestedOpeningCashCents={view.suggestedOpeningCashCents}
-          closing={view.closing}
-          stale={view.stale}
-        />
-      )}
+        <div className="space-y-7">
+          {(!empty || view.closing || view.cashExpensesCents > 0) && (
+            <CashCheckForm
+              key={`${dayKey}-${view.closing?.closedAt.toISOString() ?? "novo"}`}
+              dayKey={dayKey}
+              cashSalesCents={cash.cashCents}
+              cashExpensesCents={view.cashExpensesCents}
+              suggestedOpeningCashCents={view.suggestedOpeningCashCents}
+              closing={view.closing}
+              stale={view.stale}
+            />
+          )}
 
-      {!empty && <FeesLine cash={cash} />}
+          {!empty && <FeesLine cash={cash} />}
 
-      {view.toConfirm.map((t) => (
-        <p key={t.barberName} className="rounded-md border border-linha px-4 py-3 text-sm text-tinta-2">
-          Histórico do App Barber: {t.barberName} tem {plural(t.count, "comanda", "comandas")} a confirmar (<MoneyValue cents={t.totalCents} />
-          ), fora do caixa.{" "}
-          <Link href={`/b/lancar?dia=${dayKey}`} className="inline-flex min-h-11 items-center font-semibold text-tinta underline underline-offset-4">
-            Confirmar
-          </Link>
-        </p>
-      ))}
+          {view.toConfirm.map((t) => (
+            <p key={t.barberName} className="rounded-md border border-linha px-4 py-3 text-sm text-tinta-2">
+              Histórico do App Barber: {t.barberName} tem {plural(t.count, "comanda", "comandas")} a confirmar (<MoneyValue cents={t.totalCents} />
+              ), fora do caixa.{" "}
+              <Link href={`/b/lancar?dia=${dayKey}`} className="inline-flex min-h-11 items-center font-semibold text-tinta underline underline-offset-4">
+                Confirmar
+              </Link>
+            </p>
+          ))}
+        </div>
+      </div>
 
       <DayVisits visits={view.visits} dayKey={dayKey} historyLaunch={dayKey < today} />
     </div>

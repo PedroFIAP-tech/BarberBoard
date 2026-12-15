@@ -70,7 +70,7 @@ export function WeekEditor({ barberId, week }: { barberId: string; week: { weekd
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {day.open && !isEditing && (
-                    <button type="button" onClick={() => setEditing(day.weekday)} className={pillClass("contorno", "text-[15px] font-normal")}>
+                    <button type="button" onClick={() => setEditing(day.weekday)} className={pillClass("contorno", "text-[0.9375rem] font-normal")}>
                       Editar
                     </button>
                   )}

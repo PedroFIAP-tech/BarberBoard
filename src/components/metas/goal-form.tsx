@@ -89,7 +89,7 @@ export function GoalForm({
         <div className="space-y-2.5 rounded-md border border-linha bg-cartao p-3.5">
           <div className="flex items-baseline justify-between gap-3">
             <span>Pelos horários</span>
-            <span className="font-condensed text-[28px] font-bold whitespace-nowrap">
+            <span className="font-condensed text-[1.75rem] font-bold whitespace-nowrap">
               {workDaysTotal} {workDaysTotal === 1 ? "dia" : "dias"}
             </span>
           </div>

@@ -28,12 +28,10 @@ import { cn } from "@/lib/utils";
 import type { AgendaService } from "@/server/agenda";
 import { ANNOUNCEMENTS, blockDrag, DraggableEventBlock, DragGhost, SCREEN_READER_INSTRUCTIONS, useGridDrag, type PendingMove } from "./grid-drag";
 import { EventBlock, eventName, eventService, eventStatus, eventWhatsapp } from "./grid-event";
+import { bp, PX_PER_MIN, screenPxPerMin } from "./grid-scale";
 import { BlockForm, NewBookingForm, WalkInNowForm, type QuickFormProps } from "./quick-forms";
 import { BookingActions, RemoveBlock, UndoNoShow } from "./row-actions";
 import { useAutoRefresh } from "./use-auto-refresh";
-
-/** Escala da grade: 2 px por minuto (1 hora = 120 px; 45 min = 90 px). */
-export const PX_PER_MIN = 2;
 
 /** Evento do desktop (botões da lateral) para abrir o painel sem hora. */
 export const AGENDA_ACTION_EVENT = "agenda:acao";
@@ -130,7 +128,7 @@ export function AgendaGrid({
     const today = columns.find((c) => c.moment.kind === "today" && c.show !== "desktop");
     const first = Math.min(...columns.flatMap((c) => c.display.bookings.map((b) => b.startMin)), win.end);
     const target = today?.moment.kind === "today" ? today.moment.nowMin - 60 : first === win.end ? win.start : first - 30;
-    el.scrollTop = Math.max(0, (target - win.start) * PX_PER_MIN);
+    el.scrollTop = Math.max(0, (target - win.start) * screenPxPerMin());
     // Só ao abrir a tela (não a cada atualização automática).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -167,7 +165,7 @@ export function AgendaGrid({
   function onColumnClick(e: React.MouseEvent<HTMLDivElement>, col: ColumnView) {
     if (e.target !== e.currentTarget) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const minute = win.start + (e.clientY - rect.top) / PX_PER_MIN;
+    const minute = win.start + (e.clientY - rect.top) / screenPxPerMin();
     const startMin = emptySlotAt(col.grid, minute, col.moment);
     if (startMin === null) return;
     setPanel({ kind: "vazio", dayKey: col.dayKey, barberId: col.barberId, startMin });
@@ -216,7 +214,6 @@ export function AgendaGrid({
   const { drag, sensors, handlers, guardClick } = useGridDrag({
     columns,
     windowStart: win.start,
-    pxPerMin: PX_PER_MIN,
     actor,
     onDrop: (move) => {
       const from = { barberId: move.data.row.barberId, dayKey: move.data.dayKey };
@@ -246,9 +243,9 @@ export function AgendaGrid({
             {/* Eixo das horas: preso à esquerda. O botão + fica sobre ele (nunca cobre um bloco). */}
             <div className="sticky left-0 z-30 w-14 shrink-0 border-r border-linha bg-fundo">
               <div className="sticky top-0 z-10 h-14 border-b border-linha bg-fundo" />
-              <div className="relative" style={{ height }}>
+              <div className="relative" style={{ height: bp(height) }}>
                 {hours.map((m) => (
-                  <span key={m} className={cn("absolute right-2 text-xs text-tinta-2 tabular-nums", m === win.start ? "translate-y-0.5" : "-translate-y-1/2")} style={{ top: (m - win.start) * PX_PER_MIN }}>
+                  <span key={m} className={cn("absolute right-2 text-xs text-tinta-2 tabular-nums", m === win.start ? "translate-y-0.5" : "-translate-y-1/2")} style={{ top: bp((m - win.start) * PX_PER_MIN) }}>
                     {m < win.end ? fromMinutes(m) : ""}
                   </span>
                 ))}
@@ -274,9 +271,9 @@ export function AgendaGrid({
                     )}
                   </header>
 
-                  <div className="relative cursor-pointer" style={{ height }} onClick={(e) => onColumnClick(e, col)} data-coluna={col.key}>
+                  <div className="relative cursor-pointer" style={{ height: bp(height) }} onClick={(e) => onColumnClick(e, col)} data-coluna={col.key}>
                     {hours.map((m) => (
-                      <span key={m} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-linha" style={{ top: (m - win.start) * PX_PER_MIN }} />
+                      <span key={m} aria-hidden className="pointer-events-none absolute inset-x-0 h-px bg-linha" style={{ top: bp((m - win.start) * PX_PER_MIN) }} />
                     ))}
 
                     {col.grid.unavailable.map((band) => {
@@ -292,7 +289,7 @@ export function AgendaGrid({
                           onClick={() => setPanel({ kind: "faixa", band, column: col })}
                           aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
                           className="hachurado absolute inset-x-0 block overflow-hidden text-left"
-                          style={{ top, height: h }}
+                          style={{ top: bp(top), height: bp(h) }}
                         >
                           {h >= 24 && label}
                         </button>
@@ -302,7 +299,7 @@ export function AgendaGrid({
                           role="note"
                           aria-label={`${band.label}, ${fromMinutes(band.startMin)} às ${fromMinutes(band.endMin)}`}
                           className="hachurado pointer-events-none absolute inset-x-0 overflow-hidden"
-                          style={{ top, height: h }}
+                          style={{ top: bp(top), height: bp(h) }}
                         >
                           {h >= 24 && label}
                         </div>
@@ -353,7 +350,7 @@ export function AgendaGrid({
                     )}
 
                     {now !== null && (
-                      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-alerta" style={{ top: (now - win.start) * PX_PER_MIN }}>
+                      <div aria-hidden className="pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-alerta" style={{ top: bp((now - win.start) * PX_PER_MIN) }}>
                         <span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-alerta" />
                       </div>
                     )}

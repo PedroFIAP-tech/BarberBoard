@@ -41,7 +41,7 @@ export function bookingSentence(prefix: string, barberName: string, dayKey: stri
 /** Topo preto com "voltar" de 44 px (fluxos do cliente). */
 export function ClientTop({ back, title, children, stripe = false, big = false }: { back?: string; title: ReactNode; children?: ReactNode; stripe?: boolean; big?: boolean }) {
   return (
-    <header data-surface="topo" className="-mx-4 flex flex-col gap-2.5 bg-topo px-4 pt-3 pb-5 sm:-mx-6 sm:px-6">
+    <header data-surface="topo" className="-mx-[var(--gutter)] flex flex-col gap-2.5 bg-topo px-[var(--gutter)] pt-3 pb-5">
       {back ? (
         <Link href={back} aria-label="Voltar" className="-ml-2.5 flex size-11 items-center justify-center text-tinta hover:text-branco">
           <ChevronLeft aria-hidden className="size-6" strokeWidth={2.2} />
@@ -49,7 +49,7 @@ export function ClientTop({ back, title, children, stripe = false, big = false }
       ) : (
         <div className="h-3" />
       )}
-      <h1 className={cn("leading-none font-bold", big ? "text-[48px] leading-[0.95]" : "text-[34px]")}>{title}</h1>
+      <h1 className={cn("leading-none font-bold", big ? "text-[3rem] leading-[0.95]" : "text-[2.125rem]")}>{title}</h1>
       {children}
       {stripe && <PoleStripe className="mt-1" />}
     </header>
@@ -61,9 +61,9 @@ export function DateBlock({ dayKey, size = "md" }: { dayKey: string; size?: "md"
   const p = dayParts(dayKey);
   return (
     <div className="w-16 shrink-0 text-center">
-      <div className="text-[13px] text-tinta-2">{p.weekday}</div>
-      <div className={cn("font-condensed leading-none font-bold", size === "lg" ? "text-[44px]" : "text-[40px]")}>{p.day}</div>
-      <div className="text-[13px] text-tinta-2">{p.month}</div>
+      <div className="text-[0.8125rem] text-tinta-2">{p.weekday}</div>
+      <div className={cn("font-condensed leading-none font-bold", size === "lg" ? "text-[2.75rem]" : "text-[2.5rem]")}>{p.day}</div>
+      <div className="text-[0.8125rem] text-tinta-2">{p.month}</div>
     </div>
   );
 }
@@ -78,7 +78,7 @@ export function ServiceRow({ name, durationMin, priceCents, href, action = "Agen
   return (
     <li className="flex items-center gap-3 border-b border-linha py-3.5">
       <div className="min-w-0 flex-1">
-        <div className="text-[17px] font-semibold">{name}</div>
+        <div className="text-[1.0625rem] font-semibold">{name}</div>
         <div className="text-sm text-tinta-2">{durationMin} min</div>
       </div>
       <MoneyValue cents={priceCents} size="md" className="shrink-0 font-bold" />

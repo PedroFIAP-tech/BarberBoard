@@ -54,7 +54,7 @@ export function OpenComandaButton({ bookingId }: { bookingId: string }) {
         type="button"
         disabled={pending}
         onClick={() => run(() => openComandaAction({ bookingId }))}
-        className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-acao text-[17px] font-semibold text-acao-tinta hover:bg-branco disabled:opacity-50"
+        className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-acao text-[1.0625rem] font-semibold text-acao-tinta hover:bg-branco disabled:opacity-50"
       >
         {pending ? "Abrindo…" : "Abrir comanda"}
       </button>

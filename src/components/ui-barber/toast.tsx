@@ -32,7 +32,7 @@ export function Toast({
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.75rem)] z-30 flex justify-center px-4 lg:left-60"
+      className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav-h)+0.75rem)] z-30 flex justify-center px-4 lg:left-[var(--side-nav-w)]"
     >
       {message && (
         <div data-surface="topo" className="pointer-events-auto flex w-full max-w-md flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-contorno bg-cartao-alto py-2 pr-2 pl-4 text-tinta">

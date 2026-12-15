@@ -46,7 +46,7 @@ export function Field({ label, optional = false, hint, children, className }: { 
 /** Pílula de escolha de 44 px: escolhida = clara; senão contorno. */
 export const chipClass = (selected: boolean, className?: string) =>
   cn(
-    "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-4 text-[15px] transition-colors",
+    "inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-4 text-[0.9375rem] transition-colors",
     selected ? "bg-acao font-semibold text-acao-tinta" : "border border-campo text-tinta hover:bg-cartao",
     className,
   );

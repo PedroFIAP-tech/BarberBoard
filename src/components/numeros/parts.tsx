@@ -103,7 +103,7 @@ export function StatCard({ label, children, size = "md" }: { label: ReactNode; c
   return (
     <div className={cn("min-w-0 rounded-md border border-linha bg-cartao", size === "md" ? "p-3.5" : "p-3")}>
       <div className="text-sm text-tinta-2">{label}</div>
-      <div className={cn("font-condensed leading-tight font-bold whitespace-nowrap", size === "md" ? "text-[30px]" : "text-[26px]")}>{children}</div>
+      <div className={cn("font-condensed leading-tight font-bold whitespace-nowrap", size === "md" ? "text-[1.875rem]" : "text-[1.625rem]")}>{children}</div>
     </div>
   );
 }
@@ -159,7 +159,7 @@ export function WeekdayBars({ weekdays, openWeekdays }: { weekdays: number[]; op
           const top = max > 0 && weekdays[w] === max;
           return (
             <div key={w} className="flex h-full flex-col items-center justify-end gap-1.5">
-              <span className={cn("text-[13px]", top ? "font-semibold text-tinta" : "text-tinta-2")}>{weekdays[w]}</span>
+              <span className={cn("text-[0.8125rem]", top ? "font-semibold text-tinta" : "text-tinta-2")}>{weekdays[w]}</span>
               <div
                 className={cn("w-full rounded-t", top ? "bg-tinta" : "bg-tinta/40")}
                 style={{ height: `${max === 0 ? 2 : Math.max(2, Math.round((weekdays[w] * 100) / max))}%` }}
@@ -188,7 +188,7 @@ export function Line({ label, value, strong = false, muted = false }: { label: R
   return (
     <div className={cn("flex items-center justify-between gap-3 border-b border-linha", strong ? "py-3" : "py-2.5")}>
       <span className={cn("min-w-0", strong && "font-semibold", muted && "text-tinta-2")}>{label}</span>
-      <span className={cn("shrink-0 whitespace-nowrap", strong && "font-condensed text-[26px] font-bold")}>{value}</span>
+      <span className={cn("shrink-0 whitespace-nowrap", strong && "font-condensed text-[1.625rem] font-bold")}>{value}</span>
     </div>
   );
 }

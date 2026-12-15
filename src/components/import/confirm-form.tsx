@@ -80,7 +80,7 @@ export function ConfirmForm({
       {state.error && <Notice tone="erro">{state.error}</Notice>}
 
       {/* Fica logo acima da barra de navegação inferior no celular (--bottom-nav-h). */}
-      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 -mx-4 border-t border-linha bg-fundo px-4 py-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="sticky bottom-[var(--bottom-nav-h)] z-10 -mx-[var(--gutter)] border-t border-linha bg-fundo px-[var(--gutter)] py-3 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <BigActionButton type="submit" disabled={pending || !hasWork(work)}>
           {pending ? "Importando…" : confirmLabel(work)}
         </BigActionButton>

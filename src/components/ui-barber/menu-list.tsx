@@ -10,7 +10,7 @@ export function MenuSection({ title, entries }: { title: string; entries: MenuEn
   if (entries.length === 0) return null;
   return (
     <section aria-labelledby={`menu-${title}`} className="space-y-1.5">
-      <h2 id={`menu-${title}`} className="text-[22px] leading-7 font-bold text-tinta-2">
+      <h2 id={`menu-${title}`} className="text-[1.375rem] leading-7 font-bold text-tinta-2">
         {title}
       </h2>
       <ul className="border-t border-linha">

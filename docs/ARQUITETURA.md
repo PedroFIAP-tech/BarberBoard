@@ -329,7 +329,8 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 
 ### Agenda e Comanda (`/b/agenda?dia=&barbeiro=<id>|todos&visao=dia|semana|mes|lista`, `/b/comanda/[id]`)
 - **Visões** (`components/agenda/`): **Dia** (padrão) e **Semana** em grade (`agenda-grid.tsx`, 2 px por
-  minuto, eixo das horas preso à esquerda, cabeçalho preso em cima); **Mês** com a lotação de cada dia
+  minuto no celular; `grid-scale.ts`: as contas são em px de base e viram CSS com `bp()` × `--agenda-scale`,
+  1,125 no desktop do barbeiro; os gestos leem a escala na hora), eixo das horas preso à esquerda, cabeçalho preso em cima); **Mês** com a lotação de cada dia
   (tocar abre o Dia); **Lista** = a lista do dia de antes, também a alternativa acessível ("Ver em lista").
   - Dia: uma coluna por barbeiro; "Todos" = colunas lado a lado com largura mínima e rolagem lateral.
     Semana: 3 dias a partir do escolhido no celular, dom–sáb no desktop (a página manda a união e cada
@@ -349,8 +350,7 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
     abre a visão Mês) e fila de avatares ("Todos" primeiro; todos em círculo do tamanho da futura foto, o
     escolhido com contorno e o nome em pílula). Desktop (≥ 1024 px): o topo preto ocupa a largura toda e,
     embaixo dele, a grade e a lateral começam na mesma altura (mini calendário com a lotação + legenda, a
-    lista de barbeiros e as ações); a página marca `data-largura="ampla"` e o `AreaShell` libera até
-    1152 px (`lg:has-[[data-largura=ampla]]`).
+    lista de barbeiros e as ações).
   - **Arrastar para remarcar** (`grid-drag.tsx`, @dnd-kit/core): celular = toque longo (~300 ms, tolerância
     8 px; deslizar antes disso rola a grade normalmente), desktop = arrastar com o mouse (6 px), teclado =
     espaço pega, setas mudam 15 min ou a coluna, espaço solta, Esc cancela (instruções e anúncios em
@@ -488,13 +488,30 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   SectionTitle/Card/BigStat/TotalRow, Segmented e TabsNav, MenuSection, BrandMark, DayStepper,
   Toast (com duração e ação extra opcionais), MoneyField, Sheet (painel com `<dialog>` nativo) e Avatar
   (inicial hoje; a foto entra no mesmo círculo). Section, Row, RowList e Stat (`parts.tsx`) usam o mesmo visual.
-- **Navegação**: barra fixa embaixo em **todas as telas e larguras** (inclusive nos fluxos de agendar
-  e de comanda), com o conteúdo numa coluna de até 672 px (a Agenda usa até 1152 px no desktop). Duas barras (`components/nav/`):
+- **Navegação** (`components/nav/`), em **todas as telas** (inclusive nos fluxos de agendar e de comanda):
+  barra fixa embaixo no celular, com o conteúdo numa coluna de até 672 px. O cliente tem a barra em
+  todas as larguras. O **barbeiro no desktop (≥ 1024 px)** tem o **menu lateral** (`side-nav.tsx`: logo
+  PH, itens com ícone e nome, contador à direita, item ativo com fundo e filete à esquerda, quem está
+  logado e Sair) e a barra de baixo some. `BarberNav` (`nav-with-badges.tsx`) busca os contadores e a
+  sessão uma vez e desenha os dois.
+  - **Moldura** (`area-shell.tsx`, `data-area="cliente|barbeiro"`) e variáveis do `globals.css`:
+    `--bottom-nav-h`, `--side-nav-w`, `--gutter` (margem lateral; o topo preto, o Segmented e os rodapés
+    presos sangram por ela) e `--agenda-scale`. No desktop do barbeiro: sem barra embaixo, menu de 15rem,
+    conteúdo até 1440 px com margem de 32/48 px e a fonte da raiz em 18 px (tudo em rem fica 12,5% maior;
+    por isso os tamanhos de letra são em rem, nunca em px). O celular continua igual.
+  - **Telas em grade no desktop** (só `lg:`; o celular continua numa coluna): `SectionColumns`
+    (`ui-barber/section-columns.tsx`) põe as seções de uma tela em mosaico de 2 colunas (3 a partir de
+    1280 px), cada seção inteira numa coluna (Números, Metas, Mais, Despesas, Clube, Horários, Importar,
+    Catálogo). O Caixa tem 2 colunas (de onde veio, barbeiros e clube | gaveta, taxas e a confirmar) e as
+    visitas do dia na largura toda; Lançar, Classificar e Clientes usam grade de 2 colunas. Formulário e
+    detalhe nunca esticam: `FORM_COLUMN` limita os filhos da tela (menos o topo preto) a 48rem.
+  As barras:
   - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
   - barbeiro (layout `app/b`): Agenda · Caixa · Números · Clientes · Mais (o contador de visitas a
     classificar fica no Mais).
   Item ativo com filete claro de 3 px em cima e `aria-current="page"`; `also` liga sub-telas ao item
-  (Despesas acende o Mais). `pnpm screenshots` falha se alguma tela ficar sem a barra.
+  (Despesas acende o Mais). `pnpm screenshots` (390, 1280 e 1440 px; `SHOTS_WIDTHS` escolhe) falha se
+  uma tela não tiver exatamente uma navegação visível, ou se a do barbeiro no desktop não for o menu lateral.
 - **Rotas**: a visão do cliente fica na raiz (`/` = Barbearia); a do barbeiro em `/b/*`. Os endereços
   antigos (/fechamento, /lancar, /importar...) redirecionam para `/b/...` (next.config.ts).
 - Toques ≥ 44 px; sem rolagem lateral em 360 px (conferido no `pnpm screenshots`).

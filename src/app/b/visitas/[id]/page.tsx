@@ -20,6 +20,8 @@ import { getEditorCatalog, getOptionsForAmount, hasActiveRuleFor } from "@/serve
 import { getVisitDetail } from "@/server/visits";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { MoneyValue } from "@/components/ui-barber/money-value";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Visita · BarberBoard" };
 
@@ -72,7 +74,7 @@ async function VisitDetail({
   );
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", FORM_COLUMN)}>
       <ScreenTop compact title={<MoneyValue cents={visit.totalCents} size="xl" />} back={{ href: `/b/caixa?dia=${dayKey}`, label: "Fechamento do dia" }}>
         <p className="text-tinta-topo">
           {formatDateTimeBR(visit.performedAt, { withYear: true })} · {visit.barberName}

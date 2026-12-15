@@ -96,7 +96,7 @@ async function Customers({ searchParams }: { searchParams: PageProps<"/b/cliente
         </p>
       )}
 
-      <ul className="border-t border-linha">
+      <ul className="border-t border-linha lg:grid lg:grid-cols-2 lg:gap-x-8">
         {list.rows.map((c) => (
           <li key={c.id}>
             <Link href={`/b/clientes/${c.id}`} className="flex min-h-16 items-center gap-3 border-b border-linha py-2.5 hover:bg-cartao">

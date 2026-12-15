@@ -74,7 +74,7 @@ export function WalkInForm({
         );
       }}
     >
-      <h2 id="encaixe-titulo" className="text-[26px] leading-8 font-bold">
+      <h2 id="encaixe-titulo" className="text-[1.625rem] leading-8 font-bold">
         Encaixar cliente
       </h2>
 

@@ -31,7 +31,7 @@ export function ScreenTop({
     <header
       data-surface="topo"
       className={cn(
-        "-mx-4 bg-topo px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] text-tinta sm:-mx-6 sm:px-6",
+        "-mx-[var(--gutter)] bg-topo px-[var(--gutter)] pt-[calc(env(safe-area-inset-top)+0.75rem)] text-tinta",
         compact ? "pb-4" : "pb-5",
         className,
       )}
@@ -43,7 +43,7 @@ export function ScreenTop({
       )}
       {eyebrow && <p className="text-sm font-medium tracking-wide text-tinta-topo">{eyebrow}</p>}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h1 className={cn("leading-tight font-bold", compact ? "text-titulo" : "text-[30px]")}>{title}</h1>
+        <h1 className={cn("leading-tight font-bold", compact ? "text-titulo" : "text-[1.875rem]")}>{title}</h1>
         {aside}
       </div>
       {children && <div className="mt-3 space-y-3">{children}</div>}
@@ -61,7 +61,7 @@ export function PoleStripe({ className }: { className?: string }) {
 export function SectionTitle({ children, action, id }: { children: ReactNode; action?: ReactNode; id?: string }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <h2 id={id} className="text-[26px] leading-8 font-bold">
+      <h2 id={id} className="text-[1.625rem] leading-8 font-bold">
         {children}
       </h2>
       {action}
@@ -78,7 +78,7 @@ export function Card({ className, children }: { className?: string; children: Re
 export function BigStat({ value, label, className }: { value: ReactNode; label: ReactNode; className?: string }) {
   return (
     <div className={className}>
-      <div className="font-condensed text-[28px] leading-none font-bold">{value}</div>
+      <div className="font-condensed text-[1.75rem] leading-none font-bold">{value}</div>
       <div className="text-sm text-tinta-2">{label}</div>
     </div>
   );

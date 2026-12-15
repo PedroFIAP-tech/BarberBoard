@@ -48,8 +48,8 @@ async function Barbearia({ searchParams }: { searchParams: PageProps<"/">["searc
           <div className="flex items-center gap-4">
             <BrandMark />
             <div className="min-w-0">
-              <h1 className="text-[40px] leading-none font-bold">{shop.name}</h1>
-              {shop.address && <p className="mt-1.5 text-[15px] text-tinta-2">{shop.address}</p>}
+              <h1 className="text-[2.5rem] leading-none font-bold">{shop.name}</h1>
+              {shop.address && <p className="mt-1.5 text-[0.9375rem] text-tinta-2">{shop.address}</p>}
             </div>
           </div>
           <p className="flex items-center gap-2.5">
@@ -193,7 +193,7 @@ function Barbers({ shop }: { shop: ShopHome }) {
           <li key={b.id} className="flex items-center gap-3 border-b border-linha py-3">
             <BarberAvatar initial={b.initial} />
             <div className="min-w-0 flex-1">
-              <div className="text-[17px] font-semibold">{b.name}</div>
+              <div className="text-[1.0625rem] font-semibold">{b.name}</div>
               <div className="text-sm text-tinta-2">Atende {b.works}</div>
             </div>
             <PillLink href={`/agendar?barbeiro=${b.id}`} aria-label={`Agendar com ${b.name}`}>

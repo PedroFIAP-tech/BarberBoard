@@ -158,12 +158,12 @@ function SlotPicker({ view, taken }: { view: Extract<PickerView, { kind: "slots"
                     aria-label={`${dayLabel(d.dayKey)}`}
                     className={cn(box, active ? "bg-acao text-acao-tinta" : "border border-linha bg-cartao hover:bg-linha")}
                   >
-                    <span className={cn("text-[13px]", !active && "text-tinta-2")}>{d.weekday}</span>
-                    <span className="font-condensed text-[26px] leading-tight font-bold">{d.dayNumber}</span>
+                    <span className={cn("text-[0.8125rem]", !active && "text-tinta-2")}>{d.weekday}</span>
+                    <span className="font-condensed text-[1.625rem] leading-tight font-bold">{d.dayNumber}</span>
                   </Link>
                 ) : (
                   <span aria-label={`${dayLabel(d.dayKey)}, fechado`} className={cn(box, "border border-dashed border-campo text-tinta-2", active && "border-tinta")}>
-                    <span className="text-[13px]">{d.weekday}</span>
+                    <span className="text-[0.8125rem]">{d.weekday}</span>
                     <span className="text-xs">fechado</span>
                   </span>
                 )}
@@ -187,7 +187,7 @@ function SlotPicker({ view, taken }: { view: Extract<PickerView, { kind: "slots"
         ) : (
           slotPeriods(view.slots.map((s) => s.start)).map((period) => (
             <div key={period.label} className="space-y-2">
-              <h3 className="text-[15px] font-semibold text-tinta-2">{period.label}</h3>
+              <h3 className="text-[0.9375rem] font-semibold text-tinta-2">{period.label}</h3>
               <ul className="grid grid-cols-4 gap-2">
                 {period.slots.map((start) => {
                   const slot = view.slots.find((s) => s.start === start)!;

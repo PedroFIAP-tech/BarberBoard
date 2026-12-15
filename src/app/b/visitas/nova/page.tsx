@@ -7,6 +7,8 @@ import { getDb } from "@/lib/db";
 import { listFees } from "@/server/catalog";
 import { getEditorCatalog } from "@/server/classify";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
+import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Lançar visita · BarberBoard" };
 
@@ -32,7 +34,7 @@ async function NewVisit({ searchParams }: { searchParams: PageProps<"/b/visitas/
   ]);
 
   return (
-    <div className="space-y-4">
+    <div className={cn("space-y-4", FORM_COLUMN)}>
       <ScreenTop compact title="Lançar visita" back={{ href: `/b/caixa?dia=${date}`, label: "Fechamento do dia" }}>
         <p className="text-tinta-topo">
           Para atendimento que não passou pelo App Barber. Se a comanda existe lá, prefira importar: assim ela não entra duas vezes.
