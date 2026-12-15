@@ -35,24 +35,20 @@ export const blockDrag = (row: AgendaBookingInput, actor: MoveActor) => canDrag(
 
 const columnWidth = () => document.querySelector<HTMLElement>("[data-coluna]")?.getBoundingClientRect().width ?? 150;
 
-/** Setas: 15 min para cima/baixo; uma coluna para os lados. */
-function makeCoordinateGetter(): KeyboardCoordinateGetter {
-  return (event, { currentCoordinates }) => {
-    const step = STEP_MIN * screenPxPerMin();
-    switch (event.code) {
-      case "ArrowDown":
-        return { ...currentCoordinates, y: currentCoordinates.y + step };
-      case "ArrowUp":
-        return { ...currentCoordinates, y: currentCoordinates.y - step };
-      case "ArrowRight":
-        return { ...currentCoordinates, x: currentCoordinates.x + columnWidth() };
-      case "ArrowLeft":
-        return { ...currentCoordinates, x: currentCoordinates.x - columnWidth() };
-      default:
-        return undefined;
-    }
+/** Setas do teclado andam `x` para os lados e `y` para cima/baixo (px, medidos na hora). */
+export function arrowSteps(step: () => { x: number; y: number }): KeyboardCoordinateGetter {
+  return (event, { currentCoordinates: c }) => {
+    const { x, y } = step();
+    if (event.code === "ArrowDown") return { ...c, y: c.y + y };
+    if (event.code === "ArrowUp") return { ...c, y: c.y - y };
+    if (event.code === "ArrowRight") return { ...c, x: c.x + x };
+    if (event.code === "ArrowLeft") return { ...c, x: c.x - x };
+    return undefined;
   };
 }
+
+/** Grade: 15 min para cima/baixo; uma coluna para os lados. */
+const coordinateGetter = arrowSteps(() => ({ x: columnWidth(), y: STEP_MIN * screenPxPerMin() }));
 
 export const SCREEN_READER_INSTRUCTIONS =
   "Para remarcar: espaço pega o agendamento, setas para cima e para baixo mudam 15 minutos, setas para os lados mudam o barbeiro ou o dia, espaço solta e Esc cancela.";
@@ -63,6 +59,23 @@ export const ANNOUNCEMENTS: Announcements = {
   onDragEnd: () => "Agendamento solto.",
   onDragCancel: () => "Remarcação cancelada.",
 };
+
+/** O domain diz se o agendamento cabe na agenda do barbeiro no dia de destino. */
+export function checkDrop(data: DragData, target: MoveTarget, input: GridColumnInput | undefined, moment: DayMoment, actor: MoveActor): MoveCheck {
+  if (!input) return { ok: false, reason: "Esse barbeiro não aparece aqui." };
+  return canMove({
+    booking: { id: data.row.id, barberId: data.row.barberId, dayKey: data.dayKey, startMin: data.startMin, durationMin: data.durationMin, status: data.row.status, comandaStatus: data.row.comanda?.status ?? null },
+    target,
+    actor,
+    day: {
+      workRanges: input.workRanges,
+      closedLabel: input.closedLabel,
+      blocks: input.blocks,
+      bookings: input.bookings.map((b) => ({ id: b.id, startMin: b.startMin, endMin: b.endMin, status: b.status, customerName: b.customerName })),
+      moment,
+    },
+  });
+}
 
 export function useGridDrag({
   columns,
@@ -77,16 +90,6 @@ export function useGridDrag({
   onDrop: (move: PendingMove) => void;
   onInvalid: (reason: string) => void;
 }) {
-  const [drag, setDrag] = useState<DragState | null>(null);
-  /** Hora do último fim de arrasto: o clique que vem junto não abre o painel. */
-  const endedAt = useRef(0);
-
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] }, coordinateGetter: makeCoordinateGetter() }),
-  );
-
   const locate = useCallback(
     (e: DragMoveEvent | DragEndEvent): Omit<DragState, "data"> => {
       const data = e.active.data.current as DragData;
@@ -105,24 +108,31 @@ export function useGridDrag({
         const barberId = col.barberId ?? data.row.barberId;
         const target: DragTarget = { columnKey: col.key, barberId, dayKey: col.dayKey, startMin };
         const input = col.perBarber[barberId];
-        if (!input) return { target, check: { ok: false, reason: "Esse barbeiro não aparece aqui." } };
-        const check = canMove({
-          booking: { id: data.row.id, barberId: data.row.barberId, dayKey: data.dayKey, startMin: data.startMin, durationMin: data.durationMin, status: data.row.status, comandaStatus: data.row.comanda?.status ?? null },
-          target,
-          actor,
-          day: {
-            workRanges: input.workRanges,
-            closedLabel: input.closedLabel,
-            blocks: input.blocks,
-            bookings: input.bookings.map((b) => ({ id: b.id, startMin: b.startMin, endMin: b.endMin, status: b.status, customerName: b.customerName })),
-            moment: col.moment,
-          },
-        });
-        return { target, check };
+        return { target, check: checkDrop(data, target, input, col.moment, actor) };
       }
       return { target: null, check: null };
     },
     [columns, windowStart, actor],
+  );
+  return useDrag({ locate, coordinateGetter, onDrop, onInvalid });
+}
+
+/** Sensores, estado e fim do arrasto; cada visão diz onde o bloco está (`locate`). */
+export function useDrag({ locate, coordinateGetter, onDrop, onInvalid }: {
+  locate: (e: DragMoveEvent | DragEndEvent) => Omit<DragState, "data">;
+  /** Passo das setas do teclado. */
+  coordinateGetter: KeyboardCoordinateGetter;
+  onDrop: (move: PendingMove) => void;
+  onInvalid: (reason: string) => void;
+}) {
+  const [drag, setDrag] = useState<DragState | null>(null);
+  /** Hora do último fim de arrasto: o clique que vem junto não abre o painel. */
+  const endedAt = useRef(0);
+
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] }, coordinateGetter }),
   );
 
   const handlers = {

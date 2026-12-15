@@ -4,7 +4,7 @@
 // mesmo painel da grade, por um evento da janela.
 
 import { BigActionButton } from "@/components/ui-barber/buttons";
-import { AGENDA_ACTION_EVENT, type AgendaActionKind } from "./agenda-grid";
+import { AGENDA_ACTION_EVENT, type AgendaActionKind } from "./agenda-panel";
 
 const ACTIONS: { kind: AgendaActionKind; label: string; tone: "primaria" | "escura" | "contorno" }[] = [
   { kind: "novo", label: "Novo agendamento", tone: "primaria" },

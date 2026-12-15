@@ -164,13 +164,17 @@ export function assignLanes<T extends { startMin: number; endMin: number }>(item
   return out;
 }
 
-/** Uma coluna da grade (um barbeiro num dia). Cancelados não aparecem; "não veio" aparece apagado. */
-export function buildGridColumn(input: GridColumnInput, window: MinuteRange): GridColumn {
-  const rows: { row: GridEventRow; startMin: number; endMin: number }[] = [
+/** O que aparece de uma agenda: agendamentos (menos os cancelados; "não veio" fica) e encaixes, com início e fim. */
+export function eventRows(input: Pick<GridColumnInput, "bookings" | "walkIns">): { row: GridEventRow; startMin: number; endMin: number }[] {
+  return [
     ...input.bookings.filter((b) => b.status !== "CANCELLED").map((b) => ({ row: { type: "booking" as const, ...b }, startMin: b.startMin, endMin: Math.max(b.endMin, b.startMin + 15) })),
     ...input.walkIns.map((w) => ({ row: { type: "walkin" as const, ...w }, startMin: w.startMin, endMin: walkInEnd(w) })),
   ];
-  return { events: assignLanes(rows), unavailable: unavailableBands(input, window) };
+}
+
+/** Uma coluna da grade (um barbeiro num dia). */
+export function buildGridColumn(input: GridColumnInput, window: MinuteRange): GridColumn {
+  return { events: assignLanes(eventRows(input)), unavailable: unavailableBands(input, window) };
 }
 
 /** Posição da linha do agora (minuto do dia) quando o dia é hoje e o minuto cai dentro da janela. */

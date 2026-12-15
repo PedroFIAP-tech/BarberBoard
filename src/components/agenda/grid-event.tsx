@@ -34,7 +34,8 @@ export function eventStatus(row: GridEventRow): string | null {
   return null;
 }
 
-function strip(row: GridEventRow): { className: string; label: string | null } {
+/** Cor do atendimento pelo estado: não veio, forma de pagamento (finalizado) ou a categoria do serviço. */
+export function strip(row: GridEventRow): { className: string; label: string | null } {
   if (row.type === "booking" && row.status === "NO_SHOW") return { className: "bg-linha text-tinta-2", label: "Não veio" };
   const c = row.comanda;
   if (c?.status === "CLOSED") {
