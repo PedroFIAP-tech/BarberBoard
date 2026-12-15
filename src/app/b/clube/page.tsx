@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { cancelSubscriptionAction, registerPaymentAction, savePlanAction, togglePlanAction } from "@/app/b/clube/actions";
+import { DateField } from "@/components/calendar/date-picker";
 import { PaymentSubmitButtons } from "@/components/clube/payment-submit";
 import { chipClass, Field, FlashNotice } from "@/components/mais/form-parts";
 import { BigActionLink, bigActionClass, pillClass } from "@/components/ui-barber/buttons";
@@ -13,6 +14,7 @@ import { StatusBadge } from "@/components/ui-barber/notice";
 import { BigStat, ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
 import { SectionColumns } from "@/components/ui-barber/section-columns";
 import { waMeLink } from "@/domain/phone";
+import { paymentDayLimits } from "@/domain/subscription";
 import { formatMonthLongBR, monthKeyOf, toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { plural } from "@/lib/labels";
@@ -157,6 +159,7 @@ function SubscriberItem({ subscriber: s, today, open }: { subscriber: Subscriber
               <span>Registrar pagamento</span>
               <MoneyValue cents={s.priceCents} className="font-semibold" />
             </div>
+            <DateField label="Pago em" name="paidDay" defaultValue={today} {...paymentDayLimits(s.cycleStartKey, today)} labelClassName="text-sm text-tinta-2" />
             <PaymentSubmitButtons />
             <p className="text-sm text-tinta-2">
               {s.planName}. Ciclo atual até {s.dueKey.slice(8)}/{s.dueKey.slice(5, 7)}.

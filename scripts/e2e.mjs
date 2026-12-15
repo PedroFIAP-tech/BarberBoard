@@ -417,6 +417,57 @@ try {
   const scrollAfter = await grid.evaluate((el) => el.scrollTop);
   r = await blockOf(t, "Remarcar Teste");
   check("Celular: deslizar sem segurar rola a grade e não move o bloco", scrollAfter > scrollBefore && r.start === "20:30" ? 1 : 0, 1);
+
+  // ── 5. Calendário (DatePicker): cliente, limites, teclado, mês e Bloquear em outro dia ─────────
+  await goto(v, "/agendar");
+  await v.locator('a[aria-label^="Escolher "]').first().click();
+  await v.waitForURL(/servico=/);
+  await v.getByRole("button", { name: "Abrir calendário" }).click();
+  const cal = v.getByRole("dialog");
+  const focusedDay = () => v.evaluate(() => document.activeElement?.getAttribute("data-dia"));
+  check("Calendário do cliente: abre com o foco no dia escolhido", /^\d{4}-/.test((await focusedDay()) ?? "") ? 1 : 0, 1);
+  const before = v.url();
+  const off = cal.locator('button[data-dia][aria-disabled="true"]');
+  if ((await off.count()) > 0) await off.first().click({ force: true });
+  check("Calendário do cliente: dia indisponível não navega", (await cal.isVisible()) && v.url() === before ? 1 : 0, 1);
+  await v.keyboard.press("Escape");
+  await cal.waitFor({ state: "hidden" });
+  check("Calendário: Esc fecha e o foco volta ao botão", (await v.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Abrir calendário" ? 1 : 0, 1);
+  await v.getByRole("button", { name: "Abrir calendário" }).click();
+  if ((await cal.locator(`button[data-dia="${TOMORROW}"]`).count()) === 0) await cal.getByRole("button", { name: "Próximo mês" }).click();
+  await cal.locator(`button[data-dia="${TOMORROW}"]`).click();
+  await v.waitForURL(new RegExp(`dia=${TOMORROW}`));
+  await v.locator("ul.grid-cols-4 a").first().waitFor();
+  check("Calendário do cliente: escolher amanhã mostra os horários dele", 1, 1);
+
+  await goto(d, "/b/caixa");
+  await d.getByRole("button", { name: /^Abrir calendário/ }).click();
+  const start = await d.evaluate(() => document.activeElement?.getAttribute("data-dia"));
+  await d.keyboard.press("ArrowRight"); // hoje é o máximo do Caixa: não sai do lugar
+  check("Caixa: o calendário para em hoje", (await d.evaluate(() => document.activeElement?.getAttribute("data-dia"))) === start ? 1 : 0, 1);
+  await d.keyboard.press("ArrowLeft");
+  await d.keyboard.press("Enter");
+  await d.waitForURL(/\/b\/caixa\?dia=/);
+  check("Caixa: teclado escolhe ontem", new URL(d.url()).searchParams.get("dia") < start ? 1 : 0, 1);
+
+  await goto(d, "/b/numeros?periodo=dia&recorte=unidade");
+  await d.getByRole("button", { name: /^Escolher o mês/ }).click();
+  await d.getByRole("dialog").getByRole("button", { name: "Ano anterior" }).click();
+  await d.getByRole("dialog").locator('button[data-mes$="-03"]').click();
+  await d.waitForURL(/periodo=mes/);
+  check("Números: o calendário escolhe o mês", /data=\d{4}-03-01/.test(d.url()) ? 1 : 0, 1);
+
+  // Bloquear a partir de amanhã e trocar o dia para hoje (que não está na grade).
+  await goto(d, agenda);
+  const at10 = await pointAt(d, "Paulo", 10 * 60);
+  await d.mouse.click(at10.x, at10.y);
+  await d.getByRole("dialog").getByRole("button", { name: /^Bloquear/ }).click();
+  await d.getByRole("button", { name: /^Dia: / }).click();
+  await d.getByRole("dialog").last().getByRole("button", { name: "Hoje", exact: true }).click();
+  await d.locator('select[name="de"]').waitFor();
+  await d.getByRole("dialog").getByRole("button", { name: "Bloquear", exact: true }).click();
+  await waitToast(d, /Bloqueado das/);
+  check("Bloquear: escolhe outro dia no calendário e grava", 1, 1);
 } catch (error) {
   // E2E_DEBUG_DIR=/pasta: print de cada página aberta no momento da falha.
   const dir = process.env.E2E_DEBUG_DIR;

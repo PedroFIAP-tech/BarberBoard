@@ -6,6 +6,7 @@ import {
   updateManualVisitAction,
   type ManualVisitActionState,
 } from "@/app/b/visitas/actions";
+import { DateField } from "@/components/calendar/date-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PAYMENT_METHODS, type PaymentMethodValue } from "@/domain/payments";
@@ -56,10 +57,7 @@ export function ManualVisitForm({
     <form action={action} className="space-y-3">
       <input type="hidden" name="items" value={toItemsJson(rows)} />
       <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1">
-          <span className="text-sm text-tinta-2">Dia</span>
-          <input type="date" name="date" required defaultValue={initial.date} className={inputClass} />
-        </label>
+        <DateField label="Dia" name="date" defaultValue={initial.date} labelClassName="text-sm text-tinta-2" />
         <label className="space-y-1">
           <span className="text-sm text-tinta-2">Hora</span>
           <input type="time" name="time" required defaultValue={initial.time} className={inputClass} />

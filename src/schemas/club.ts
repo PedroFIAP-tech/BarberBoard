@@ -2,11 +2,15 @@
 
 import { z } from "zod";
 import { PAYMENT_METHODS } from "@/domain/payments";
+import { isValidDayKey } from "@/lib/dates";
 import { brlCentsSchema, optionalTextSchema } from "./money";
 
 const idSchema = z.string().regex(/^[a-z0-9]{1,64}$/i, "Escolha uma opção válida.");
 export const requestIdSchema = z.uuid("Toque de novo.");
 export const methodSchema = z.enum(PAYMENT_METHODS, { message: "Escolha a forma de pagamento." });
+
+/** "Pago em" (aaaa-mm-dd); os limites ficam em domain/subscription (paymentDayLimits). */
+export const paidDaySchema = z.string().refine(isValidDayKey, "Dia do pagamento inválido.");
 
 export const planSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome do plano.").max(60, "Nome longo demais (máx. 60)."),
@@ -23,6 +27,7 @@ export const newSubscriberSchema = z
     whatsapp: z.string().trim().max(30),
     planId: idSchema,
     method: methodSchema,
+    paidDay: paidDaySchema,
     requestId: requestIdSchema,
   })
   .refine((v) => v.customerId !== "novo" || v.name.length > 0, { message: "Informe o nome do cliente novo.", path: ["name"] });

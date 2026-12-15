@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { GoalForm } from "@/components/metas/goal-form";
-import { RecorteNav } from "@/components/numeros/parts";
+import { MonthNav, RecorteNav } from "@/components/numeros/parts";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { monthName, workDaysExplanation } from "@/domain/periods";
@@ -38,7 +38,7 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
   // Dá para planejar o mês seguinte também.
   const maxMonth = shiftMonthKey(today.slice(0, 7), 1);
   const monthKey = isValidMonthKey(params.mes) && params.mes <= maxMonth ? params.mes : today.slice(0, 7);
-  const requested = typeof params.barbeiro === "string" ? params.barbeiro : (session.barberId ?? null);
+  const requested = typeof params.recorte === "string" ? params.recorte : (session.barberId ?? null);
   const view = await getGoalEditView(getDb(), { monthKey, barberId: requested, today });
   const name = monthName(monthKey, today);
   const back = { href: `/b/metas?mes=${monthKey}${view ? `&recorte=${view.barber.id}` : ""}`, label: "Metas" };
@@ -55,6 +55,15 @@ async function EditGoals({ searchParams }: { searchParams: PageProps<"/b/metas/e
   return (
     <div className={cn("space-y-6", FORM_COLUMN)}>
       <ScreenTop title={`Metas de ${name}`} back={back}>
+        <MonthNav
+          basePath="/b/metas/editar"
+          monthKey={monthKey}
+          label={monthName(monthKey)}
+          prevMonth={shiftMonthKey(monthKey, -1)}
+          nextMonth={monthKey < maxMonth ? shiftMonthKey(monthKey, 1) : null}
+          maxMonth={maxMonth}
+          params={{ recorte: view.barber.id }}
+        />
         <RecorteNav basePath="/b/metas/editar" params={{ mes: monthKey }} barbers={view.barbers} selected={view.barber.id} withUnit={false} />
       </ScreenTop>
       <p className="text-tinta-2">A meta da Unidade é a soma das metas dos barbeiros.</p>

@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { AgendaDayPicker } from "@/components/agenda/agenda-day-picker";
 import { AgendaGrid, type GridColumnProp } from "@/components/agenda/agenda-grid";
 import { AgendaSections, CurrentCard } from "@/components/agenda/agenda-list";
-import { agendaHref, ALL_BARBERS, parseVisao, VISOES, type AgendaVisao } from "@/components/agenda/agenda-url";
+import { agendaHref, ALL_BARBERS, calendarLoadUrl, parseVisao, VISOES, type AgendaVisao } from "@/components/agenda/agenda-url";
 import { BarberAvatarRow, BarberList, type BarberOption } from "@/components/agenda/barber-filter";
 import { DesktopActions } from "@/components/agenda/desktop-actions";
 import { LoadLegend, MonthCalendar, WeekStrip } from "@/components/agenda/load-calendar";
 import { AutoRefresh } from "@/components/agenda/use-auto-refresh";
 import { WalkInForm } from "@/components/agenda/walk-in-form";
+import { DayPickerLink } from "@/components/calendar/date-picker";
+import { DayStepper } from "@/components/ui-barber/day-stepper";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
@@ -99,6 +100,8 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
 
   const href = (p: { dia?: string; barbeiro?: string; visao?: AgendaVisao } = {}) => agendaHref({ dia: dayKey, barbeiro: selected, visao, ...p });
   const dayHref = (d: string) => href({ dia: d, visao: visao === "mes" ? "dia" : visao });
+  // O calendário mantém a visão: na Semana, abre a semana do dia escolhido.
+  const pickerParams: Record<string, string> = { barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) };
   const monthKey = monthKeyOf(dayKey);
   const monthHref = (delta: number) => {
     const m = shiftMonthKey(monthKey, delta);
@@ -162,11 +165,12 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
           <Segmented label="Visão" options={VISOES.map((v) => ({ href: href({ visao: v.value }), label: v.label, active: visao === v.value }))} />
           {visao !== "mes" && (
             <div className="hidden lg:block">
-              <AgendaDayPicker
+              <DayStepper
                 basePath="/b/agenda"
                 dayKey={dayKey}
                 today={today}
-                params={{ barbeiro: selected, ...(visao !== "dia" ? { visao } : {}) }}
+                params={pickerParams}
+                loadUrl={calendarLoadUrl(selected)}
                 stepDays={visao === "semana" ? 7 : 1}
                 label={visao === "semana" ? formatDayRangeBR(stripDays[0], stripDays[6]) : undefined}
               />
@@ -184,6 +188,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
                 monthHref={href({ visao: "mes" })}
                 prevHref={href({ dia: shiftDayKey(dayKey, -7) })}
                 nextHref={href({ dia: shiftDayKey(dayKey, 7) })}
+                calendar={<DayPickerLink basePath="/b/agenda" params={pickerParams} value={dayKey} loadUrl={calendarLoadUrl(selected)} />}
               />
             </div>
           )}

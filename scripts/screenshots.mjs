@@ -32,6 +32,8 @@ const ALL_SCREENS = [
   { name: "cliente-barbearia-detalhes", path: "/?aba=detalhes" },
   { name: "cliente-agendar", path: "/agendar" },
   { name: "cliente-agendar-horario", flow: "horario" },
+  // `calendar`: abre o calendário da tela e fotografa só a janela (o painel fica por cima).
+  { name: "cliente-agendar-calendario", flow: "horario", calendar: true },
   { name: "cliente-agendar-confirmar", flow: "confirmar" },
   { name: "cliente-agendar-pronto", flow: "pronto" },
   { name: "cliente-meus-horarios", path: "/meus-horarios", as: "cliente" },
@@ -47,6 +49,7 @@ const ALL_SCREENS = [
   { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
   // Depois da comanda: ela aparece aberta na lista.
   { name: "barbeiro-comandas", path: "/b/comandas", as: "paulo" },
+  { name: "barbeiro-comandas-calendario", path: "/b/comandas", as: "paulo", calendar: true },
   { name: "barbeiro-comandas-todas", path: "/b/comandas?filtro=todas&barbeiro=todos", as: "luiz" },
   { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },
   { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
@@ -167,6 +170,16 @@ try {
       const side = screen.path.startsWith("/b/") && width >= 1024;
       const sideOk = !side || (await page.locator('nav[aria-label="Principal"].fixed.inset-y-0').isVisible());
       if (!sideOk) problems.push(`${screen.path} em ${width}px: sem o menu lateral do desktop`);
+      if (screen.calendar) {
+        await page.getByRole("button", { name: /^Abrir calendário/ }).first().click();
+        await page.getByRole("dialog").waitFor();
+        await page.waitForLoadState("networkidle"); // a lotação do mês
+        const panel = await page.getByRole("dialog").evaluate((el) => el.scrollWidth - el.clientWidth);
+        if (panel > 0) problems.push(`${screen.path} em ${width}px: calendário com rolagem horizontal de ${panel}px`);
+        await page.waitForTimeout(200);
+        if (width !== 360) await page.screenshot({ path: join(out, `${screen.name}-${width}.png`) });
+        continue;
+      }
       if (width === 360) continue;
       const file = join(out, `${screen.name}-${width}.png`);
       // Página inteira com a barra fixa no fim: a janela cresce até a altura do documento (no

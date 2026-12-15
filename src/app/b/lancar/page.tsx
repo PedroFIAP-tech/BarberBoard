@@ -54,7 +54,7 @@ async function Launch({ searchParams }: { searchParams: PageProps<"/b/lancar">["
   return (
     <div className="space-y-6">
       <ScreenTop title="Lançar">
-        <DayStepper basePath="/b/lancar" dayKey={dayKey} today={today} params={{ barbeiro: barber.id }} />
+        <DayStepper basePath="/b/lancar" dayKey={dayKey} today={today} max={today} params={{ barbeiro: barber.id }} />
         {view.barbers.length > 1 && (
           <Segmented
             label="Barbeiro"

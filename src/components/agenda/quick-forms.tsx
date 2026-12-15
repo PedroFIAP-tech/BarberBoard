@@ -4,8 +4,9 @@
 // agora e Bloquear, com barbeiro e hora já preenchidos. Os horários oferecidos vêm do domain
 // (bookingSlotsOf, openGapsOf) com os dados que a grade já tem; o servidor confere de novo ao gravar.
 
-import { useMemo, useState } from "react";
-import { blockAction, walkInAction } from "@/app/b/agenda/actions";
+import { useEffect, useMemo, useState } from "react";
+import { blockAction, blockDayAction, walkInAction, type BlockDayResult } from "@/app/b/agenda/actions";
+import { DateField } from "@/components/calendar/date-picker";
 import { BigActionButton } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
@@ -13,8 +14,10 @@ import type { DayMoment } from "@/domain/agenda-day";
 import { bookingSlotsOf, openGapsOf, type GridColumnInput } from "@/domain/agenda-grid";
 import { firstName, whenLabel } from "@/domain/agenda-move";
 import { fromMinutes } from "@/domain/availability";
+import { formatDayShortBR } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type { AgendaService } from "@/server/agenda";
+import { calendarLoadUrl } from "./agenda-url";
 import { useAgendaAction } from "./use-agenda-action";
 
 export type QuickFormProps = {
@@ -204,11 +207,33 @@ export function WalkInNowForm(props: Pick<QuickFormProps, "dayKey" | "barbers" |
 
 const STEP = 15;
 
-/** Bloquear um trecho livre do barbeiro (de, até, motivo). */
+/** A agenda do dia escolhido no Bloquear: a da grade, ou lida agora quando o dia não está na tela. */
+function useBlockDay({ dayKey, moment, inputsFor }: QuickFormProps, day: string, barberId: string) {
+  const [loaded, setLoaded] = useState<{ key: string; result: BlockDayResult } | null>(null);
+  const onScreen = day === dayKey;
+  const key = `${day}|${barberId}`;
+  useEffect(() => {
+    if (onScreen) return;
+    let current = true;
+    blockDayAction({ barberId, dayKey: day })
+      .catch((): BlockDayResult => ({ ok: false, error: "Não foi possível abrir esse dia. Tente de novo." }))
+      .then((result) => current && setLoaded({ key, result }));
+    return () => {
+      current = false;
+    };
+  }, [onScreen, barberId, day, key]);
+  if (onScreen) return { input: inputsFor(barberId), moment, loading: false, error: null };
+  const result = loaded?.key === key ? loaded.result : null;
+  if (!result) return { input: null, moment, loading: true, error: null };
+  return result.ok ? { input: result.input, moment: result.moment, loading: false, error: null } : { input: null, moment, loading: false, error: result.error };
+}
+
+/** Bloquear um trecho livre do barbeiro (dia, de, até, motivo). */
 export function BlockForm(props: QuickFormProps) {
-  const { dayKey, moment, barbers, inputsFor, onDone, onCancel } = props;
+  const { todayKey, barbers, onDone, onCancel } = props;
   const [barberId, setBarberId] = useState(props.barberId);
-  const input = inputsFor(barberId);
+  const [day, setDay] = useState(props.dayKey);
+  const { input, moment, loading, error: dayError } = useBlockDay(props, day, barberId);
   const gaps = useMemo(() => (input ? openGapsOf(input, moment) : []), [input, moment]);
   const starts = useMemo(() => gaps.flatMap((g) => Array.from({ length: Math.floor((g.end - g.start) / STEP) }, (_, i) => g.start + i * STEP)), [gaps]);
   const initialFrom = props.startMin !== null && starts.includes(props.startMin) ? props.startMin : (starts[0] ?? null);
@@ -228,13 +253,20 @@ export function BlockForm(props: QuickFormProps) {
         e.preventDefault();
         if (effectiveFrom === null || effectiveTo === null) return;
         run(
-          () => blockAction({ barberId, dayKey, startMin: effectiveFrom, endMin: effectiveTo, reason }),
-          () => onDone(`Bloqueado das ${fromMinutes(effectiveFrom)} às ${fromMinutes(effectiveTo)}`),
+          () => blockAction({ barberId, dayKey: day, startMin: effectiveFrom, endMin: effectiveTo, reason }),
+          () => onDone(`Bloqueado das ${fromMinutes(effectiveFrom)} às ${fromMinutes(effectiveTo)}${day === todayKey ? "" : `, ${formatDayShortBR(day)}`}`),
         );
       }}
     >
       <BarberChoice barbers={barbers} value={barberId} onChange={setBarberId} />
-      {starts.length === 0 ? (
+      <DateField label="Dia" value={day} onChange={setDay} min={todayKey} loadUrl={calendarLoadUrl(barberId)} disableClosed />
+      {loading ? (
+        <p role="status" className="text-tinta-2">
+          Abrindo o dia…
+        </p>
+      ) : dayError ? (
+        <ErrorLine error={dayError} />
+      ) : starts.length === 0 ? (
         <p className="text-tinta-2">Sem trecho livre para bloquear neste dia.</p>
       ) : (
         <div className="grid grid-cols-2 gap-2">

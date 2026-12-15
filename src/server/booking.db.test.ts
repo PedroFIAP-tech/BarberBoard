@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
-import { BOOKING_TAKEN_MESSAGE, BookingError, cancelBooking, createBooking, getBookingPicker, listClientBookings, rescheduleBooking, type CreateBookingInput } from "./booking";
+import { BOOKING_TAKEN_MESSAGE, BookingError, cancelBooking, createBooking, getBookingDayMarks, getBookingPicker, listClientBookings, rescheduleBooking, type CreateBookingInput } from "./booking";
 import { accessFrom, hashAccessToken, newAccessToken } from "./booking-access";
 
 const DB_URL = process.env.TEST_DATABASE_URL;
@@ -269,5 +269,37 @@ describe("agendamento do cliente (banco)", { skip: !isLocal && "TEST_DATABASE_UR
     // Sem ?dia=: o primeiro dia aberto com horário (terça).
     const first = await getBookingPicker(db, { serviceId: ids.combo, access, now: NOW });
     assert.equal(first.kind === "slots" && first.dayKey, TUESDAY);
+  });
+
+  test("calendário do Agendar: fechado, sem horário e livre batem com os horários de cada dia", async () => {
+    // Quarta: o Luiz está bloqueado o dia todo menos 30 min (não cabe o corte de 45); o Paulo atende.
+    const block = await db.scheduleBlock.create({
+      data: { barberId: ids.luiz, kind: "BLOCK", startsAt: new Date("2027-03-17T12:30:00Z"), endsAt: new Date("2027-03-17T22:00:00Z") },
+    });
+    // Quinta: um agendamento cobre a manhã e outro a tarde do Luiz (o dia fica aberto, sem horário).
+    const customer = await db.customer.create({ data: { name: "Dia cheio", origin: "BOOKING" } });
+    for (const [from, to] of [["12:00", "15:00"], ["16:00", "22:00"]]) {
+      await db.booking.create({
+        data: { customerId: customer.id, barberId: ids.luiz, serviceId: ids.corte, startsAt: new Date(`2027-03-18T${from}:00Z`), endsAt: new Date(`2027-03-18T${to}:00Z`), durationMin: 180, priceCents: 4000, origin: "BARBER" },
+      });
+    }
+    const access = accessFrom(null, null);
+    const marksOf = async (barberParam?: string) => {
+      const view = await getBookingPicker(db, { serviceId: ids.corte, barberParam, access, now: NOW });
+      assert.ok(view.kind === "slots");
+      const marks = await getBookingDayMarks(db, view, NOW);
+      // A marca nunca discorda da lista de horários que o dia abre.
+      for (const dayParam of ["2027-03-15", TUESDAY, "2027-03-17", "2027-03-18", "2027-03-19"]) {
+        const day = await getBookingPicker(db, { serviceId: ids.corte, barberParam, dayParam, access, now: NOW });
+        assert.equal(day.kind === "slots" && day.slots.length > 0, marks[dayParam] === "livre", dayParam);
+      }
+      return marks;
+    };
+    const luiz = await marksOf(ids.luiz);
+    assert.deepEqual([luiz["2027-03-15"], luiz[TUESDAY], luiz["2027-03-17"], luiz["2027-03-18"]], ["fechado", "livre", "fechado", "sem-horario"]);
+    assert.equal(Object.keys(luiz).length, 30);
+    const any = await marksOf();
+    assert.deepEqual([any["2027-03-17"], any["2027-03-18"]], ["livre", "livre"]);
+    await db.scheduleBlock.delete({ where: { id: block.id } });
   });
 });

@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { AgendaDayPicker } from "@/components/agenda/agenda-day-picker";
-import { ALL_BARBERS } from "@/components/agenda/agenda-url";
+import { ALL_BARBERS, calendarLoadUrl } from "@/components/agenda/agenda-url";
 import { BarberAvatarRow, type BarberOption } from "@/components/agenda/barber-filter";
 import { NewComandaButton } from "@/components/comandas/new-comanda";
 import { chipClass } from "@/components/mais/form-parts";
 import { pillClass } from "@/components/ui-barber/buttons";
+import { DayStepper } from "@/components/ui-barber/day-stepper";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice, StatusBadge } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
@@ -89,7 +89,7 @@ async function ComandasScreen({ searchParams }: { searchParams: PageProps<"/b/co
     <div className="space-y-5">
       <ScreenTop title="Comandas">
         <div className="space-y-4">
-          <AgendaDayPicker basePath="/b/comandas" dayKey={dayKey} today={today} params={{ barbeiro: selected, filtro }} />
+          <DayStepper basePath="/b/comandas" dayKey={dayKey} today={today} params={{ barbeiro: selected, filtro }} loadUrl={calendarLoadUrl(selected)} />
           {barberOptions.length > 1 && <BarberAvatarRow options={barberOptions} />}
           <dl className="grid grid-cols-2 gap-4">
             <div>

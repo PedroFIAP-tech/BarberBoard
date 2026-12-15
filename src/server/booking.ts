@@ -22,9 +22,10 @@ import {
   splitBookings,
   type BookingStatus,
 } from "@/domain/booking-rules";
+import { bookingMarks, type DayMarks } from "@/domain/date-picker";
 import { normalizeWhatsApp } from "@/domain/phone";
 import { formatTimeBR, instantFromDayAndTime, isValidDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
-import { freeSlotsByBarber } from "./availability";
+import { freeDays, freeSlotsByBarber } from "./availability";
 import { accessWhere, canAccessBooking, hashAccessToken, isAccessToken, type BookingAccess } from "./booking-access";
 import { listBookableServices, openRangesByDay, type ShopService } from "./shop";
 
@@ -184,6 +185,20 @@ export async function getBookingPicker(db: PrismaClient, input: PickerInput): Pr
     selected,
     hourUnavailable: hour !== null && !selected,
   };
+}
+
+/** Marcas do calendário do Agendar: cada dia da faixa com horário livre, sem horário ou fechado. */
+export async function getBookingDayMarks(db: PrismaClient, view: Extract<PickerView, { kind: "slots" }>, now: Date): Promise<DayMarks> {
+  const { stepMin } = await settingsOf(db);
+  const free = await freeDays(db, {
+    dayKeys: view.days.filter((d) => d.open).map((d) => d.dayKey),
+    durationMin: view.service.durationMin,
+    barberId: view.barberChoice === "any" ? undefined : view.barberChoice,
+    now,
+    stepMin,
+    ignoreBookingId: view.reschedule?.id,
+  });
+  return bookingMarks(view.days, free);
 }
 
 // ─── Criar ────────────────────────────────────────────────────────────────────

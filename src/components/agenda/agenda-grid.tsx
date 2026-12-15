@@ -526,7 +526,7 @@ function PanelSheet({
   if (panel.kind === "bloquear") {
     return (
       <Sheet open onClose={close} title="Bloquear horário">
-        <p className="mb-4 text-tinta-2">{where}</p>
+        {panel.barberId && <p className="mb-4 text-tinta-2">{names[panel.barberId]}</p>}
         <BlockForm {...formProps} />
       </Sheet>
     );

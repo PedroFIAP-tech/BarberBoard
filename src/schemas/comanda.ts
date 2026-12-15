@@ -66,6 +66,8 @@ export const blockSchema = z
     reason: z.string().trim().max(120, "Motivo muito longo."),
   })
   .refine((v) => v.startMin < v.endMin, { message: "O fim do bloqueio precisa ser depois do início.", path: ["endMin"] });
+/** Dia escolhido no Bloquear que não está na tela. */
+export const blockDaySchema = z.object({ barberId: id, dayKey });
 export type BlockInput = z.infer<typeof blockSchema>;
 
 export const removeBlockSchema = z.object({ id });

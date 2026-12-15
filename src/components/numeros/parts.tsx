@@ -4,8 +4,10 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthPickerLink } from "@/components/calendar/date-picker";
 import { Segmented } from "@/components/ui-barber/segmented";
 import { PERIOD_KINDS, hasNextPeriod, periodLabel, shiftPeriod, type Period, type PeriodKind } from "@/domain/periods";
+import { monthKeyOf } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
 /** "R$ 9.798" (reais inteiros, arredondados): números grandes e listas, como no canvas. */
@@ -51,7 +53,10 @@ export function RecorteNav({
 
 const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-campo text-tinta hover:bg-tinta/10";
 
-/** Dia / Semana / Mês / Ano e as setas para o período anterior e o seguinte (nunca o futuro). */
+/**
+ * Dia / Semana / Mês / Ano e as setas para o período anterior e o seguinte (nunca o futuro). O calendário
+ * escolhe um mês e abre os números dele (visão Mês).
+ */
 export function PeriodNav({ period, today, params }: { period: Period; today: string; params: Record<string, string | null | undefined> }) {
   const href = (kind: PeriodKind, data: string) => hrefWith("/b/numeros", { ...params, periodo: kind, data });
   const prev = shiftPeriod(period, -1);
@@ -77,7 +82,16 @@ export function PeriodNav({ period, today, params }: { period: Period; today: st
         <Link href={href(period.kind, prev.start)} aria-label="Período anterior" className={arrow}>
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
-        <p className="min-w-0 flex-1 text-center text-lg font-semibold">{periodLabel(period, today)}</p>
+        <MonthPickerLink
+          basePath="/b/numeros"
+          params={{ ...params, periodo: "mes" }}
+          param="data"
+          value={monthKeyOf(period.start)}
+          max={monthKeyOf(today)}
+          label={`Escolher o mês (agora: ${periodLabel(period, today)})`}
+        >
+          {periodLabel(period, today)}
+        </MonthPickerLink>
         {hasNextPeriod(period, today) ? (
           <Link href={href(period.kind, next.end < today ? next.end : today)} aria-label="Próximo período" className={arrow}>
             <ChevronRight aria-hidden className="size-5" />
@@ -216,14 +230,15 @@ export function pluralName(name: string, count: number): string {
   return `${lower}es`;
 }
 
-/** Setas de mês (‹ Dezembro de 2026 ›) por link; não passa do mês de hoje. */
-export function MonthNav({ basePath, monthKey, label, prevMonth, nextMonth, params }: {
+/** Setas de mês (‹ Dezembro de 2026 ›) por link, com o calendário de meses no meio; não passa de `maxMonth`. */
+export function MonthNav({ basePath, monthKey, label, prevMonth, nextMonth, maxMonth, params }: {
   basePath: string;
   monthKey: string;
   label: string;
   prevMonth: string;
   /** null = sem próximo (mês corrente). */
   nextMonth: string | null;
+  maxMonth: string;
   params: Record<string, string | null | undefined>;
 }) {
   return (
@@ -231,7 +246,9 @@ export function MonthNav({ basePath, monthKey, label, prevMonth, nextMonth, para
       <Link href={hrefWith(basePath, { ...params, mes: prevMonth })} aria-label="Mês anterior" className={arrow}>
         <ChevronLeft aria-hidden className="size-5" />
       </Link>
-      <p className="min-w-0 flex-1 text-center text-lg font-semibold">{label}</p>
+      <MonthPickerLink basePath={basePath} params={params} value={monthKey} max={maxMonth} label={`Escolher o mês (agora: ${label})`}>
+        {label}
+      </MonthPickerLink>
       {nextMonth ? (
         <Link href={hrefWith(basePath, { ...params, mes: nextMonth })} aria-label="Próximo mês" className={arrow}>
           <ChevronRight aria-hidden className="size-5" />

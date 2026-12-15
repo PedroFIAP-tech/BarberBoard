@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
+import { Paperclip } from "lucide-react";
 import { createCategoryAction, toggleCategoryAction, toggleRecurringAction, updateRecurringAction } from "@/app/b/despesas/actions";
 import { Field, FlashNotice } from "@/components/mais/form-parts";
+import { MonthNav } from "@/components/numeros/parts";
 import { BigActionLink, pillClass } from "@/components/ui-barber/buttons";
 import { fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
@@ -22,7 +23,6 @@ import { ensureRecurringExpenses, getMonthExpenses, type ExpenseRow, type Recurr
 
 export const metadata: Metadata = { title: "Despesas · Barbearia PH" };
 
-const arrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full text-tinta hover:bg-tinta/10";
 const rowClass = "flex min-h-14 items-center gap-3 border-b border-linha py-3";
 
 export default function DespesasPage({ searchParams }: PageProps<"/b/despesas">) {
@@ -49,7 +49,6 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/b/despesas
   await ensureRecurringExpenses(db, today);
   const data = await getMonthExpenses(db, month);
   const name = monthName(month);
-  const sameYear = month.slice(0, 4) === currentMonth.slice(0, 4);
 
   const coveredByFixed = new Set(data.recurring.filter((r) => r.active).map((r) => r.categoryId));
   const withVariable = new Set(data.variableByCategory.map((c) => c.categoryId));
@@ -61,24 +60,16 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/b/despesas
       <ScreenTop
         title="Despesas"
         stripe
-        aside={
-          <div className="flex items-center">
-            <Link href={`/b/despesas?mes=${shiftMonthKey(month, -1)}`} aria-label="Mês anterior" className={arrow}>
-              <ChevronLeft aria-hidden className="size-5" />
-            </Link>
-            <span className="min-w-20 text-center text-[0.9375rem] font-semibold first-letter:uppercase">{sameYear ? name : formatMonthLongBR(month)}</span>
-            {month < currentMonth ? (
-              <Link href={`/b/despesas?mes=${shiftMonthKey(month, 1)}`} aria-label="Próximo mês" className={arrow}>
-                <ChevronRight aria-hidden className="size-5" />
-              </Link>
-            ) : (
-              <span aria-hidden className={cn(arrow, "opacity-30")}>
-                <ChevronRight className="size-5" />
-              </span>
-            )}
-          </div>
-        }
       >
+        <MonthNav
+          basePath="/b/despesas"
+          monthKey={month}
+          label={formatMonthLongBR(month)}
+          prevMonth={shiftMonthKey(month, -1)}
+          nextMonth={month < currentMonth ? shiftMonthKey(month, 1) : null}
+          maxMonth={currentMonth}
+          params={{}}
+        />
         <div>
           <p className="text-tinta-2">Saiu em {name}</p>
           <MoneyValue cents={data.totalCents} size="xl" className="text-[3.75rem] leading-none font-bold" />

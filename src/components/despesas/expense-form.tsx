@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { Paperclip } from "lucide-react";
 import { createCategoryInlineAction, saveExpenseFormAction, type ExpenseFormState } from "@/app/b/despesas/actions";
+import { DateField } from "@/components/calendar/date-picker";
 import { chipClass, Field, SwitchRow } from "@/components/mais/form-parts";
 import { bigActionClass } from "@/components/ui-barber/buttons";
 import { fieldClass, MoneyField } from "@/components/ui-barber/money-field";
@@ -174,9 +175,7 @@ export function ExpenseForm({
       </fieldset>
 
       <div className="space-y-4">
-        <Field label="Data">
-          <input type="date" name="date" required value={dayKey} onChange={(e) => setDayKey(e.target.value)} className={fieldClass} />
-        </Field>
+        <DateField label="Data" name="date" value={dayKey} onChange={setDayKey} />
         <Field label="Descrição" optional>
           <input name="description" maxLength={200} autoComplete="off" value={description} onChange={(e) => setDescription(e.target.value)} className={fieldClass} />
         </Field>

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Trash2 } from "lucide-react";
 import { addTimeOffAction, removeTimeOffAction, saveShopSettingsAction } from "@/app/b/horarios/actions";
+import { TimeOffDates } from "@/components/horarios/time-off-dates";
 import { WeekEditor } from "@/components/horarios/week-editor";
 import { Field, FlashNotice } from "@/components/mais/form-parts";
 import { pillClass } from "@/components/ui-barber/buttons";
@@ -116,14 +117,7 @@ async function Schedule({ searchParams }: { searchParams: PageProps<"/b/horarios
                   <option value="shop">Barbearia toda</option>
                 </select>
               </Field>
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Primeiro dia">
-                  <input type="date" name="start" required min={today} defaultValue={today} className={fieldClass} />
-                </Field>
-                <Field label="Último dia">
-                  <input type="date" name="end" min={today} className={fieldClass} />
-                </Field>
-              </div>
+              <TimeOffDates today={today} />
               <Field label="Motivo" optional>
                 <input name="reason" maxLength={80} placeholder="Ex.: Natal, férias" className={fieldClass} />
               </Field>

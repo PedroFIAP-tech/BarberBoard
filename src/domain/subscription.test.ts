@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { addMonthsToDayKey, cutsLeft, nextCycle, savingsCents, situationLabel, subscriptionSituation } from "./subscription";
+import { addMonthsToDayKey, cutsLeft, nextCycle, paymentDayLimits, savingsCents, situationLabel, subscriptionSituation } from "./subscription";
 
 describe("addMonthsToDayKey", () => {
   test("mesma data no mês seguinte", () => {
@@ -58,6 +58,18 @@ describe("subscriptionSituation / situationLabel", () => {
   test("dia inválido → erro", () => {
     assert.throws(() => subscriptionSituation("2026-13-01", "2026-11-01"), /dueDayKey/);
     assert.throws(() => subscriptionSituation(due, "ontem"), /todayDayKey/);
+  });
+});
+
+describe("paymentDayLimits", () => {
+  test("renovação: do início do ciclo até hoje", () => {
+    assert.deepEqual(paymentDayLimits("2026-11-05", "2026-12-12"), { min: "2026-11-05", max: "2026-12-12" });
+  });
+  test("já pagou adiantado (ciclo no futuro): só hoje", () => {
+    assert.deepEqual(paymentDayLimits("2027-01-12", "2027-01-11"), { min: "2027-01-11", max: "2027-01-11" });
+  });
+  test("assinatura nova: até 1 mês atrás", () => {
+    assert.deepEqual(paymentDayLimits(null, "2026-12-31"), { min: "2026-11-30", max: "2026-12-31" });
   });
 });
 

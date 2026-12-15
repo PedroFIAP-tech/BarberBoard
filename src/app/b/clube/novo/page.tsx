@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { createSubscriberAction } from "@/app/b/clube/actions";
+import { DateField } from "@/components/calendar/date-picker";
 import { PaymentSubmitButtons } from "@/components/clube/payment-submit";
 import { chipClass, Field, FlashNotice } from "@/components/mais/form-parts";
 import { pillClass } from "@/components/ui-barber/buttons";
@@ -10,6 +11,8 @@ import { fieldClass } from "@/components/ui-barber/money-field";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { ScreenTop, SectionTitle } from "@/components/ui-barber/screen-top";
 import { formatWhatsAppBR } from "@/domain/phone";
+import { paymentDayLimits } from "@/domain/subscription";
+import { toDayKeyBR } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { requireOwner } from "@/server/auth/session";
@@ -31,6 +34,7 @@ async function NewSubscriber({ searchParams }: { searchParams: PageProps<"/b/clu
   const sp = await searchParams;
   await connection();
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
+  const today = toDayKeyBR(new Date());
   const db = getDb();
   const [customers, plans] = await Promise.all([customersWithoutSubscription(db, q), listPlans(db)]);
   const active = plans.filter((p) => p.active);
@@ -110,7 +114,8 @@ async function NewSubscriber({ searchParams }: { searchParams: PageProps<"/b/clu
             <legend className="mb-2">
               <SectionTitle>Primeira mensalidade</SectionTitle>
             </legend>
-            <p className="text-sm text-tinta-2">O ciclo começa hoje. Toque na forma de pagamento para adicionar.</p>
+            <p className="text-sm text-tinta-2">O ciclo começa no dia do pagamento. Toque na forma de pagamento para adicionar.</p>
+            <DateField label="Pago em" name="paidDay" defaultValue={today} {...paymentDayLimits(null, today)} />
             <PaymentSubmitButtons />
           </fieldset>
         </form>

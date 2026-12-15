@@ -13,6 +13,9 @@ export const VISOES: { value: AgendaVisao; label: string }[] = [
 /** ?barbeiro=todos mostra todos os barbeiros. */
 export const ALL_BARBERS = "todos";
 
+/** Lotação do calendário (GET /b/calendario) para um barbeiro ou "todos". */
+export const calendarLoadUrl = (barbeiro: string) => `/b/calendario?barbeiro=${encodeURIComponent(barbeiro)}`;
+
 export const parseVisao = (value: unknown): AgendaVisao => (VISOES.some((v) => v.value === value) ? (value as AgendaVisao) : "dia");
 
 export function agendaHref(params: { dia: string; barbeiro: string; visao: AgendaVisao }): string {

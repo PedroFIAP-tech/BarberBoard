@@ -90,6 +90,15 @@ export function nextCycle({
   return { cycleStart, dueDate: addMonthsToDayKey(cycleStart, 1) };
 }
 
+/**
+ * Dias que dá para informar como "Pago em": nunca no futuro. Renovação: desde o início do ciclo atual (que
+ * pode estar no futuro se já pagou adiantado: aí só hoje). Assinatura nova: até 1 mês atrás.
+ */
+export function paymentDayLimits(cycleStartKey: string | null, todayKey: string): { min: string; max: string } {
+  const min = cycleStartKey ?? addMonthsToDayKey(todayKey, -1);
+  return { min: min < todayKey ? min : todayKey, max: todayKey };
+}
+
 /** Cortes que ainda restam no ciclo (nunca negativo). */
 export function cutsLeft(cutsIncluded: number, cutsUsed: number): number {
   assertNonNegativeInt(cutsIncluded, "cutsIncluded");

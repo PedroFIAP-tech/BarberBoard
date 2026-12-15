@@ -54,7 +54,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
   const finished = monthKey < currentMonth;
   const name = monthName(monthKey, today);
   const subject = scope.barberId === null ? "a Unidade está" : scope.barberId === session.barberId ? "você está" : `${scope.name} está`;
-  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, barbeiro: scope.barberId ?? undefined });
+  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, recorte: scope.barberId ?? undefined });
   const elapsedShown = Math.min(scope.workDays.elapsed, p.totalWorkDays);
 
   return (
@@ -70,6 +70,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
           label={capitalize(monthName(monthKey))}
           prevMonth={shiftMonthKey(monthKey, -1)}
           nextMonth={isCurrent ? null : shiftMonthKey(monthKey, 1)}
+          maxMonth={currentMonth}
           params={{ recorte: scope.barberId ?? "unidade" }}
         />
         <RecorteNav basePath="/b/metas" params={{ mes: monthKey }} barbers={view.barbers} selected={scope.barberId} unitFirst={false} />
