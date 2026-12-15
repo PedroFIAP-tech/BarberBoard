@@ -407,7 +407,7 @@ export function DayPickerLink({ basePath, params, value, label = "Abrir calendá
   );
 }
 
-/** Escolhe o mês e navega. `param` "mes" = aaaa-mm; "data" = o dia 1 do mês (Números). */
+/** Escolhe o mês e navega. `param` "mes" = aaaa-mm; "data" (Números) e "dia" (Agenda) = o dia 1 do mês. */
 export function MonthPickerLink({
   basePath,
   params,
@@ -417,7 +417,7 @@ export function MonthPickerLink({
   max,
   label = "Escolher o mês",
   children,
-}: LinkTarget & Limits & { value: string; param?: "mes" | "data"; label?: string; children?: ReactNode }) {
+}: LinkTarget & Limits & { value: string; param?: "mes" | "data" | "dia"; label?: string; children?: ReactNode }) {
   const router = useRouter();
   return (
     <CalendarTrigger
@@ -431,7 +431,7 @@ export function MonthPickerLink({
           onClose={close}
           onPick={(m) => {
             close();
-            router.push(hrefOf({ basePath, params }, param, param === "data" ? `${m}-01` : m), { scroll: false });
+            router.push(hrefOf({ basePath, params }, param, param === "mes" ? m : `${m}-01`), { scroll: false });
           }}
         />
       )}

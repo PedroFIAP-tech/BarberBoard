@@ -2,22 +2,26 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AgendaGrid, type GridColumnProp } from "@/components/agenda/agenda-grid";
+import { AgendaMonth, type MonthDayProp } from "@/components/agenda/agenda-month";
 import { AgendaSections, CurrentCard } from "@/components/agenda/agenda-list";
 import { agendaHref, ALL_BARBERS, calendarLoadUrl, parseVisao, VISOES, type AgendaVisao } from "@/components/agenda/agenda-url";
-import { BarberAvatarRow, BarberList, type BarberOption } from "@/components/agenda/barber-filter";
+import { BarberAvatarRow, BarberList, BarberPills, type BarberOption } from "@/components/agenda/barber-filter";
 import { DesktopActions } from "@/components/agenda/desktop-actions";
 import { LoadLegend, MonthCalendar, WeekStrip } from "@/components/agenda/load-calendar";
 import { AutoRefresh } from "@/components/agenda/use-auto-refresh";
 import { WalkInForm } from "@/components/agenda/walk-in-form";
-import { DayPickerLink } from "@/components/calendar/date-picker";
+import { DayPickerLink, MonthPickerLink } from "@/components/calendar/date-picker";
 import { DayStepper } from "@/components/ui-barber/day-stepper";
+import { pillClass } from "@/components/ui-barber/buttons";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
 import { Segmented } from "@/components/ui-barber/segmented";
 import type { AgendaStats } from "@/domain/agenda-day";
 import { gridWindow, type GridColumnInput } from "@/domain/agenda-grid";
+import { monthDays } from "@/domain/agenda-month";
 import { unionRanges, WEEKDAY_SHORT } from "@/domain/booking-rules";
 import { formatDayRangeBR, formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { moveActorRole } from "@/domain/roles";
@@ -41,6 +45,8 @@ export default function AgendaPage({ searchParams }: PageProps<"/b/agenda">) {
     </Suspense>
   );
 }
+
+const monthArrow = "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-campo text-tinta hover:bg-tinta/10";
 
 /** "qui 17" (cabeçalho da Semana). */
 const dayTitle = (dayKey: string) => `${WEEKDAY_SHORT[weekdayOfDayKey(dayKey)].toLowerCase()} ${Number(dayKey.slice(8))}`;
@@ -121,11 +127,15 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
   const mobileWeek = [0, 1, 2].map((i) => shiftDayKey(dayKey, i));
   const weekDays = [...new Set([...mobileWeek, ...stripDays])].sort();
 
-  const [loads, view, weekData, services, walkIn] = await Promise.all([
+  const calendarDays = visao === "mes" ? monthDays(monthKey) : [];
+
+  const [loads, view, weekData, monthData, services, walkIn] = await Promise.all([
     getDaysLoad(db, { dayKeys: loadDayKeys(monthKey, stripDays), barberIds, now }),
     visao === "dia" || visao === "lista" ? getAgendaView(db, { dayKey, barberIds, now }) : Promise.resolve(null),
     visao === "semana" ? getAgendaDays(db, { dayKeys: weekDays, barberIds, now }) : Promise.resolve(null),
-    visao === "dia" || visao === "semana" ? listAgendaServices(db) : Promise.resolve([]),
+    // O calendário inteiro numa leitura só (inclui os dias de fora do mês que aparecem).
+    visao === "mes" ? getAgendaDays(db, { dayKeys: calendarDays.map((d) => d.dayKey), barberIds, now }) : Promise.resolve(null),
+    visao !== "lista" ? listAgendaServices(db) : Promise.resolve([]),
     visao === "lista" && dayKey >= today ? getWalkInOptions(db, { dayKey, barberIds, now }) : Promise.resolve(null),
   ]);
 
@@ -154,6 +164,12 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
       };
     });
   }
+  const monthColumns: MonthDayProp[] = (monthData ?? []).map(({ dayKey: d, moment, inputs }, i) => ({
+    dayKey: d,
+    moment,
+    inMonth: calendarDays[i].inMonth,
+    perBarber: Object.fromEntries(barberIds.map((id) => [id, columnOf(inputs, id, d)])),
+  }));
   const gridWin = gridWindow(columns.flatMap((c) => [c.display, ...Object.values(c.perBarber)]));
   const monday = weekdayOfDayKey(dayKey) === 1;
 
@@ -201,7 +217,8 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
         </div>
       </ScreenTop>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6">
+      {/* O Mês usa a largura toda (o filtro de barbeiro fica na barra dele); as outras visões têm a lateral. */}
+      <div className={visao === "mes" ? undefined : "lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6"}>
         <div className="min-w-0 space-y-4">
           {visao === "dia" && view && (
             <>
@@ -228,8 +245,30 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
           )}
 
           {visao === "mes" && (
-            <>
-              <AutoRefresh />
+            <div className="hidden space-y-4 lg:block">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1">
+                <div className="flex items-center gap-2">
+                  <Link href={href({ dia: today })} className={pillClass("contorno")}>
+                    Hoje
+                  </Link>
+                  <Link href={monthHref(-1)} aria-label="Mês anterior" className={monthArrow}>
+                    <ChevronLeft aria-hidden className="size-5" />
+                  </Link>
+                  <Link href={monthHref(1)} aria-label="Próximo mês" className={monthArrow}>
+                    <ChevronRight aria-hidden className="size-5" />
+                  </Link>
+                </div>
+                <MonthPickerLink basePath="/b/agenda" params={pickerParams} param="dia" value={monthKey} label={`Escolher o mês (agora: ${formatMonthLongBR(monthKey)})`}>
+                  {formatMonthLongBR(monthKey).replace(" de ", " ")}
+                </MonthPickerLink>
+                {barberOptions.length > 1 ? <BarberPills options={barberOptions} /> : <span />}
+              </div>
+              <AgendaMonth key={monthKey} days={monthColumns} todayKey={today} actor={actor} barbers={barbers} services={services} defaultBarberId={defaultBarberId} barbeiro={selected} />
+            </div>
+          )}
+
+          {visao === "mes" && (
+            <div className="space-y-4 lg:hidden">
               <MonthCalendar
                 monthKey={monthKey}
                 selected={dayKey}
@@ -242,11 +281,9 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
               />
               <LoadLegend />
               {barberOptions.length > 1 && (
-                <div className="lg:hidden">
-                  <p className="text-sm text-tinta-2">Lotação de {barbers.find((b) => b.id === selected)?.name ?? "todos os barbeiros"}.</p>
-                </div>
+                <p className="text-sm text-tinta-2">Lotação de {barbers.find((b) => b.id === selected)?.name ?? "todos os barbeiros"}.</p>
               )}
-            </>
+            </div>
           )}
 
           {visao === "lista" && view && (
@@ -279,14 +316,14 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
           )}
         </div>
 
-        <aside aria-label="Calendário e barbeiros" className="hidden space-y-6 lg:block">
-          {visao !== "mes" && (
+        {visao !== "mes" && (
+          <aside aria-label="Calendário e barbeiros" className="hidden space-y-6 lg:block">
             <MonthCalendar monthKey={monthKey} selected={dayKey} today={today} loads={loads} href={dayHref} prevHref={monthHref(-1)} nextHref={monthHref(1)} />
-          )}
-          {visao !== "mes" && <LoadLegend />}
-          {barberOptions.length > 1 && <BarberList options={barberOptions} />}
-          {(visao === "dia" || visao === "semana") && <DesktopActions />}
-        </aside>
+            <LoadLegend />
+            {barberOptions.length > 1 && <BarberList options={barberOptions} />}
+            {(visao === "dia" || visao === "semana") && <DesktopActions />}
+          </aside>
+        )}
       </div>
     </div>
   );

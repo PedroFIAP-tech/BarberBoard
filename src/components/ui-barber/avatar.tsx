@@ -5,6 +5,7 @@ import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SIZE = {
+  xs: "size-5 text-xs",
   sm: "size-8 text-base",
   md: "size-12 text-[1.375rem]",
 } as const;
@@ -36,7 +37,7 @@ export function Avatar({
   if (photoUrl) return <span aria-hidden className={cn(base, fill, "bg-cover bg-center")} style={{ backgroundImage: `url(${JSON.stringify(photoUrl)})` }} />;
   return (
     <span aria-hidden className={cn(base, fill, "font-condensed font-bold text-tinta")}>
-      {all ? <Users className={size === "sm" ? "size-4" : "size-6"} /> : (name?.trim()[0] ?? "").toUpperCase()}
+      {all ? <Users className={size === "md" ? "size-6" : "size-4"} /> : (name?.trim()[0] ?? "").toUpperCase()}
     </span>
   );
 }

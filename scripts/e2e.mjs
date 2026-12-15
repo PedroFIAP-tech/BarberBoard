@@ -468,6 +468,55 @@ try {
   await d.getByRole("dialog").getByRole("button", { name: "Bloquear", exact: true }).click();
   await waitToast(d, /Bloqueado das/);
   check("Bloquear: escolhe outro dia no calendário e grava", 1, 1);
+
+  // ── 6. Mês no desktop: criar pelo dia, arrastar para outro dia, desfazer e dia fechado ─────────
+  // Mês que vem: todos os dias são futuros e quase vazios.
+  const nextMonth = (() => {
+    const [y, m] = TOMORROW.split("-").map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
+  })();
+  await goto(d, `/b/agenda?dia=${nextMonth}-01&barbeiro=todos&visao=mes`);
+  const dayCells = await d.locator("[data-dia-mes]").evaluateAll((els) =>
+    els.map((el) => ({ day: el.dataset.diaMes, closed: el.classList.contains("hachurado"), chips: el.querySelectorAll("[data-evento]").length })),
+  );
+  const [dayA, dayB] = dayCells.filter((c) => c.day.startsWith(nextMonth) && !c.closed && c.chips === 0).map((c) => c.day);
+  const closedDay = dayCells.find((c) => c.day.startsWith(nextMonth) && c.closed && c.day > dayA).day;
+  const cell = (day) => d.locator(`[data-dia-mes="${day}"]`);
+  const chipIn = (day) => cell(day).locator("[data-evento]").filter({ hasText: "Mensal Teste" });
+  const dragChip = async (from, to) => {
+    await cell(from).scrollIntoViewIfNeeded();
+    const a = await chipIn(from).boundingBox();
+    const b = await cell(to).boundingBox();
+    return mouseDrag(d, chipIn(from), { toX: b.x + b.width / 2, dy: b.y + b.height / 2 - (a.y + a.height / 2) });
+  };
+
+  await cell(dayA).click({ position: { x: 60, y: 100 } });
+  await d.getByRole("dialog").getByRole("button", { name: "Novo agendamento" }).click();
+  await d.locator('input[name="nome"]').fill("Mensal Teste");
+  await d.locator('select[name="horario"]').selectOption(String(14 * 60));
+  await d.getByRole("dialog").getByRole("button", { name: "Marcar na agenda" }).click();
+  await chipIn(dayA).waitFor();
+  check("Mês: tocar no vazio do dia e agendar mostra o atendimento às 14:00", (await chipIn(dayA).innerText()).includes("14:00") ? 1 : 0, 1);
+
+  drop = await dragChip(dayA, dayB);
+  await drop();
+  await d.getByRole("heading", { name: "Remarcar?" }).waitFor();
+  await d.waitForTimeout(150);
+  await d.getByRole("dialog").getByRole("button", { name: "Remarcar", exact: true }).click();
+  const monthToast = await waitToast(d, /Remarcado: Mensal/);
+  await chipIn(dayB).waitFor();
+  check("Mês: arrastar para outro dia mantém a hora", (await chipIn(dayB).innerText()).includes("14:00") && (await chipIn(dayA).count()) === 0 ? 1 : 0, 1);
+  await monthToast.getByRole("button", { name: "Desfazer" }).click();
+  await chipIn(dayA).waitFor();
+  check("Mês: Desfazer volta para o dia de antes", (await chipIn(dayB).count()) === 0 ? 1 : 0, 1);
+
+  drop = await dragChip(dayA, closedDay);
+  await drop();
+  await waitToast(d, /Não dá para soltar aí: (Fechado|Não atende)/);
+  check("Mês: dia fechado mostra o motivo e não move", await chipIn(dayA).count(), 1);
+  await d.waitForTimeout(450); // o clique logo depois de soltar é ignorado
+  await chipIn(dayA).click();
+  check("Mês: tocar no atendimento abre os detalhes", (await d.getByRole("dialog").innerText()).includes("14:00–") ? 1 : 0, 1);
 } catch (error) {
   // E2E_DEBUG_DIR=/pasta: print de cada página aberta no momento da falha.
   const dir = process.env.E2E_DEBUG_DIR;

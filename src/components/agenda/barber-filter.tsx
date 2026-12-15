@@ -51,3 +51,25 @@ export function BarberList({ options }: { options: BarberOption[] }) {
     </nav>
   );
 }
+
+/** Barra do Mês (desktop): pílulas com avatar, à direita. */
+export function BarberPills({ options }: { options: BarberOption[] }) {
+  return (
+    <nav aria-label="Barbeiro">
+      <ul className="flex justify-end gap-1">
+        {options.map((o) => (
+          <li key={o.key}>
+            <Link
+              href={o.href}
+              aria-current={o.active ? "page" : undefined}
+              className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border pr-3 pl-1.5", o.active ? "border-tinta bg-linha font-semibold" : "border-linha text-tinta-2 hover:bg-cartao")}
+            >
+              <Avatar raised size="sm" name={o.name} all={o.all} photoUrl={o.photoUrl} />
+              {o.name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
