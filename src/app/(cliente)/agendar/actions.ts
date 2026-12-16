@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { bookingHref } from "@/components/client/booking-url";
 import { fromMinutes } from "@/domain/availability";
 import { logActionError } from "@/lib/log";
-import { accountCustomerId, currentBookingAccess, rememberDeviceToken } from "@/server/auth/client-access";
+import { accountCustomerId, bookingActor, currentBookingAccess, rememberDeviceToken } from "@/server/auth/client-access";
 import { BookingError, createBooking, rescheduleBooking } from "@/server/booking";
 import { getDb } from "@/lib/db";
 import { createBookingSchema, formFields, rescheduleSchema } from "@/schemas/booking";
@@ -35,6 +35,7 @@ export async function createBookingAction(_prev: ConfirmState, formData: FormDat
       remindMe: f.lembrar,
       accountCustomerId: customerId,
       accessToken: customerId ? null : f.chave,
+      actor: await bookingActor(),
     });
     if (!customerId) {
       await rememberDeviceToken(f.chave);
@@ -69,6 +70,7 @@ export async function rescheduleAction(formData: FormData): Promise<void> {
       anyBarber: f.tantoFaz,
       dayKey: f.dia,
       startMin: f.hora,
+      actor: await bookingActor(),
     });
     target = `/meus-horarios?remarcado=${f.agendamento}`;
   } catch (error) {

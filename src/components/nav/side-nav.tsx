@@ -1,6 +1,6 @@
 "use client";
 
-// Menu lateral do barbeiro no desktop (>= 1024 px): fixo à esquerda, com a logo PH em cima, os mesmos
+// Menu lateral do barbeiro no desktop (>= 1024 px): fixo à esquerda, com a logo PH em cima, o sininho, os mesmos
 // destinos da barra de baixo (ícone + nome, contador, item ativo com fundo e filete claro à esquerda) e,
 // embaixo, quem está logado e o Sair. No celular quem aparece é a barra de baixo (bottom-nav.tsx).
 //
@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
+import { SideBell } from "@/components/notifications/notification-center";
 import { Avatar } from "@/components/ui-barber/avatar";
 import { BrandMark } from "@/components/ui-barber/brand";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,9 @@ export function SideNavView({ pathname, badges, user }: { pathname: string | nul
         <span className="font-condensed text-xl leading-tight font-bold">Barbearia PH</span>
       </Link>
 
+      <div className="px-3 pt-3">
+        <SideBell />
+      </div>
       <ul className="flex-1 space-y-1 overflow-y-auto px-3 py-3">
         {visibleNav(BARBER_NAV).map((item) => {
           const Icon = item.icon;

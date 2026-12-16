@@ -43,6 +43,9 @@ const ALL_SCREENS = [
   { name: "cliente-privacidade", path: "/privacidade" },
   { name: "cliente-termos", path: "/termos" },
   { name: "barbeiro-agenda", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo" },
+  // `alert`: um cliente agenda com a tela aberta e o aviso aparece no canto; `bell`: a lista aberta.
+  { name: "barbeiro-notificacoes-aviso", path: "/b/mais", as: "paulo", alert: true },
+  { name: "barbeiro-notificacoes-lista", path: "/b/mais", as: "paulo", bell: true },
   { name: "barbeiro-agenda-semana", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=semana`, as: "paulo" },
   { name: "barbeiro-agenda-mes", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=mes`, as: "paulo" },
   { name: "barbeiro-agenda-lista", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=lista`, as: "paulo" },
@@ -176,6 +179,22 @@ try {
         await page.waitForLoadState("networkidle"); // a lotação do mês
         const panel = await page.getByRole("dialog").evaluate((el) => el.scrollWidth - el.clientWidth);
         if (panel > 0) problems.push(`${screen.path} em ${width}px: calendário com rolagem horizontal de ${panel}px`);
+        await page.waitForTimeout(200);
+        if (width !== 360) await page.screenshot({ path: join(out, `${screen.name}-${width}.png`) });
+        continue;
+      }
+      if (screen.alert || screen.bell) {
+        if (screen.alert) {
+          const visitor = await browser.newContext({ locale: "pt-BR" });
+          await runFlow(await visitor.newPage(), "pronto");
+          await visitor.close();
+          await page.waitForTimeout(2_000);
+          await page.evaluate(() => window.dispatchEvent(new Event("focus"))); // como voltar para a aba
+          await page.locator("[data-aviso-novo]").waitFor();
+        } else {
+          await page.locator('button[aria-label^="Notificações"]:visible').first().click();
+          await page.getByRole("dialog").waitFor();
+        }
         await page.waitForTimeout(200);
         if (width !== 360) await page.screenshot({ path: join(out, `${screen.name}-${width}.png`) });
         continue;

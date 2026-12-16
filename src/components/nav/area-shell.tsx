@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 
 export function AreaShell({ nav, children, area = "cliente" }: { nav: ReactNode; children: ReactNode; area?: "cliente" | "barbeiro" }) {
   return (
-    <div data-area={area} className={cn(area === "barbeiro" && "lg:pl-[var(--side-nav-w)]")}>
+    <div data-area={area} className={cn("relative", area === "barbeiro" && "lg:pl-[var(--side-nav-w)]")}>
       <main className={cn("mx-auto w-full max-w-2xl px-[var(--gutter)] pb-[calc(var(--bottom-nav-h)+1.5rem)]", area === "barbeiro" && "lg:max-w-[1440px]")}>{children}</main>
       {nav}
     </div>

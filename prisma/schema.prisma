@@ -474,6 +474,8 @@ model Profile {
   barber   Barber?   @relation(fields: [barberId], references: [id], onDelete: SetNull)
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
+  notifications Notification[]
+
   @@map("profiles")
 }
 
@@ -612,11 +614,42 @@ model Booking {
   service  Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   comanda  Appointment?
 
+  notifications Notification[]
+
   @@index([barberId, startsAt])
   @@index([customerId, startsAt])
   @@index([status, startsAt])
   @@index([accessTokenHash])
   @@map("bookings")
+}
+
+enum NotificationKind {
+  /// O cliente agendou pelo app.
+  BOOKED
+  /// O cliente remarcou.
+  RESCHEDULED
+  /// O cliente cancelou.
+  CANCELLED
+}
+
+/// Aviso para a equipe quando o CLIENTE mexe na agenda pelo app: uma linha por destinatário (o
+/// barbeiro do horário, OWNER e ADMIN), gravada na mesma transação do agendamento. O texto fica
+/// congelado; lida quando readAt está preenchido.
+model Notification {
+  id        String           @id @default(cuid())
+  profileId String           @map("profile_id") @db.Uuid
+  kind      NotificationKind
+  bookingId String           @map("booking_id")
+  text      String
+  readAt    DateTime?        @map("read_at") @db.Timestamptz
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([profileId, createdAt])
+  @@index([bookingId])
+  @@map("notifications")
 }
 
 // ─── Catálogo: combos ─────────────────────────────────────────────────────────

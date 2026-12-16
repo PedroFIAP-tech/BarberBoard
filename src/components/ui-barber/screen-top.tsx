@@ -42,7 +42,8 @@ export function ScreenTop({
         </Link>
       )}
       {eyebrow && <p className="text-sm font-medium tracking-wide text-tinta-topo">{eyebrow}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      {/* Na primeira linha, o lugar do sininho do barbeiro no celular (--bell-w; 0 nas outras telas). */}
+      <div className={cn("flex flex-wrap items-center justify-between gap-x-3 gap-y-1", !back && "pr-[var(--bell-w)]")}>
         <h1 className={cn("leading-tight font-bold", compact ? "text-titulo" : "text-[1.875rem]")}>{title}</h1>
         {aside}
       </div>

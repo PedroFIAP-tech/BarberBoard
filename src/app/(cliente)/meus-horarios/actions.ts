@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { logActionError } from "@/lib/log";
-import { currentBookingAccess } from "@/server/auth/client-access";
+import { bookingActor, currentBookingAccess } from "@/server/auth/client-access";
 import { BookingError, cancelBooking } from "@/server/booking";
 import { cancelSchema, formFields } from "@/schemas/booking";
 
@@ -15,7 +15,7 @@ export async function cancelBookingAction(formData: FormData): Promise<void> {
   if (!parsed.success) redirect("/meus-horarios?erro=cancelar");
   let target = `/meus-horarios?cancelado=${parsed.data.agendamento}`;
   try {
-    await cancelBooking(getDb(), { bookingId: parsed.data.agendamento, access: await currentBookingAccess() });
+    await cancelBooking(getDb(), { bookingId: parsed.data.agendamento, access: await currentBookingAccess(), actor: await bookingActor() });
   } catch (error) {
     if (!(error instanceof BookingError)) logActionError("meus-horarios", "cancelBooking", error);
     target = "/meus-horarios?erro=cancelar";

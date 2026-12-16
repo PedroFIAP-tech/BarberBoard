@@ -7,6 +7,7 @@
 // - Preço e duração ficam congelados no agendamento (mudar o catálogo não mexe nele).
 // - Cliente: reaproveita o Customer do mesmo WhatsApp (único), senão cria (origin BOOKING).
 // - Sem conta: o agendamento guarda o sha256 do token do aparelho (ver booking-access.ts).
+// - Cada ação do cliente avisa a equipe na mesma transação (ver notifications.ts).
 // - Remarcar e cancelar: só quem tem acesso (token do aparelho ou conta dona), só antes do início.
 
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
@@ -27,6 +28,7 @@ import { normalizeWhatsApp } from "@/domain/phone";
 import { formatTimeBR, instantFromDayAndTime, isValidDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { freeDays, freeSlotsByBarber } from "./availability";
 import { accessWhere, canAccessBooking, hashAccessToken, isAccessToken, type BookingAccess } from "./booking-access";
+import { notifyClientAction, type BookingActor } from "./notifications";
 import { listBookableServices, openRangesByDay, type ShopService } from "./shop";
 
 export const BOOKING_TAKEN_MESSAGE = "Esse horário acabou de ser ocupado. Escolha outro.";
@@ -220,6 +222,8 @@ export type CreateBookingInput = {
   accountCustomerId: string | null;
   /** Token do aparelho (sem conta): o banco guarda só o sha256. */
   accessToken: string | null;
+  /** Quem está na tela: a equipe logada usando a visão do cliente não gera aviso. Padrão: CLIENT. */
+  actor?: BookingActor;
 };
 
 export type CreatedBooking = { id: string; barberName: string; startsAt: Date; duplicate: boolean };
@@ -298,7 +302,7 @@ export async function createBooking(db: PrismaClient, input: CreateBookingInput,
         });
         customerId = customer.id;
       }
-      return tx.booking.create({
+      const created = await tx.booking.create({
         data: {
           customerId,
           barberId,
@@ -314,6 +318,8 @@ export async function createBooking(db: PrismaClient, input: CreateBookingInput,
         },
         select: { id: true, startsAt: true, barber: { select: { name: true } } },
       });
+      await notifyClientAction(tx, { kind: "BOOKED", bookingId: created.id, actor: input.actor, now });
+      return created;
     });
     return { id: created.id, barberName: created.barber.name, startsAt: created.startsAt, duplicate: false };
   } catch (error) {
@@ -360,7 +366,7 @@ async function changeableBooking(db: PrismaClient, id: string, access: BookingAc
 
 const CHANGED = "Esse agendamento mudou enquanto você mexia. Confira a lista.";
 
-export type RescheduleInput = { bookingId: string; access: BookingAccess; barberId: string; anyBarber: boolean; dayKey: string; startMin: number };
+export type RescheduleInput = { bookingId: string; access: BookingAccess; barberId: string; anyBarber: boolean; dayKey: string; startMin: number; actor?: BookingActor };
 
 /** Novo dia/horário (e barbeiro) para o mesmo serviço, com preço e duração congelados. */
 export async function rescheduleBooking(db: PrismaClient, input: RescheduleInput, now: Date = new Date()): Promise<{ id: string; barberName: string; startsAt: Date }> {
@@ -377,11 +383,15 @@ export async function rescheduleBooking(db: PrismaClient, input: RescheduleInput
 
   try {
     // Só muda se continuar como estava ao ler (marcado, no mesmo horário): dois toques não remarcam duas vezes.
-    const { count } = await db.booking.updateMany({
-      where: { id: booking.id, status: "SCHEDULED", startsAt: booking.startsAt },
-      data: { barberId, startsAt, endsAt: new Date(startsAt.getTime() + booking.durationMin * 60_000) },
+    await db.$transaction(async (tx) => {
+      const { count } = await tx.booking.updateMany({
+        where: { id: booking.id, status: "SCHEDULED", startsAt: booking.startsAt },
+        data: { barberId, startsAt, endsAt: new Date(startsAt.getTime() + booking.durationMin * 60_000) },
+      });
+      if (count === 0) throw new BookingError(CHANGED, "LOCKED");
+      const from = { barberId: booking.barberId, barberName: booking.barber.name, startsAt: booking.startsAt };
+      await notifyClientAction(tx, { kind: "RESCHEDULED", bookingId: booking.id, from, actor: input.actor, now });
     });
-    if (count === 0) throw new BookingError(CHANGED, "LOCKED");
   } catch (error) {
     if (isOverlapViolation(error)) throw new BookingError(BOOKING_TAKEN_MESSAGE, "TAKEN");
     throw error;
@@ -390,13 +400,16 @@ export async function rescheduleBooking(db: PrismaClient, input: RescheduleInput
   return { id: booking.id, barberName: barber?.name ?? "", startsAt };
 }
 
-export async function cancelBooking(db: PrismaClient, { bookingId, access }: { bookingId: string; access: BookingAccess }, now: Date = new Date()): Promise<void> {
+export async function cancelBooking(db: PrismaClient, { bookingId, access, actor }: { bookingId: string; access: BookingAccess; actor?: BookingActor }, now: Date = new Date()): Promise<void> {
   const booking = await changeableBooking(db, bookingId, access, now);
-  const { count } = await db.booking.updateMany({
-    where: { id: booking.id, status: "SCHEDULED" },
-    data: { status: "CANCELLED", cancelledAt: now },
+  await db.$transaction(async (tx) => {
+    const { count } = await tx.booking.updateMany({
+      where: { id: booking.id, status: "SCHEDULED" },
+      data: { status: "CANCELLED", cancelledAt: now },
+    });
+    if (count === 0) throw new BookingError(CHANGED, "LOCKED");
+    await notifyClientAction(tx, { kind: "CANCELLED", bookingId: booking.id, actor, now });
   });
-  if (count === 0) throw new BookingError(CHANGED, "LOCKED");
 }
 
 // ─── Meus horários ────────────────────────────────────────────────────────────
