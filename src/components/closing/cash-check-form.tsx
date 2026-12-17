@@ -126,7 +126,7 @@ export function CashCheckForm({
             name="opening"
             value={opening}
             onChange={(e) => setOpening(e.target.value)}
-            hint="O dinheiro que já estava na gaveta ao abrir."
+            hint="O dinheiro que já estava na gaveta ao abrir. Já vem com o que ficou no último fechamento (a gaveta não é esvaziada); mude se tirou dinheiro."
           />
           <div className="divide-y divide-linha">
             <Line label="Dinheiro recebido hoje">

@@ -2,12 +2,12 @@
 // despesas em dinheiro e a conferência da gaveta.
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { drawerCheck, drawerExpected } from "@/domain/cash";
+import { carriedOpeningCents, drawerCheck, drawerExpected } from "@/domain/cash";
 import { cashDayTotals, type CashDayTotals } from "@/domain/cash-day";
 import { summarizeDay, type DaySummary } from "@/domain/closing";
 import type { PaymentMethodValue } from "@/domain/payments";
 import { itemServiceCategory, type ReportItem } from "@/domain/reports";
-import { dayBoundsBR, toDbDate } from "@/lib/dates";
+import { dayBoundsBR, dayKeyFromDbDate, shiftDayKey, toDbDate } from "@/lib/dates";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -53,7 +53,10 @@ export type DayClosingView = {
   closing: SavedClosingView | null;
   /** O fechamento salvo não bate mais com o dinheiro do dia (entraram ou mudaram comandas ou despesas em dinheiro). */
   stale: boolean;
-  /** Fundo de troco sugerido: o do fechamento salvo, senão o do último fechamento anterior, senão 0. */
+  /**
+   * Fundo de troco sugerido: o do fechamento salvo; senão o que ficou na gaveta (contado) no último
+   * fechamento anterior + o dinheiro que entrou e saiu nos dias sem fechamento até ontem; senão 0.
+   */
   suggestedOpeningCashCents: number;
   /** Comandas "a confirmar" do dia, por barbeiro. NÃO entram em nenhuma soma do dia. */
   toConfirm: { barberName: string; count: number; totalCents: number }[];
@@ -78,6 +81,24 @@ async function cashSalesOfDay(db: Db, dayKey: string): Promise<number> {
     _sum: { amountCents: true },
   });
   return _sum.amountCents ?? 0;
+}
+
+/**
+ * Dinheiro que entrou (pagamentos em dinheiro de comandas fechadas) e saiu (despesas em dinheiro) do dia
+ * seguinte a `afterDayKey` até o dia anterior a `beforeDayKey`: os dias sem fechamento entre os dois.
+ */
+async function cashBetween(db: Db, afterDayKey: string, beforeDayKey: string): Promise<{ inCents: number; outCents: number }> {
+  const first = shiftDayKey(afterDayKey, 1);
+  const last = shiftDayKey(beforeDayKey, -1);
+  if (first > last) return { inCents: 0, outCents: 0 };
+  const [sales, expenses] = await Promise.all([
+    db.appointmentPayment.aggregate({
+      where: { method: "CASH", appointment: { status: "CLOSED", performedAt: { gte: dayBoundsBR(first).start, lte: dayBoundsBR(last).end } } },
+      _sum: { amountCents: true },
+    }),
+    db.expense.aggregate({ where: { date: { gte: toDbDate(first), lte: toDbDate(last) }, paymentMethod: "CASH" }, _sum: { amountCents: true } }),
+  ]);
+  return { inCents: sales._sum.amountCents ?? 0, outCents: expenses._sum.amountCents ?? 0 };
 }
 
 /** Despesas pagas em dinheiro (da gaveta) no dia. */
@@ -130,7 +151,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
     db.cashClosing.findFirst({
       where: { date: { lt: toDbDate(input.dayKey) } },
       orderBy: { date: "desc" },
-      select: { openingCashCents: true },
+      select: { date: true, countedCashCents: true },
     }),
     db.pendingConfirmation.groupBy({
       by: ["barberId"],
@@ -172,6 +193,9 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
   const cash = cashDayTotals(
     rows.map((r) => ({ barberId: r.barberId, subscriptionVisit: r.subscriptionVisit, payments: r.payments })),
   );
+  // A gaveta não é esvaziada: o troco de hoje é o que ficou no último fechamento (e o que mexeu depois dele).
+  const between = previous ? await cashBetween(db, dayKeyFromDbDate(previous.date), input.dayKey) : { inCents: 0, outCents: 0 };
+  const carried = carriedOpeningCents({ lastCountedCents: previous?.countedCashCents ?? null, cashSinceCents: between.inCents, cashExpensesSinceCents: between.outCents });
   const expectedNow = (openingCashCents: number) => drawerExpected({ openingCashCents, cashPaymentsCents: cash.cashCents, cashExpensesCents });
 
   return {
@@ -204,7 +228,7 @@ export async function getDayClosingView(db: Db, input: { dayKey: string }): Prom
       closedAt: closing.closedAt,
     },
     stale: closing ? closing.expectedCashCents !== expectedNow(closing.openingCashCents) : false,
-    suggestedOpeningCashCents: closing?.openingCashCents ?? previous?.openingCashCents ?? 0,
+    suggestedOpeningCashCents: closing?.openingCashCents ?? carried,
     toConfirm: pending.map((p) => ({
       barberName: barberNames[p.barberId] ?? "—",
       count: p._count._all,

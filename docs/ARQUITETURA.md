@@ -357,7 +357,8 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
     forma de pagamento com o nome no finalizado), nome, WhatsApp e serviço; atalhos WhatsApp e Abrir/Ver
     comanda (toque de 44 px pela área estendida); tocar no resto abre o painel (detalhes, Não veio,
     Desfazer). Bloco estreito (container query) mostra só o início e o primeiro nome.
-  - Indisponível = `hachurado` com o motivo escrito (`unavailableBands`); linha do agora em `alerta`.
+  - Indisponível = `hachurado` com o motivo escrito (`unavailableBands`); linha do agora em `alerta`, com a etiqueta
+    da hora atual ("11:09", fundo `alerta`) no eixo das horas, na altura da linha (some com a coluna de hoje).
   - Tocar num horário vazio (`emptySlotAt`) ou no botão + (celular, preso sobre o eixo das horas, some ao
     rolar para baixo; no desktop, os botões da lateral via evento `agenda:acao`) abre o painel (`Sheet`,
     `<dialog>` nativo): Novo agendamento (`createWalkIn` com horário: nome ou WhatsApp, serviço, horários
@@ -474,6 +475,9 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   entrou ÷ clientes que pagaram**, por forma (pagamentos de cada comanda) e por barbeiro.
 - Gaveta: "Deveria ter" = fundo + pagamentos em dinheiro − **despesas em dinheiro** do dia. O fechamento
   guarda `cashExpensesCents`; se o valor mudar depois, aparece desatualizado.
+- **A gaveta não é esvaziada**: o fundo sugerido do dia (`domain/cash.carriedOpeningCents`) é o que foi **contado**
+  no último fechamento anterior + o dinheiro que entrou − as despesas em dinheiro dos dias sem fechamento entre ele e
+  hoje (antes era o fundo do fechamento anterior, que não levava o saldo). O campo continua editável (sangria).
 
 ### Fechamento do dia (histórico)
 - `server/closing.ts` busca as visitas do dia de calendário em Brasília (`dayBoundsBR`).
@@ -595,7 +599,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
     visitas do dia na largura toda; Lançar, Classificar e Clientes usam grade de 2 colunas. Formulário e
     detalhe nunca esticam: `FORM_COLUMN` limita os filhos da tela (menos o topo preto) a 48rem.
   As barras:
-  - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta;
+  - cliente (layout `app/(cliente)`): Barbearia · Agendar · Meus horários · Conta (rótulos em `text-nav`, 12 px,
+    como os do barbeiro: "Meus horários" cabe em 360 px);
   - barbeiro (layout `app/b`): Agenda · Comandas · Caixa · Números · Clientes · Mais (6 itens, cabem em
     360 px; o contador de comandas abertas fica em Comandas e o de visitas a classificar, no Mais).
   Item ativo com filete claro de 3 px em cima e `aria-current="page"`; `also` liga sub-telas ao item
