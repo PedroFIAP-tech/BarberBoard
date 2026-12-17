@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { drawerCheck, drawerExpected, paidTicket } from "./cash";
+import { carriedOpeningCents, drawerCheck, drawerExpected, paidTicket } from "./cash";
 
 describe("drawerExpected", () => {
   test("troco + dinheiro recebido", () => {
@@ -56,5 +56,18 @@ describe("paidTicket", () => {
   test("entradas inválidas → erro", () => {
     assert.throws(() => paidTicket(-1, 1), /entrouCents/);
     assert.throws(() => paidTicket(100, 1.5), /paidClients/);
+  });
+});
+
+describe("carriedOpeningCents (a gaveta não é esvaziada)", () => {
+  test("o troco de hoje é o que foi contado no último fechamento", () => {
+    assert.equal(carriedOpeningCents({ lastCountedCents: 35_000, cashSinceCents: 0, cashExpensesSinceCents: 0 }), 35_000);
+  });
+  test("dias sem fechamento no meio: soma o dinheiro que entrou e tira as despesas em dinheiro", () => {
+    assert.equal(carriedOpeningCents({ lastCountedCents: 35_000, cashSinceCents: 12_000, cashExpensesSinceCents: 2_000 }), 45_000);
+  });
+  test("sem fechamento anterior, 0; nunca negativo", () => {
+    assert.equal(carriedOpeningCents({ lastCountedCents: null, cashSinceCents: 5_000, cashExpensesSinceCents: 0 }), 0);
+    assert.equal(carriedOpeningCents({ lastCountedCents: 1_000, cashSinceCents: 0, cashExpensesSinceCents: 5_000 }), 0);
   });
 });

@@ -141,10 +141,15 @@ describe("fechamento do dia (banco)", { skip: !isLocal && "TEST_DATABASE_URL aus
     await db.appointment.delete({ where: { id: open.id } });
   });
 
-  test("fundo de troco sugerido vem do último fechamento anterior", async () => {
+  test("fundo de troco sugerido = o que ficou na gaveta (contado no último fechamento + dinheiro dos dias sem fechamento)", async () => {
+    // 04/11 fechou com R$ 100 de troco e R$ 150 contados: a gaveta não foi esvaziada, o dia 05 começa com 150.
     const next = await getDayClosingView(db, { dayKey: "2026-11-05" });
     assert.equal(next.closing, null);
-    assert.equal(next.suggestedOpeningCashCents, 10000);
+    assert.equal(next.suggestedOpeningCashCents, 15000);
+    // 05/11 sem fechamento e com R$ 40 em dinheiro: o dia 06 começa com 150 + 40.
+    const cash = await visit({ at: "2026-11-05T15:00:00Z", barberId: ids.paulo, method: "CASH", totalCents: 4000, items: [{ serviceId: ids.corte, totalCents: 4000 }] });
+    assert.equal((await getDayClosingView(db, { dayKey: "2026-11-06" })).suggestedOpeningCashCents, 19000);
+    await db.appointment.delete({ where: { id: cash.id } });
     const before = await getDayClosingView(db, { dayKey: "2026-11-01" });
     assert.equal(before.suggestedOpeningCashCents, 0);
   });
