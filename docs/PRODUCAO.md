@@ -8,7 +8,8 @@ Regras que valem sempre:
   `prisma migrate dev`, `prisma db push`, `migrate reset` nem o seed (`pnpm db:seed`) em produção.
 - **Nunca editar uma migration que já rodou**: o conserto é sempre uma migration nova.
 - **Os dados iniciais** vêm do `pnpm setup:producao` (só cria o que falta, nunca apaga) e os papéis do
-  `pnpm set-role`. Nada de SQL à mão no painel do Supabase.
+  `pnpm set-role`. Zerar o movimento do piloto: `pnpm reset:piloto` (seção 9, com backup antes). Nada de SQL à
+  mão no painel do Supabase.
 - **A main só recebe PR com o CI verde** (abaixo, "Proteger a main").
 
 ## 1. Os 3 ambientes
@@ -153,7 +154,39 @@ mas o Prisma marca a migration como **failed** e recusa as próximas até você 
    app (seção 7) enquanto corrige.
 5. Nunca apague linhas da tabela `_prisma_migrations` à mão nem edite uma migration que já rodou em produção.
 
-## 9. Checklist de cada subida
+## 9. Reset do piloto (`pnpm reset:piloto`)
+
+Para começar o uso de verdade depois do piloto: apaga o **movimento de teste** e mantém cadastros, configuração e
+**todas as contas**. Roda uma vez, quando o dono pedir; é seguro rodar de novo (num banco já zerado não apaga nada).
+
+| Sai | Fica |
+|---|---|
+| clientes e tudo ligado a eles; agendamentos; comandas, itens e pagamentos; bloqueios da agenda e folgas que já passaram; fechamentos de caixa; despesas (e os arquivos do bucket `receipts`); despesas fixas [a confirmar]; assinaturas e mensalidades do Clube; metas; avisos do sininho; histórico do App Barber (`import_batches`, `pending_confirmations` e as comandas APP_BARBER) | barbeiros, catálogo (serviços, combos, produtos e preços), regras de valor, horários, folgas futuras, taxas, categorias de despesa, plano do Clube (R$ 89 / 2 cortes), dados da barbearia e **todas as contas** (`profiles` e `auth.users`: cliente, barbeiro, dono e administrador; a conta de cliente só perde o vínculo com o cadastro apagado e ganha um novo no próximo login) |
+
+1. **Backup antes** (o reset não tem volta). Supabase → Database → Backups (plano pago) ou, do seu terminal:
+   ```bash
+   pg_dump 'postgresql://...:5432/postgres' --schema=public --schema=auth -Fc -f backup-antes-do-reset.dump
+   ```
+   Confira que o arquivo não está vazio (`ls -lh backup-antes-do-reset.dump`). Os comprovantes do bucket: baixe
+   pelo painel (Storage → receipts) se quiser guardar.
+2. Rode com a `DIRECT_URL` de produção só nesse comando. Para apagar também os comprovantes do bucket, passe a
+   URL e a chave secreta do **mesmo** projeto:
+   ```bash
+   DIRECT_URL='postgresql://...:5432/postgres' NEXT_PUBLIC_SUPABASE_URL='https://<projeto>.supabase.co' \
+     SUPABASE_SECRET_KEY='sb_secret_...' pnpm reset:piloto
+   ```
+3. O script mostra o banco de destino e a tabela "tabela → sai / fica" e só apaga se você digitar `ZERAR`. Tudo
+   numa **única transação**: um erro no meio desfaz tudo. Se o banco tiver uma tabela que não está nas listas
+   (ex.: migration nova), ele **para** antes de apagar e pede para classificar a tabela em
+   `src/server/setup/reset-piloto.ts`.
+4. Depois do commit, esvazia o bucket `receipts` pela API do Storage (o Supabase não deixa apagar arquivos por
+   SQL). Sem a URL e a chave, ele avisa: esvazie o bucket no painel. Se essa etapa falhar, rode o reset de novo.
+5. No fim, mostra a contagem final e **as contas que existem, com o papel de cada uma**: confira que o Pedro está
+   como ADMIN, o Paulo como OWNER (barbeiro Paulo) e o Luiz como BARBER (barbeiro Luiz). Se algo estiver errado,
+   corrija com `pnpm set-role`.
+6. Abra o app: Agenda vazia, Caixa zerado, Metas com "Definir metas", Clientes vazio.
+
+## 10. Checklist de cada subida
 
 - [ ] CI verde no PR e Preview conferido no celular
 - [ ] Migration nova? Compatível com o app no ar, backup feito se mexe em dados, workflow rodado

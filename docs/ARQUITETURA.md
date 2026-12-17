@@ -81,7 +81,7 @@ prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
 next.config.ts       redirects dos endereços antigos para /b/*, limite de upload, origens do Codespace
 scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db (no CI, o Postgres de serviço via TEST_DB_URL)
 scripts/supabase-mimic.sql  imitação mínima dos schemas auth e storage do Supabase (pnpm test:db e CI)
-scripts/setup-producao.ts, set-role.ts, cli-db.ts  pnpm setup:producao e pnpm set-role (ver docs/PRODUCAO.md)
+scripts/setup-producao.ts, set-role.ts, reset-piloto.ts, cli-db.ts  pnpm setup:producao, pnpm set-role e pnpm reset:piloto (ver docs/PRODUCAO.md)
 .github/workflows/   ci.yml (todo PR) e migrate-production.yml (migrations de produção, manual, com aprovação)
 scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
 docs/                ARQUITETURA.md, PRODUCAO.md, PLANO-MVP.md (versionados); referencia/ (NÃO versionado)
@@ -611,6 +611,8 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   Postgres 17 de serviço: `pnpm install --frozen-lockfile`, typecheck, lint, `pnpm test`, `pnpm test:db`
   (`TEST_DB_URL` aponta para o serviço; a imitação do Supabase vem de `scripts/supabase-mimic.sql`) e build
   sem nenhuma variável do Supabase. É o check obrigatório da main (docs/PRODUCAO.md).
+- `src/server/setup/reset-piloto.db.test.ts`: o reset apaga o movimento, mantém cadastros e contas (OWNER, BARBER,
+  ADMIN, CLIENT), conta antes e depois, para com tabela desconhecida e roda 2x sem quebrar.
 - `src/server/setup/setup.db.test.ts`: o setup de produção cria só o que falta e não muda o que existe; rodar
   de novo não cria nada; o set-role só vale para quem já entrou e não liga dois perfis ao mesmo barbeiro.
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
@@ -645,6 +647,11 @@ Nunca rodar em produção:
   `pnpm set-role <email> <papel> [barbeiro]` (`server/setup/set-role.ts`), só para quem já entrou. OWNER e
   BARBER levam barbeiro; ADMIN e CLIENT não, e passar para um deles desfaz o vínculo com o barbeiro (com
   aviso), o que libera o barbeiro para a conta de verdade.
+- `pnpm reset:piloto` (`server/setup/reset-piloto.ts`) só quando o dono pedir, com backup antes: apaga o
+  movimento (clientes, agenda, comandas, caixa, despesas, clube, metas, avisos, histórico do App Barber) numa
+  transação só e mantém cadastros, configuração e todas as contas. Cada tabela do schema `public` está numa
+  lista (apaga, parcial ou mantém); tabela nova fora das listas faz o reset parar antes de apagar. Os arquivos
+  do bucket `receipts` saem pela API do Storage depois do commit.
 - `prisma migrate dev` (pode propor resetar o banco). Em produção, só o workflow "Migrations de produção"
   (`migrate status`, aprovação, `migrate deploy`).
 - `pnpm test:db` ou qualquer `TEST_DATABASE_URL` apontando para o Supabase.

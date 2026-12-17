@@ -103,9 +103,9 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
           tone="neutro"
           title={`Sem meta para ${name}`}
           action={
-            isOwner && scope.barberId !== null ? (
+            isOwner && view.barbers.length > 0 ? (
               <BigActionLink href={editHref} tone="escura" className="min-h-12 text-base">
-                Definir a meta
+                Definir metas
               </BigActionLink>
             ) : undefined
           }
@@ -157,11 +157,6 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
 
       {isOwner && scope.hasGoal && (
         <BigActionLink href={editHref} tone="contorno" className="min-h-[52px] text-base">
-          Editar metas e dias de trabalho
-        </BigActionLink>
-      )}
-      {isOwner && !scope.hasGoal && scope.barberId === null && view.barbers.length > 0 && (
-        <BigActionLink href={hrefWith("/b/metas/editar", { mes: monthKey })} tone="contorno" className="min-h-[52px] text-base">
           Editar metas e dias de trabalho
         </BigActionLink>
       )}
