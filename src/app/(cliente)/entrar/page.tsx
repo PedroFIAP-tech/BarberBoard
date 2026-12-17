@@ -144,15 +144,8 @@ async function Entrar({ searchParams }: { searchParams: PageProps<"/entrar">["se
         <Link href="/agendar" className="inline-flex min-h-11 items-center underline">
           Agendar sem cadastro
         </Link>
-        {area === "barbeiro" ? (
-          <Link href="/entrar" className="inline-flex min-h-11 items-center text-sm text-tinta-2 underline">
-            Sou cliente
-          </Link>
-        ) : (
-          <Link href="/entrar?area=barbeiro" className="inline-flex min-h-11 items-center text-sm text-tinta-2 underline">
-            Sou da barbearia
-          </Link>
-        )}
+        {/* Cada papel cai no lugar certo depois do login (afterLoginPath): não precisa de botão à parte. */}
+        <p className="flex min-h-11 items-center text-center text-sm text-tinta-2">É da barbearia? Entre com seu Google acima.</p>
       </div>
 
       <DevLogin />

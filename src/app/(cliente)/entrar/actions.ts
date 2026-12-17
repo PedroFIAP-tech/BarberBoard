@@ -91,7 +91,8 @@ export async function googleSignInAction(formData: FormData) {
 
   const { data, error } = await (await createSupabaseServer()).auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: callback.toString() },
+    // select_account: depois de Sair, o Google pergunta a conta em vez de entrar direto na mesma.
+    options: { redirectTo: callback.toString(), queryParams: { prompt: "select_account" } },
   });
   if (error || !data.url) {
     if (error) logActionError("entrar", "signInWithOAuth", error);

@@ -316,7 +316,12 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
   nunca na URL). Os dois passam por `server/auth/link-profile.ts`: cria ou liga o `Profile` CLIENT a um
   `Customer` (pelo telefone; no Google, cliente sem WhatsApp), **nunca rebaixa BARBER/OWNER/ADMIN**, e se o
   WhatsApp já é de outra conta cria um cadastro sem WhatsApp (sem mesclar).
-- Depois do login: staff vai para `/b/agenda`, cliente para `/meus-horarios` (ou um `?volta=` seguro).
+- Depois do login: staff vai para `/b/agenda`, cliente para `/meus-horarios` (ou um `?volta=` seguro). Por isso o
+  `/entrar` não tem botão "Sou da barbearia": só o texto "É da barbearia? Entre com seu Google acima.".
+- Google com `queryParams: { prompt: "select_account" }`: depois de Sair, o Google pergunta a conta (no celular ele
+  entrava direto na mesma).
+- **Sair** (`/sair`, GET ou POST): `signOut({ scope: "local" })` (só este aparelho), apaga na resposta os cookies do
+  Supabase (`sb-*`: sessão em pedaços e code verifier), o do DevAuth e o do código por telefone, e vai para `/entrar`.
 - Send SMS Hook (`/api/auth/otp-hook`): assinatura Standard Webhooks (HMAC-SHA256 de
   `id.timestamp.corpo`, tolerância de 5 min; segredo `SUPABASE_SMS_HOOK_SECRET="v1,whsec_..."`) e a
   interface `OtpSender`: `ConsoleOtpSender` só fora de produção e da Vercel (loga só os 2 últimos
