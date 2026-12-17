@@ -47,6 +47,7 @@ export const DELETE_ALL: readonly { table: string; why: string }[] = [
   { table: "expenses", why: "despesas (arquivos do bucket receipts à parte)" },
   { table: "recurring_expenses", why: "despesas fixas [a confirmar]" },
   { table: "goals", why: "metas dos barbeiros" },
+  { table: "unit_goals", why: "metas da Unidade" },
 ];
 
 /** Apaga só uma parte. */

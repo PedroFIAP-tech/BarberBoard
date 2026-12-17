@@ -12,6 +12,9 @@ const goalValue = (label: string) =>
 export const goalSchema = z.object({
   barberId: z.string().regex(/^[a-z0-9]{1,64}$/i, "Escolha o barbeiro."),
   month: z.string().refine(isValidMonthKey, "Mês inválido."),
+  /** Meta geral do mês (faturamento total): a principal, obrigatória. */
+  total: z.string().trim().min(1, "Informe a meta do mês.").pipe(goalValue("Meta do mês")).refine((c) => c > 0, "Informe a meta do mês."),
+  /** Por tipo: opcionais (vazio = sem meta do tipo). */
   service: goalValue("Serviço"),
   extra: goalValue("Extra"),
   product: goalValue("Produto"),
@@ -31,3 +34,13 @@ export const goalSchema = z.object({
 });
 
 export type GoalForm = z.infer<typeof goalSchema>;
+
+/** Meta geral da Unidade: vazio = a soma das metas dos barbeiros. */
+export const unitGoalSchema = z.object({
+  month: z.string().refine(isValidMonthKey, "Mês inválido."),
+  total: z
+    .string()
+    .trim()
+    .transform((v) => (v === "" ? null : v))
+    .pipe(z.union([z.null(), goalValue("Meta da Unidade").refine((c) => c > 0, "Informe a meta da Unidade ou deixe vazio.")])),
+});

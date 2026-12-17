@@ -187,7 +187,9 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
     Serviços = (Recorrência + Avulso) ÷ Clientes; TM Extra e TM Produto idem.
   - Caixa do dia: "Ticket de quem pagou" = entrou ÷ clientes que pagaram (visita de clube fora).
 - Mês a mês: a Média usa só os meses fechados e é a média dos valores mensais (inclusive dos TMs).
-- Metas: meta diária = meta ÷ dias de trabalho; atualizada = falta ÷ dias que restam; esperado até hoje =
+- Metas: a principal é UMA meta de faturamento total por barbeiro e da Unidade (sem a da Unidade, vale a soma
+  das dos barbeiros); metas por tipo (Serviço/Extra/Produto) são opcionais e escondidas por padrão. Meta
+  diária = meta ÷ dias de trabalho; atualizada = falta ÷ dias que restam; esperado até hoje =
   meta × dias trabalhados ÷ dias de trabalho (hoje conta como trabalhado). Dias vêm dos Horários.
 - Lucro = entrou (avulso + extra + produto + recorrência) − taxas − custo dos produtos − despesas. Custo de
   produto nunca é despesa.

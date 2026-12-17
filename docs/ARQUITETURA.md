@@ -186,7 +186,8 @@ Convenções de todas as tabelas:
 | `CommissionRule` | % de comissão de um barbeiro (serviços e produtos, em bps) com vigência: vale do mês `validFrom` até a próxima regra; `deductProductCost` (produto desconta o custo, a confirmar). Sem regra = sem comissão. | único (barbeiro, mês); CHECK dia 1 e 0–10000 bps; o servidor recusa regra para conta OWNER/ADMIN |
 | `Commission` | Comissão congelada: `kind` COMANDA (comanda finalizada) ou CLUB (mensalidade do assinante de que o barbeiro é o responsável), `date` (dia em Brasília), bps e bases (bruto e líquido de serviços e de produtos) e os valores; `status` PENDING → PAID. | único por comanda e por mensalidade; CHECK origem (COMANDA ⇔ appointment, CLUB ⇔ mensalidade), total = serviço + produto, PAID ⇔ pagamento |
 | `CommissionPayout` | "Registrar pagamento": paga as pendentes de um barbeiro no mês e liga a despesa Comissão criada junto (`expenseId`). | valor > 0; a despesa ligada não muda de valor nem sai em Despesas (fica fora do lucro: a comissão já entra pelo mês dela) |
-| `Goal` | Meta do mês por barbeiro (Serviço, Extra, Produto), ajuste manual opcional dos dias de trabalho e os dias de trabalho congelados quando o mês fecha (`workDaysSnapshot` do barbeiro, `unitWorkDaysSnapshot` da Unidade). A meta da Unidade é a soma. | único (barbeiro, mês); CHECK mês no dia 1 |
+| `UnitGoal` | Meta geral da Unidade no mês (faturamento total, com a recorrência). Sem linha = soma das metas gerais dos barbeiros. | único (mês); CHECK dia 1 |
+| `Goal` | Meta do mês por barbeiro: a **geral** (`totalCents`, faturamento total, obrigatória; metas e ritmo diário usam esta) e, opcionais, Serviço, Extra e Produto (0 = sem meta do tipo; somadas não passam da geral), ajuste manual opcional dos dias de trabalho e os dias de trabalho congelados quando o mês fecha (`workDaysSnapshot` do barbeiro, `unitWorkDaysSnapshot` da Unidade). A meta da Unidade é a soma. | único (barbeiro, mês); CHECK mês no dia 1 |
 | `PendingConfirmation` | Comanda "a confirmar" de barbeiro com `importsFromAppBarber = false`: comanda (`externalId`, único), horário, valor, Obs, pagamento sugerido (se veio Fechada), `status` (PENDING, CONFIRMED, CLUB, NO_SHOW, CANCELLED) e `appointmentId` quando vira visita. | **nunca entra em soma**; só PENDING muda na reimportação (horário/valor ou CANCELLED); os demais status nunca voltam |
 | `ImportBatch` | Uma importação do App Barber: contagens (inclusive `toConfirmCount`) e, enquanto PENDING, as linhas normalizadas em `meta`. | ao concluir, as linhas saem do `meta` (ficam contagens, erros e avisos); nunca guarda Cliente/Cadastro/Finalização |
 
@@ -494,8 +495,12 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - Ocupação = atendido dentro de (faixas − folgas/bloqueios), só até hoje; meses passados usam os
   Horários de hoje (não há histórico de horários).
 - Metas (`server/goals`): Goal com upsert por barbeiro + mês; dias de trabalho pelos Horários menos as
-  folgas que cobrem o dia; Unidade = soma; o Serviço da Unidade inclui a Recorrência. Editar e copiar do
-  mês anterior: só o dono.
+  folgas que cobrem o dia. A meta principal é a **geral** (faturamento total) de cada barbeiro e da Unidade
+  (`UnitGoal`; sem ela, a soma das gerais dos barbeiros); percentual, esperado até hoje e "por dia" usam a geral
+  (`goalProgress` com `targetTotalCents`). Metas por tipo são opcionais: em Definir metas ficam em "Dividir por
+  tipo" (fechado por padrão) e a tela Metas só mostra as tabelas por tipo quando há alguma; sem elas, mostra o feito
+  por tipo. O Serviço da Unidade inclui a Recorrência. Sem meta no mês: estado vazio com "Definir metas". Editar e
+  copiar do mês anterior: só o dono.
 - Mês fechado: `goals.freezeClosedGoalMonths` congela os dias de trabalho na meta (barbeiro e Unidade) na
   primeira leitura depois do fim do mês e, antes disso, sempre que Horários ou folgas mudam
   (`server/schedule`). Daí em diante o mês nunca recalcula pelos Horários atuais.

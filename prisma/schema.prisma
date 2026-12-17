@@ -768,16 +768,20 @@ model SubscriptionPayment {
 
 // ─── Metas e despesas ───────────────────────────────────────────────────────
 
-/// Meta do mês de um barbeiro. A meta da Unidade é a soma das metas dos barbeiros.
+/// Meta do mês de um barbeiro: a principal é o faturamento TOTAL (totalCents); as metas por tipo
+/// (Serviço, Extra, Produto) são opcionais (0 = sem meta do tipo). A meta da Unidade é a UnitGoal do mês
+/// ou, sem ela, a soma das metas dos barbeiros.
 /// Dias de trabalho vêm dos Horários e das folgas; workDaysOverride é o ajuste manual opcional.
 model Goal {
   id                   String   @id @default(cuid())
   barberId             String   @map("barber_id")
   /// Primeiro dia do mês (CHECK na migration).
   month                DateTime @db.Date
-  serviceCents         Int      @map("service_cents")
-  extraCents           Int      @map("extra_cents")
-  productCents         Int      @map("product_cents")
+  /// Meta geral do mês (faturamento total). As metas e o ritmo diário usam esta.
+  totalCents           Int      @map("total_cents")
+  serviceCents         Int      @default(0) @map("service_cents")
+  extraCents           Int      @default(0) @map("extra_cents")
+  productCents         Int      @default(0) @map("product_cents")
   workDaysOverride     Int?     @map("work_days_override")
   /// Dias de trabalho do barbeiro no mês, congelados quando o mês fecha (null = mês aberto ou ainda
   /// não congelado). Mês fechado nunca recalcula pelos Horários atuais.
@@ -791,6 +795,19 @@ model Goal {
 
   @@unique([barberId, month])
   @@map("goals")
+}
+
+/// Meta geral da Unidade no mês (faturamento total, com a recorrência do clube). Sem linha = a soma das
+/// metas dos barbeiros.
+model UnitGoal {
+  id         String   @id @default(cuid())
+  /// Primeiro dia do mês (CHECK na migration).
+  month      DateTime @unique @db.Date
+  totalCents Int      @map("total_cents")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("unit_goals")
 }
 
 enum ExpenseCategoryKind {

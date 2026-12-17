@@ -4,6 +4,8 @@
 // - Hoje conta como dia trabalhado (elapsed); restam os dias de trabalho depois de hoje.
 // - Esperado até hoje = meta × dias trabalhados ÷ dias de trabalho (sem arredondar a diária antes).
 // - Falta por dia = o que falta ÷ dias restantes (null sem dias restantes; 0 se a meta já foi batida).
+// - A meta principal é a GERAL (faturamento total, `targetTotalCents`); as metas por tipo são opcionais
+//   (0 = sem meta do tipo). Sem a geral, vale a soma dos tipos (metas antigas).
 
 import { isValidDayKey, isValidMonthKey, shiftMonthKey, weekdayOfDayKey } from "@/lib/dates";
 
@@ -115,6 +117,8 @@ export function goalProgress(input: {
   remainingWorkDays: number;
   /** Ajuste manual dos dias de trabalho do mês (substitui o total calculado). */
   workDaysOverride?: number | null;
+  /** Meta geral do mês (faturamento total). Sem ela, a soma das metas por tipo. */
+  targetTotalCents?: number | null;
 }): GoalProgress {
   assertGoalAmounts(input.target, "target");
   assertGoalAmounts(input.done, "done");
@@ -134,7 +138,8 @@ export function goalProgress(input: {
   // Com ajuste menor que os dias já trabalhados, o esperado para em 100%.
   const elapsed = Math.min(input.elapsedWorkDays, total);
 
-  const targetCents = sumOf(input.target);
+  if (input.targetTotalCents != null) assertNonNegativeInt(input.targetTotalCents, "targetTotalCents");
+  const targetCents = input.targetTotalCents ?? sumOf(input.target);
   const doneCents = sumOf(input.done);
   const expectedToDateCents = total === 0 ? 0 : Math.round((targetCents * elapsed) / total);
   const remainingCents = Math.max(0, targetCents - doneCents);
@@ -157,6 +162,19 @@ export function goalProgress(input: {
       product: typeProgress(input.target.productCents, input.done.productCents, remainingDays),
     },
   };
+}
+
+/** As metas por tipo têm algum valor (senão ficam escondidas). */
+export const hasTypeGoals = (a: GoalAmounts): boolean => sumOf(a) > 0;
+
+/** Meta da Unidade: a própria (UnitGoal) ou, sem ela, a soma das metas gerais dos barbeiros. */
+export function unitTargetTotal(unitTotalCents: number | null, barberTotals: number[]): number {
+  if (unitTotalCents !== null) {
+    assertNonNegativeInt(unitTotalCents, "unitTotalCents");
+    return unitTotalCents;
+  }
+  barberTotals.forEach((t, i) => assertNonNegativeInt(t, `barberTotals[${i}]`));
+  return barberTotals.reduce((sum, t) => sum + t, 0);
 }
 
 /** Meta da Unidade = soma das metas dos barbeiros. */

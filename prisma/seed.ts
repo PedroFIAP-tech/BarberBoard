@@ -295,6 +295,7 @@ async function main() {
       await tx.subscription.deleteMany();
       await tx.plan.deleteMany();
       await tx.goal.deleteMany();
+      await tx.unitGoal.deleteMany();
       await tx.profile.deleteMany();
       await tx.customer.deleteMany();
       await tx.serviceComponent.deleteMany();
@@ -672,8 +673,9 @@ async function main() {
       const monthStart = toDbDate(`${todayKey.slice(0, 7)}-01`);
       await tx.goal.createMany({
         data: [
-          { barberId: luiz.id, month: monthStart, serviceCents: 500_000, extraCents: 50_000, productCents: 30_000 },
-          { barberId: paulo.id, month: monthStart, serviceCents: 300_000, extraCents: 30_000, productCents: 20_000 },
+          // Meta geral (faturamento total); a do Luiz também dividida por tipo (opcional).
+          { barberId: luiz.id, month: monthStart, totalCents: 580_000, serviceCents: 500_000, extraCents: 50_000, productCents: 30_000 },
+          { barberId: paulo.id, month: monthStart, totalCents: 350_000 },
         ],
       });
 
