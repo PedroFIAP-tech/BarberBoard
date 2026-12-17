@@ -32,6 +32,8 @@ export class ResetPilotoError extends Error {
  */
 export const DELETE_ALL: readonly { table: string; why: string }[] = [
   { table: "notifications", why: "avisos do sininho" },
+  { table: "commissions", why: "comissões (pendentes e pagas)" },
+  { table: "commission_payouts", why: "pagamentos de comissão" },
   { table: "appointment_payments", why: "pagamentos das comandas" },
   { table: "appointment_items", why: "itens das comandas" },
   { table: "pending_confirmations", why: "comandas a confirmar (App Barber)" },
@@ -65,6 +67,7 @@ export const KEEP: readonly { table: string; why: string }[] = [
   { table: "working_hours", why: "horários" },
   { table: "plans", why: "plano do clube" },
   { table: "shop_settings", why: "dados da barbearia" },
+  { table: "commission_rules", why: "% de comissão por barbeiro (vigência)" },
   { table: "profiles", why: "contas (desvinculadas dos clientes)" },
   { table: "_prisma_migrations", why: "controle das migrations" },
 ];

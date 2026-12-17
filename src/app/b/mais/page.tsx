@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Clock, CreditCard, Crown, FileUp, ListChecks, LogOut, Scale, Tags, Target, Wallet } from "lucide-react";
+import { Clock, CreditCard, Crown, FileUp, HandCoins, ListChecks, LogOut, Scale, Tags, Target, Wallet } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { MenuSection, type MenuEntry } from "@/components/ui-barber/menu-list";
@@ -10,6 +10,7 @@ import { getDb } from "@/lib/db";
 import { hasOwnerAccess } from "@/domain/roles";
 import { requireStaff } from "@/server/auth/session";
 import { pendingBadgeCount } from "@/server/classify";
+import { hasCommission } from "@/server/commissions";
 
 export const metadata: Metadata = { title: "Mais · Barbearia PH" };
 
@@ -17,6 +18,7 @@ type Entry = MenuEntry & { ownerOnly?: boolean };
 
 const MONEY: Entry[] = [
   { href: "/b/despesas", title: "Despesas", hint: "Aluguel, luz, produtos e o que mais sair", icon: Wallet, ownerOnly: true },
+  { href: "/b/comissoes", title: "Comissões", hint: "Por barbeiro e mês, % e pagamento", icon: HandCoins, ownerOnly: true },
   { href: "/b/catalogo", title: "Catálogo e preços", hint: "Serviços, produtos, custo e margem", icon: Tags, ownerOnly: true },
   { href: "/b/metas/editar", title: "Metas", hint: "Meta do mês e dias de trabalho", icon: Target, ownerOnly: true },
   { href: "/b/taxas", title: "Taxas da maquininha", hint: "Débito, crédito e Pix", icon: CreditCard, ownerOnly: true },
@@ -47,7 +49,12 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
   await connection();
   const owner = hasOwnerAccess(session.role);
   const visible = (entries: Entry[]): MenuEntry[] => entries.filter((e) => owner || !e.ownerOnly);
-  const pending = await pendingBadgeCount(getDb());
+  const [pending, earns] = await Promise.all([pendingBadgeCount(getDb()), owner ? false : hasCommission(getDb(), session.barberId, session.role)]);
+  // "Minha comissão" só para barbeiro com regra (o dono nunca tem comissão).
+  const money: MenuEntry[] = [
+    ...(earns ? [{ href: "/b/comissoes", title: "Minha comissão", hint: "Do mês: serviços, produtos e clube", icon: HandCoins }] : []),
+    ...visible(MONEY),
+  ];
   const history = visible(HISTORY).map((e) =>
     e.href === "/b/classificar" && pending ? { ...e, badge: <StatusBadge tone="alerta">{pending}</StatusBadge> } : e,
   );
@@ -59,7 +66,7 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
       </ScreenTop>
       {sp["sem-permissao"] !== undefined && <Notice tone="aviso">Essa tela é só do dono da barbearia.</Notice>}
       <SectionColumns className="space-y-6">
-        <MenuSection title="Dinheiro" entries={visible(MONEY)} />
+        {money.length > 0 && <MenuSection title="Dinheiro" entries={money} />}
         <MenuSection title="Barbearia" entries={visible(SHOP)} />
         <MenuSection title="Histórico do App Barber" entries={history} />
         <section aria-labelledby="menu-conta" className="space-y-1.5">

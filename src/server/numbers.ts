@@ -14,6 +14,7 @@ import type { PaymentMethodValue } from "@/domain/payments";
 import { itemServiceCategory } from "@/domain/reports";
 import { dayBoundsBR, shiftMonthKey, toDayKeyBR, toDbDate, dayKeyFromDbDate, weekdayOfDayKey } from "@/lib/dates";
 import { itemsLabel } from "./closing";
+import { commissionsByDay } from "./commissions";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -77,7 +78,7 @@ export async function loadPeriodDataset(db: Db, input: { start: string; end: str
   const to = dayBoundsBR(input.end).end;
   const occupancyEnd = input.end < input.today ? input.end : input.today;
 
-  const [rows, payments, expenses, allBarbers, hours, blocks, sortedActive] = await Promise.all([
+  const [rows, payments, expenses, allBarbers, hours, blocks, sortedActive, commissions] = await Promise.all([
     db.appointment.findMany({
       where: { status: "CLOSED", performedAt: { gte: from, lte: to } },
       orderBy: { performedAt: "asc" },
@@ -109,7 +110,11 @@ export async function loadPeriodDataset(db: Db, input: { start: string; end: str
       },
     }),
     db.subscriptionPayment.findMany({ where: { paidAt: { gte: from, lte: to } }, select: { paidAt: true, amountCents: true, feeCents: true } }),
-    db.expense.findMany({ where: { date: { gte: toDbDate(input.start), lte: toDbDate(input.end) } }, select: { date: true, amountCents: true } }),
+    // O pagamento de comissão é uma despesa, mas a comissão já entra pelo mês dela: fica fora daqui.
+    db.expense.findMany({
+      where: { date: { gte: toDbDate(input.start), lte: toDbDate(input.end) }, commissionPayout: { is: null } },
+      select: { date: true, amountCents: true },
+    }),
     db.barber.findMany({ orderBy: [{ createdAt: "asc" }, { name: "asc" }], select: { id: true, name: true, active: true } }),
     db.workingHours.findMany({ where: { barber: { active: true } }, select: { barberId: true, weekday: true, startMin: true, endMin: true } }),
     occupancyEnd < input.start
@@ -119,6 +124,7 @@ export async function loadPeriodDataset(db: Db, input: { start: string; end: str
           select: { barberId: true, startsAt: true, endsAt: true },
         }),
     listActiveBarbers(db),
+    commissionsByDay(db, input),
   ]);
 
   const comandas: IndicatorComanda[] = [];
@@ -203,6 +209,7 @@ export async function loadPeriodDataset(db: Db, input: { start: string; end: str
     details,
     recurrence: payments.map((p) => ({ dayKey: toDayKeyBR(p.paidAt), amountCents: p.amountCents, feeCents: p.feeCents })),
     expenses: expenses.map((e) => ({ dayKey: dayKeyFromDbDate(e.date), amountCents: e.amountCents })),
+    commissions: commissions.map((c) => ({ dayKey: c.dayKey, amountCents: c.amountCents })),
     occupancy,
     barbers: sortedActive,
     barberNames: Object.fromEntries(allBarbers.map((b) => [b.id, b.name])),

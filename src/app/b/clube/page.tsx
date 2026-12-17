@@ -3,7 +3,7 @@ import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { cancelSubscriptionAction, registerPaymentAction, savePlanAction, togglePlanAction } from "@/app/b/clube/actions";
+import { cancelSubscriptionAction, registerPaymentAction, savePlanAction, setResponsibleAction, togglePlanAction } from "@/app/b/clube/actions";
 import { DateField } from "@/components/calendar/date-picker";
 import { PaymentSubmitButtons } from "@/components/clube/payment-submit";
 import { chipClass, Field, FlashNotice } from "@/components/mais/form-parts";
@@ -22,6 +22,7 @@ import { formatCentsForInput } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import { requireOwner } from "@/server/auth/session";
 import { clubStats, listPlans, listSubscribers, type PlanRow, type SubscriberRow } from "@/server/club-admin";
+import { listActiveBarbers, type BarberOption } from "@/server/numbers";
 
 export const metadata: Metadata = { title: "Clube e assinantes · Barbearia PH" };
 
@@ -64,7 +65,7 @@ async function Club({ searchParams }: { searchParams: PageProps<"/b/clube">["sea
   await connection();
   const today = toDayKeyBR(new Date());
   const db = getDb();
-  const [stats, subscribers, plans] = await Promise.all([clubStats(db, today), listSubscribers(db, today), listPlans(db)]);
+  const [stats, subscribers, plans, barbers] = await Promise.all([clubStats(db, today), listSubscribers(db, today), listPlans(db), listActiveBarbers(db)]);
   const filter: FilterKey = FILTERS.some((f) => f.key === sp.filtro) ? (sp.filtro as FilterKey) : "todos";
   const shown = filter === "todos" ? subscribers : subscribers.filter((s) => s.situation === FILTER_KIND[filter]);
   const overdue = subscribers.filter((s) => s.situation === "OVERDUE").length;
@@ -107,7 +108,7 @@ async function Club({ searchParams }: { searchParams: PageProps<"/b/clube">["sea
           </nav>
           <ul className="border-t border-linha">
             {shown.map((s, i) => (
-              <SubscriberItem key={s.id} subscriber={s} today={today} open={s.situation === "OVERDUE" && i === 0} />
+              <SubscriberItem key={s.id} subscriber={s} today={today} open={s.situation === "OVERDUE" && i === 0} barbers={barbers} />
             ))}
             {shown.length === 0 && <li className="border-b border-linha py-3 text-tinta-2">{subscribers.length === 0 ? "Ninguém assina ainda." : "Ninguém nesta situação."}</li>}
           </ul>
@@ -137,7 +138,7 @@ function formatMoney(cents: number) {
   return Number.isInteger(reais) ? `R$ ${reais}` : `R$ ${formatCentsForInput(cents)}`;
 }
 
-function SubscriberItem({ subscriber: s, today, open }: { subscriber: SubscriberRow; today: string; open: boolean }) {
+function SubscriberItem({ subscriber: s, today, open, barbers }: { subscriber: SubscriberRow; today: string; open: boolean; barbers: BarberOption[] }) {
   const tone = s.situation === "OVERDUE" ? "alerta" : s.situation === "OK" ? "ok" : "neutro";
   return (
     <li className="border-b border-linha">
@@ -164,6 +165,24 @@ function SubscriberItem({ subscriber: s, today, open }: { subscriber: Subscriber
             <p className="text-sm text-tinta-2">
               {s.planName}. Ciclo atual até {s.dueKey.slice(8)}/{s.dueKey.slice(5, 7)}.
             </p>
+          </form>
+          <form action={setResponsibleAction.bind(null, s.id)} className="flex flex-wrap items-end gap-2">
+            <label className="min-w-0 flex-1 space-y-1">
+              <span className="block text-sm text-tinta-2">Barbeiro responsável (comissão da mensalidade)</span>
+              <select name="responsibleBarberId" required defaultValue={s.responsibleBarberId ?? ""} className={fieldClass}>
+                <option value="" disabled>
+                  Sem responsável
+                </option>
+                {barbers.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="submit" className={pillClass("contorno", "font-normal")}>
+              Salvar
+            </button>
           </form>
           <div className="flex flex-wrap gap-2">
             {s.whatsapp && (

@@ -10,7 +10,7 @@ import { logActionError } from "@/lib/log";
 import { methodSchema, newSubscriberSchema, paidDaySchema, planSchema, requestIdSchema } from "@/schemas/club";
 import { formText, isId } from "@/server/action-helpers";
 import { requireOwner } from "@/server/auth/session";
-import { cancelSubscription, ClubError, createSubscriber, registerPayment, savePlan, setPlanActive } from "@/server/club-admin";
+import { cancelSubscription, ClubError, createSubscriber, registerPayment, savePlan, setPlanActive, setResponsibleBarber } from "@/server/club-admin";
 import { CustomerError } from "@/server/customers";
 
 function back(params: Record<string, string>, path = "/b/clube"): never {
@@ -42,6 +42,23 @@ export async function registerPaymentAction(subscriptionId: string, formData: Fo
   back(params);
 }
 
+/** Troca o barbeiro responsável pelo assinante (comissão das próximas mensalidades). */
+export async function setResponsibleAction(subscriptionId: string, formData: FormData) {
+  await requireOwner();
+  const barberId = formText(formData, "responsibleBarberId");
+  let params: Record<string, string> = { ok: "Responsável atualizado. Vale para as próximas mensalidades." };
+  if (!isId(subscriptionId) || !isId(barberId)) params = { erro: "Escolha o barbeiro responsável." };
+  else {
+    try {
+      await setResponsibleBarber(getDb(), subscriptionId, barberId);
+    } catch (e) {
+      params = { erro: failure(e, "responsável do assinante") };
+    }
+  }
+  revalidatePath("/b/clube");
+  back(params);
+}
+
 export async function cancelSubscriptionAction(subscriptionId: string) {
   await requireOwner();
   let params: Record<string, string> = { ok: "Assinatura cancelada. As mensalidades pagas continuam nos números." };
@@ -64,17 +81,19 @@ export async function createSubscriberAction(formData: FormData) {
     name: formText(formData, "name"),
     whatsapp: formText(formData, "whatsapp"),
     planId: formText(formData, "planId"),
+    responsibleBarberId: formText(formData, "responsibleBarberId"),
     method: formText(formData, "method"),
     paidDay: formText(formData, "paidDay"),
     requestId: formText(formData, "requestId"),
   });
   if (!parsed.success) back({ q, erro: parsed.error.issues[0]?.message ?? "Confira os campos." }, "/b/clube/novo");
-  const { customerId, name, whatsapp, planId, method, paidDay, requestId } = parsed.data;
+  const { customerId, name, whatsapp, planId, responsibleBarberId, method, paidDay, requestId } = parsed.data;
   let error: string | null = null;
   try {
     await createSubscriber(getDb(), {
       customer: customerId === "novo" ? { name, whatsapp: whatsapp || null } : { id: customerId },
       planId,
+      responsibleBarberId,
       method,
       paidDayKey: paidDay,
       requestId,

@@ -48,8 +48,12 @@ As planilhas de referência ficam em docs/referencia/ e não são versionadas:
 - 2 barbeiros: Paulo e Luiz. O Luiz atende a maior parte das visitas (~75%).
 - Dias: fecha na segunda. Domingo: ainda a confirmar (a exportação de 30 dias não tem nenhuma
   comanda no domingo).
-- Comissão: ainda não definida (0% em todos os serviços no App Barber). A categoria de despesa
-  "Comissão" existe para lançamento manual.
+- Comissão: só barbeiro com regra cadastrada (hoje, o Luiz: 60% sobre serviços, 10% sobre produtos). O Paulo
+  é DONO e nunca tem comissão (OWNER e ADMIN nunca recebem). Regra com vigência (a partir do mês X), editada
+  pelo dono em Mais → Comissões. Base líquida: cobrado (com desconto rateado) − taxa rateada; produto também
+  − custo (opção, padrão sim, [a confirmar]). Congelada na comanda finalizada, PENDENTE → PAGA no "Registrar
+  pagamento" (que cria a despesa Comissão sem contar duas vezes no lucro). Clube: por assinante; o barbeiro
+  responsável recebe a % de serviços sobre a mensalidade líquida; visita de assinante não gera comissão.
 
 ### Visitas, catálogo e grupos
 - Visita = um cliente atendido. Cada serviço ou produto da visita é um item. Visita só com produto
@@ -199,7 +203,6 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
 
 ## Fora do escopo por enquanto
 - Controle de estoque
-- Comissão automática
 - Pagamento online no app, disparo automático de WhatsApp, modo claro
 
 ## Roadmap

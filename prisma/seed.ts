@@ -33,7 +33,8 @@ import {
   ticketByGroup,
   type ReportItem,
 } from "../src/domain/reports";
-import { TZ, inBR, toDayKeyBR, toDbDate } from "../src/lib/dates";
+import { TZ, inBR, shiftMonthKey, toDayKeyBR, toDbDate } from "../src/lib/dates";
+import { clubCommission, comandaCommission } from "../src/domain/commission";
 import { formatBRL } from "../src/lib/money";
 import { DEV_USERS } from "../src/server/auth/dev-users";
 import { seedClienteExtra } from "./seed-extra/cliente";
@@ -280,6 +281,9 @@ async function main() {
   await prisma.$transaction(
     async (tx) => {
       // 1. Limpa tudo, respeitando as foreign keys.
+      await tx.commission.deleteMany();
+      await tx.commissionPayout.deleteMany();
+      await tx.commissionRule.deleteMany();
       await tx.pendingConfirmation.deleteMany();
       await tx.appointmentPayment.deleteMany();
       await tx.appointmentItem.deleteMany();
@@ -595,7 +599,8 @@ async function main() {
         const due = addDays(noonBR(todayKey), offset);
         const cycleStart = subDays(due, 30);
         const sub = await tx.subscription.create({
-          data: { customerId: customers[i].id, planId: plan.id, cycleStart: toDbDate(cycleStart), dueDate: toDbDate(due) },
+          // Responsável pelo assinante: metade Luiz (com comissão), metade Paulo (dono, sem comissão).
+          data: { customerId: customers[i].id, planId: plan.id, responsibleBarberId: i % 2 === 0 ? luiz.id : paulo.id, cycleStart: toDbDate(cycleStart), dueDate: toDbDate(due) },
         });
         const method = i % 2 === 0 ? PaymentMethod.PIX : PaymentMethod.CASH;
         const { feeCents, netCents } = calcFee(PLAN.priceCents, PAYMENT_FEES[method]);
@@ -671,6 +676,45 @@ async function main() {
           { barberId: paulo.id, month: monthStart, serviceCents: 300_000, extraCents: 30_000, productCents: 20_000 },
         ],
       });
+
+      // Comissão do Luiz (60% serviços, 10% produtos, desconta o custo) desde o mês passado; o Paulo é
+      // dono e não tem. Comissões das visitas e das mensalidades dele, calculadas com o domain: as do mês
+      // passado pagas (com a despesa Comissão), as deste mês pendentes.
+      const previousMonthKey = shiftMonthKey(todayKey.slice(0, 7), -1);
+      const rule = { validFromMonth: previousMonthKey, serviceBps: 6000, productBps: 1000, deductProductCost: true };
+      await tx.commissionRule.create({ data: { barberId: luiz.id, validFrom: toDbDate(`${previousMonthKey}-01`), serviceBps: 6000, productBps: 1000 } });
+      const itemsByVisit = new Map<string, ItemRow[]>();
+      for (const item of itemRows) itemsByVisit.set(item.appointmentId, [...(itemsByVisit.get(item.appointmentId) ?? []), item]);
+      const commissionRows: Prisma.CommissionCreateManyInput[] = [];
+      for (const a of appointmentRows) {
+        const dayKey = toDayKeyBR(a.performedAt);
+        if (a.barberId !== luiz.id || dayKey.slice(0, 7) < previousMonthKey) continue;
+        const lines = (itemsByVisit.get(a.id) ?? []).map((i) => ({
+          group: i.productId ? ("PRODUCT" as const) : ("SERVICE" as const),
+          totalCents: i.totalCents,
+          quantity: i.quantity,
+          unitCostCents: i.unitCostCents,
+        }));
+        const amounts = lines.length > 0 ? comandaCommission({ lines, feeCents: a.feeCents, rule }) : null;
+        if (amounts) commissionRows.push({ barberId: luiz.id, kind: "COMANDA", appointmentId: a.id, date: toDbDate(dayKey), ...amounts });
+      }
+      for (const p of await tx.subscriptionPayment.findMany({ where: { subscription: { responsibleBarberId: luiz.id } }, select: { id: true, paidAt: true, amountCents: true, feeCents: true } })) {
+        const dayKey = toDayKeyBR(p.paidAt);
+        const amounts = dayKey.slice(0, 7) >= previousMonthKey ? clubCommission({ amountCents: p.amountCents, feeCents: p.feeCents, rule }) : null;
+        if (amounts) commissionRows.push({ barberId: luiz.id, kind: "CLUB", subscriptionPaymentId: p.id, date: toDbDate(dayKey), ...amounts });
+      }
+      const paidRows = commissionRows.filter((c) => (c.date as Date).toISOString().slice(0, 7) === previousMonthKey);
+      const paidCents = paidRows.reduce((sum, c) => sum + c.amountCents, 0);
+      if (paidCents > 0) {
+        const commissionCategory = categories.find((c) => c.name === "Comissão")!;
+        const paidAt = atBR(noonBR(`${todayKey.slice(0, 7)}-01`), 18, 0);
+        const expense = await tx.expense.create({
+          data: { date: toDbDate(toDayKeyBR(paidAt)), categoryId: commissionCategory.id, amountCents: paidCents, barberId: luiz.id, paymentMethod: PaymentMethod.PIX, description: "Comissão do mês passado" },
+        });
+        const payout = await tx.commissionPayout.create({ data: { barberId: luiz.id, month: toDbDate(`${previousMonthKey}-01`), amountCents: paidCents, paidAt, expenseId: expense.id } });
+        for (const c of paidRows) Object.assign(c, { status: "PAID", payoutId: payout.id, paidAt });
+      }
+      await tx.commission.createMany({ data: commissionRows });
 
       // 5. Fechamentos de caixa dos últimos 5 dias com movimento em dinheiro (não inclui hoje).
       const closedDays = [...cashByDay.keys()]

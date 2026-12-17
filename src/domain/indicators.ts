@@ -8,7 +8,9 @@
 // Clientes = comandas finalizadas no período, INCLUSIVE as de clube (total 0).
 // TM Geral = Total ÷ Clientes · TM Serviços = (Recorrência + Avulso) ÷ Clientes ·
 // TM Extra = Extra ÷ Clientes · TM Produto = Produto ÷ Clientes (ao centavo; 0 sem clientes).
-// Lucro = Total − taxas (comandas + mensalidades) − custo dos produtos vendidos − despesas.
+// Lucro = Total − taxas (comandas + mensalidades) − custo dos produtos vendidos − comissões do período
+// (pendentes + pagas) − despesas. O pagamento da comissão (despesa Comissão ligada a ele) não entra nas
+// despesas: a comissão já entra pelo mês dela.
 
 import { isValidDayKey, weekdayOfDayKey } from "@/lib/dates";
 
@@ -49,6 +51,8 @@ export type IndicatorsInput = {
   recurrence: RecurrencePayment[];
   /** Despesas da Unidade no período. Ignoradas no recorte por barbeiro. */
   expensesCents: number;
+  /** Comissões do período (pendentes + pagas), da Unidade. Ignoradas no recorte por barbeiro. */
+  commissionsCents?: number;
   /** Minutos abertos na agenda no período (já no recorte certo: Unidade ou barbeiro). */
   openMinutes: number;
   /** Minutos atendidos no período (já no recorte certo). */
@@ -100,7 +104,9 @@ export type PeriodIndicators = {
   productCostCents: number;
   /** Despesas da Unidade. null no recorte por barbeiro (despesa é só da Unidade). */
   expensesCents: number | null;
-  /** Lucro = Total − taxas − custo dos produtos − despesas. null no recorte por barbeiro. */
+  /** Comissões do período (pendentes + pagas). null no recorte por barbeiro. */
+  commissionsCents: number | null;
+  /** Lucro = Total − taxas − custo dos produtos − comissões − despesas. null no recorte por barbeiro. */
   profitCents: number | null;
   /** "De onde veio": Avulso, Recorrência, Extra, Produto e, quando > 0, A classificar. */
   sources: SourceShare[];
@@ -218,6 +224,7 @@ export function computeIndicators(input: IndicatorsInput): PeriodIndicators {
     throw new Error("barberId deve ser null (Unidade) ou o id de um barbeiro");
   }
   assertNonNegativeInt(input.expensesCents, "expensesCents");
+  assertNonNegativeInt(input.commissionsCents ?? 0, "commissionsCents");
   assertNonNegativeInt(input.openMinutes, "openMinutes");
   assertNonNegativeInt(input.attendedMinutes, "attendedMinutes");
   for (const c of input.comandas) validateComanda(c);
@@ -295,6 +302,7 @@ export function computeIndicators(input: IndicatorsInput): PeriodIndicators {
 
   const open = input.openMinutes;
   const expensesCents = isUnit ? input.expensesCents : null;
+  const commissionsCents = isUnit ? (input.commissionsCents ?? 0) : null;
 
   return {
     recurrenceCents,
@@ -313,7 +321,8 @@ export function computeIndicators(input: IndicatorsInput): PeriodIndicators {
     feesCents,
     productCostCents,
     expensesCents,
-    profitCents: expensesCents === null ? null : totalCents - feesCents - productCostCents - expensesCents,
+    commissionsCents,
+    profitCents: expensesCents === null ? null : totalCents - feesCents - productCostCents - (commissionsCents ?? 0) - expensesCents,
     sources: sourceList.map((s, i) => ({ ...s, percent: percents[i] })),
     extrasByType: [...extras.values()].sort((a, b) => b.count - a.count || byNamePtBR(a.name, b.name)),
     topMenuItems: [...menu.entries()]

@@ -89,6 +89,11 @@ model Barber {
   bookings             Booking[]
   goals                Goal[]
   recurringExpenses    RecurringExpense[]
+  commissionRules      CommissionRule[]
+  commissions          Commission[]
+  commissionPayouts    CommissionPayout[]
+  /// Assinaturas do clube de que este barbeiro é o responsável (recebe a comissão da mensalidade).
+  responsibleFor       Subscription[]
 
   @@map("barbers")
 }
@@ -217,6 +222,7 @@ model Appointment {
   items        AppointmentItem[]
   payments     AppointmentPayment[]
   confirmation PendingConfirmation?
+  commission   Commission?
 
   @@unique([source, externalId])
   @@index([performedAt])
@@ -337,9 +343,12 @@ model Expense {
   createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt          DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  category  ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  barber    Barber?           @relation(fields: [barberId], references: [id], onDelete: SetNull)
-  recurring RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  category         ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  barber           Barber?           @relation(fields: [barberId], references: [id], onDelete: SetNull)
+  recurring        RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  /// Despesa criada pelo "Registrar pagamento" das Comissões: fica fora das despesas do lucro (a comissão
+  /// já entra pelo mês dela), para não contar duas vezes.
+  commissionPayout CommissionPayout?
 
   /// Uma recorrência gera no máximo uma despesa por data.
   @@unique([recurringExpenseId, date])
@@ -707,20 +716,24 @@ enum SubscriptionStatus {
 /// Cortes usados no ciclo = comandas de clube desta assinatura entre cycleStart e dueDate
 /// (contados, nunca digitados). No máximo uma assinatura ACTIVE por cliente (índice parcial).
 model Subscription {
-  id          String             @id @default(cuid())
-  customerId  String             @map("customer_id")
-  planId      String             @map("plan_id")
-  status      SubscriptionStatus @default(ACTIVE)
-  cycleStart  DateTime           @map("cycle_start") @db.Date
-  dueDate     DateTime           @map("due_date") @db.Date
-  cancelledAt DateTime?          @map("cancelled_at") @db.Timestamptz
-  createdAt   DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+  id                  String             @id @default(cuid())
+  customerId          String             @map("customer_id")
+  planId              String             @map("plan_id")
+  status              SubscriptionStatus @default(ACTIVE)
+  cycleStart          DateTime           @map("cycle_start") @db.Date
+  dueDate             DateTime           @map("due_date") @db.Date
+  cancelledAt         DateTime?          @map("cancelled_at") @db.Timestamptz
+  /// Barbeiro responsável pelo assinante: recebe a % de serviços dele sobre a mensalidade paga (se tiver
+  /// regra de comissão). Obrigatório nas assinaturas novas (servidor); vazio nas antigas.
+  responsibleBarberId String?            @map("responsible_barber_id")
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt           DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
-  customer     Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  plan         Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
-  payments     SubscriptionPayment[]
-  appointments Appointment[]
+  customer          Customer              @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  plan              Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  responsibleBarber Barber?               @relation(fields: [responsibleBarberId], references: [id], onDelete: Restrict)
+  payments          SubscriptionPayment[]
+  appointments      Appointment[]
 
   @@index([customerId])
   @@index([status, dueDate])
@@ -746,6 +759,7 @@ model SubscriptionPayment {
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  commission   Commission?
 
   @@index([paidAt])
   @@index([subscriptionId])
@@ -757,21 +771,21 @@ model SubscriptionPayment {
 /// Meta do mês de um barbeiro. A meta da Unidade é a soma das metas dos barbeiros.
 /// Dias de trabalho vêm dos Horários e das folgas; workDaysOverride é o ajuste manual opcional.
 model Goal {
-  id               String   @id @default(cuid())
-  barberId         String   @map("barber_id")
+  id                   String   @id @default(cuid())
+  barberId             String   @map("barber_id")
   /// Primeiro dia do mês (CHECK na migration).
-  month            DateTime @db.Date
-  serviceCents     Int      @map("service_cents")
-  extraCents       Int      @map("extra_cents")
-  productCents     Int      @map("product_cents")
-  workDaysOverride Int?     @map("work_days_override")
+  month                DateTime @db.Date
+  serviceCents         Int      @map("service_cents")
+  extraCents           Int      @map("extra_cents")
+  productCents         Int      @map("product_cents")
+  workDaysOverride     Int?     @map("work_days_override")
   /// Dias de trabalho do barbeiro no mês, congelados quando o mês fecha (null = mês aberto ou ainda
   /// não congelado). Mês fechado nunca recalcula pelos Horários atuais.
-  workDaysSnapshot     Int? @map("work_days_snapshot")
+  workDaysSnapshot     Int?     @map("work_days_snapshot")
   /// Dias de trabalho da Unidade no mês, congelados junto (mesmo valor em todas as metas do mês).
-  unitWorkDaysSnapshot Int? @map("unit_work_days_snapshot")
-  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  unitWorkDaysSnapshot Int?     @map("unit_work_days_snapshot")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
 
@@ -805,4 +819,101 @@ model RecurringExpense {
   expenses Expense[]
 
   @@map("recurring_expenses")
+}
+
+// ─── Comissão ────────────────────────────────────────────────────────────────
+
+/// Regra de comissão de um barbeiro, com vigência: vale do mês validFrom (dia 1) até a próxima regra
+/// dele. Sem regra = sem comissão (Paulo, que é dono). Serviço = tudo menos produto (principais, extras
+/// e combos); produto tem uma % só. A base é o valor LÍQUIDO (cobrado − taxa rateada; no produto,
+/// também o custo quando deductProductCost).
+model CommissionRule {
+  id                String   @id @default(cuid())
+  barberId          String   @map("barber_id")
+  /// Primeiro dia do mês em que a regra passa a valer (CHECK na migration).
+  validFrom         DateTime @map("valid_from") @db.Date
+  serviceBps        Int      @map("service_bps")
+  productBps        Int      @map("product_bps")
+  /// Produto: descontar o custo do produto da base [a confirmar com o Paulo].
+  deductProductCost Boolean  @default(true) @map("deduct_product_cost")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@unique([barberId, validFrom])
+  @@map("commission_rules")
+}
+
+enum CommissionKind {
+  /// Comanda finalizada pelo barbeiro.
+  COMANDA
+  /// Mensalidade do clube de um assinante de quem o barbeiro é o responsável.
+  CLUB
+}
+
+enum CommissionStatus {
+  PENDING
+  PAID
+}
+
+/// Comissão congelada: nasce PENDENTE quando a comanda é finalizada (COMANDA) ou quando a mensalidade
+/// é registrada (CLUB), com a % e as bases do momento. Vira PAGA no "Registrar pagamento".
+/// CLUB usa os campos de serviço (a mensalidade é serviço).
+model Commission {
+  id                     String           @id @default(cuid())
+  barberId               String           @map("barber_id")
+  kind                   CommissionKind
+  appointmentId          String?          @unique @map("appointment_id")
+  subscriptionPaymentId  String?          @unique @map("subscription_payment_id")
+  /// Dia (Brasília) do atendimento ou do pagamento da mensalidade: decide o mês da comissão.
+  date                   DateTime         @db.Date
+  serviceBps             Int              @map("service_bps")
+  productBps             Int              @map("product_bps")
+  serviceGrossCents      Int              @default(0) @map("service_gross_cents")
+  serviceNetCents        Int              @default(0) @map("service_net_cents")
+  productGrossCents      Int              @default(0) @map("product_gross_cents")
+  productNetCents        Int              @default(0) @map("product_net_cents")
+  serviceCommissionCents Int              @default(0) @map("service_commission_cents")
+  productCommissionCents Int              @default(0) @map("product_commission_cents")
+  /// serviceCommissionCents + productCommissionCents (CHECK na migration).
+  amountCents            Int              @map("amount_cents")
+  status                 CommissionStatus @default(PENDING)
+  payoutId               String?          @map("payout_id")
+  paidAt                 DateTime?        @map("paid_at") @db.Timestamptz
+  createdAt              DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber              Barber               @relation(fields: [barberId], references: [id], onDelete: Restrict)
+  appointment         Appointment?         @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  subscriptionPayment SubscriptionPayment? @relation(fields: [subscriptionPaymentId], references: [id], onDelete: Cascade)
+  payout              CommissionPayout?    @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+
+  @@index([barberId, date])
+  @@index([status, date])
+  @@index([payoutId])
+  @@map("commissions")
+}
+
+/// "Registrar pagamento" das Comissões: paga as pendentes de um barbeiro num mês, de uma vez, e cria a
+/// despesa da categoria Comissão (expenseId), que fica fora das despesas do lucro.
+model CommissionPayout {
+  id          String   @id @default(cuid())
+  barberId    String   @map("barber_id")
+  /// Mês das comissões pagas (dia 1).
+  month       DateTime @db.Date
+  amountCents Int      @map("amount_cents")
+  paidAt      DateTime @map("paid_at") @db.Timestamptz
+  expenseId   String?  @unique @map("expense_id")
+  /// Toque duplo não paga duas vezes.
+  requestId   String?  @unique @map("request_id")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  barber      Barber       @relation(fields: [barberId], references: [id], onDelete: Restrict)
+  expense     Expense?     @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  commissions Commission[]
+
+  @@index([barberId, month])
+  @@map("commission_payouts")
 }

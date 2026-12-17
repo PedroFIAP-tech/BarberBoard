@@ -32,7 +32,7 @@ export const BARBER_NAV: NavItem[] = [
     label: "Mais",
     icon: Ellipsis,
     ready: true,
-    also: ["/b/despesas", "/b/catalogo", "/b/horarios", "/b/taxas", "/b/clube", "/b/importar", "/b/classificar", "/b/regras"],
+    also: ["/b/despesas", "/b/comissoes", "/b/catalogo", "/b/horarios", "/b/taxas", "/b/clube", "/b/importar", "/b/classificar", "/b/regras"],
   },
 ];
 

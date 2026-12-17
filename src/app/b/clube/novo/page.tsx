@@ -17,6 +17,7 @@ import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
 import { requireOwner } from "@/server/auth/session";
 import { customersWithoutSubscription, listPlans } from "@/server/club-admin";
+import { listActiveBarbers } from "@/server/numbers";
 import { FORM_COLUMN } from "@/components/ui-barber/section-columns";
 
 export const metadata: Metadata = { title: "Novo assinante · Barbearia PH" };
@@ -36,7 +37,7 @@ async function NewSubscriber({ searchParams }: { searchParams: PageProps<"/b/clu
   const q = typeof sp.q === "string" ? sp.q.slice(0, 60) : "";
   const today = toDayKeyBR(new Date());
   const db = getDb();
-  const [customers, plans] = await Promise.all([customersWithoutSubscription(db, q), listPlans(db)]);
+  const [customers, plans, barbers] = await Promise.all([customersWithoutSubscription(db, q), listPlans(db), listActiveBarbers(db)]);
   const active = plans.filter((p) => p.active);
 
   return (
@@ -105,6 +106,21 @@ async function NewSubscriber({ searchParams }: { searchParams: PageProps<"/b/clu
                 <label key={p.id} className={cn(chipClass(false), "has-checked:bg-acao has-checked:font-semibold has-checked:text-acao-tinta has-focus-visible:ring-2 has-focus-visible:ring-tinta")}>
                   <input type="radio" name="planId" value={p.id} defaultChecked={i === 0} required className="sr-only" />
                   {p.name} · <MoneyValue cents={p.priceCents} />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-2">
+            <legend className="mb-2">
+              <SectionTitle>Barbeiro responsável</SectionTitle>
+            </legend>
+            <p className="text-sm text-tinta-2">Quem cuida deste assinante. Se ele tiver comissão, recebe a % de serviços sobre cada mensalidade, mesmo quando o assinante corta com outro.</p>
+            <div className="flex flex-wrap gap-2">
+              {barbers.map((b) => (
+                <label key={b.id} className={cn(chipClass(false), "has-checked:bg-acao has-checked:font-semibold has-checked:text-acao-tinta has-focus-visible:ring-2 has-focus-visible:ring-tinta")}>
+                  <input type="radio" name="responsibleBarberId" value={b.id} required className="sr-only" />
+                  {b.name}
                 </label>
               ))}
             </div>
