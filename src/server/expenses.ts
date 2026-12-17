@@ -187,10 +187,19 @@ function assertAmount(amountCents: number) {
   if (!Number.isInteger(amountCents) || amountCents <= 0) throw new ExpenseError("Informe um valor maior que zero.");
 }
 
+/** A despesa criada pelo "Registrar pagamento" das Comissões não muda de valor nem sai por aqui. */
+export const PAYOUT_EXPENSE = "Esta despesa é o pagamento de comissões (registrado em Mais → Comissões): valor, categoria e barbeiro não mudam aqui.";
+
 export async function saveExpense(db: Db, id: string | null, data: ExpenseData): Promise<string> {
   assertAmount(data.amountCents);
-  const current = id ? await db.expense.findUnique({ where: { id }, select: { categoryId: true, date: true, recurringExpenseId: true } }) : null;
+  const current = id
+    ? await db.expense.findUnique({ where: { id }, select: { categoryId: true, date: true, recurringExpenseId: true, amountCents: true, barberId: true, commissionPayout: { select: { id: true } } } })
+    : null;
   if (id && !current) throw new ExpenseError("Despesa não encontrada.");
+  // Pagamento de comissão: valor e barbeiro vêm das comissões pagas (dá para mudar o resto, como o comprovante).
+  if (current?.commissionPayout && (current.amountCents !== data.amountCents || current.barberId !== data.barberId || current.categoryId !== data.categoryId)) {
+    throw new ExpenseError(PAYOUT_EXPENSE);
+  }
   // Editar uma despesa antiga pode manter a categoria dela mesmo que hoje esteja desativada.
   await assertCategory(db, data.categoryId, current?.categoryId === data.categoryId, data.barberId);
   // A despesa gerada por uma fixa fica no mês dela (senão o mês ficaria sem e a fixa geraria outra).
@@ -224,8 +233,9 @@ export async function saveExpense(db: Db, id: string | null, data: ExpenseData):
  * ganhar outra na próxima geração.
  */
 export async function deleteExpense(db: Db, id: string): Promise<{ receiptPath: string | null } | null> {
-  const expense = await db.expense.findUnique({ where: { id }, select: { date: true, recurringExpenseId: true, receiptPath: true } });
+  const expense = await db.expense.findUnique({ where: { id }, select: { date: true, recurringExpenseId: true, receiptPath: true, commissionPayout: { select: { id: true } } } });
   if (!expense) return null;
+  if (expense.commissionPayout) throw new ExpenseError(PAYOUT_EXPENSE);
   await db.expense.deleteMany({ where: { id } });
   if (expense.recurringExpenseId) {
     const nextDay = toDbDate(shiftDayKey(dayKeyFromDbDate(expense.date), 1));

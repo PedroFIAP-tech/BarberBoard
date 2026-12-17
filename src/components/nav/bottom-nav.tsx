@@ -59,8 +59,9 @@ export function BottomNavView({ area, pathname, badges }: { area: NavArea; pathn
                   <Icon aria-hidden strokeWidth={2} className="size-6" />
                   <Counter count={badges?.[item.href]} />
                 </span>
-                {/* text-nav fica aqui, e não no cn() acima: o cn o confunde com uma cor e o descarta. */}
-                <span className={items.length > 4 ? "text-nav whitespace-nowrap" : "whitespace-nowrap"}>{item.label}</span>
+                {/* text-nav (12 px) fica aqui, e não no cn() acima: o cn o confunde com uma cor e o descarta.
+                    Vale nas duas barras: no cliente, "Meus horários" só cabe em 360 px com ele. */}
+                <span className="text-nav whitespace-nowrap">{item.label}</span>
               </Link>
             </li>
           );

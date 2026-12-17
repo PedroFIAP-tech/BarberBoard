@@ -1,12 +1,15 @@
 // Clube e assinantes (/b/clube): planos, assinantes com a situação da mensalidade, novo assinante,
 // registrar mensalidade e cancelar. A mensalidade (SubscriptionPayment) é Recorrência nos números e
 // fica FORA do caixa do dia. Cortes usados no ciclo são contados (subscriptions.cutsUsedInCycle).
+// Cada assinatura tem um barbeiro responsável (obrigatório nas novas): ao registrar a mensalidade, ele
+// recebe a comissão de serviços dele sobre ela (commissions.freezeClubCommission), se tiver regra.
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import type { PaymentMethodValue } from "@/domain/payments";
 import { calcFee } from "@/domain/pricing";
 import { nextCycle, paymentDayLimits, situationLabel, subscriptionSituation, type SubscriptionSituationKind } from "@/domain/subscription";
 import { dayBoundsBR, dayKeyFromDbDate, instantFromDayAndTime, monthKeyOf, shiftMonthKey, toDayKeyBR, toDbDate } from "@/lib/dates";
+import { freezeClubCommission } from "./commissions";
 import { findOrCreateCustomer, type NewCustomer } from "./customers";
 import { feeFor } from "./payments";
 import { cutsUsedInCycle } from "./subscriptions";
@@ -73,6 +76,9 @@ export type SubscriberRow = {
   situation: SubscriptionSituationKind;
   daysLeft: number;
   label: string;
+  /** Barbeiro responsável (recebe a comissão da mensalidade); null nas assinaturas antigas. */
+  responsibleBarberId: string | null;
+  responsibleName: string | null;
 };
 
 const SITUATION_ORDER: Record<SubscriptionSituationKind, number> = { OVERDUE: 0, DUE_SOON: 1, OK: 2 };
@@ -88,6 +94,7 @@ export async function listSubscribers(db: Db, todayKey: string): Promise<Subscri
       customer: { select: { name: true, whatsapp: true } },
       plan: { select: { name: true, priceCents: true, cutsPerCycle: true } },
       payments: { orderBy: { paidAt: "desc" }, take: 1, select: { paidAt: true } },
+      responsibleBarber: { select: { id: true, name: true } },
     },
   });
   const rows = await Promise.all(
@@ -110,6 +117,8 @@ export async function listSubscribers(db: Db, todayKey: string): Promise<Subscri
         situation: situation.kind,
         daysLeft: situation.daysLeft,
         label: situationLabel(situation, dueKey),
+        responsibleBarberId: s.responsibleBarber?.id ?? null,
+        responsibleName: s.responsibleBarber?.name ?? null,
       };
     }),
   );
@@ -156,7 +165,7 @@ async function paymentRow(tx: Prisma.TransactionClient, priceCents: number, meth
  */
 export async function createSubscriber(
   db: PrismaClient,
-  input: { customer: { id: string } | NewCustomer; planId: string } & PaymentInput,
+  input: { customer: { id: string } | NewCustomer; planId: string; responsibleBarberId: string } & PaymentInput,
 ): Promise<{ subscriptionId: string; repeated: boolean }> {
   const repeated = await db.subscriptionPayment.findUnique({ where: { requestId: input.requestId }, select: { subscriptionId: true } });
   if (repeated) return { subscriptionId: repeated.subscriptionId, repeated: true };
@@ -164,16 +173,19 @@ export async function createSubscriber(
     return await db.$transaction(async (tx) => {
       const plan = await tx.plan.findUnique({ where: { id: input.planId }, select: { active: true, priceCents: true } });
       if (!plan?.active) throw new ClubError("Escolha um plano ativo.");
+      const responsible = await tx.barber.findUnique({ where: { id: input.responsibleBarberId }, select: { active: true } });
+      if (!responsible?.active) throw new ClubError("Escolha o barbeiro responsável pelo assinante.");
       const customerId = "id" in input.customer ? input.customer.id : await findOrCreateCustomer(tx, input.customer);
       if (!(await tx.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) throw new ClubError("Cliente não encontrado.");
       if (await tx.subscription.findFirst({ where: { customerId, status: "ACTIVE" }, select: { id: true } })) throw new ClubError(ALREADY_SUBSCRIBED);
       const paid = paidWhen(input, null);
       const cycle = nextCycle({ currentDueDayKey: null, paidDayKey: paid.dayKey });
       const sub = await tx.subscription.create({
-        data: { customerId, planId: input.planId, cycleStart: toDbDate(cycle.cycleStart), dueDate: toDbDate(cycle.dueDate) },
+        data: { customerId, planId: input.planId, responsibleBarberId: input.responsibleBarberId, cycleStart: toDbDate(cycle.cycleStart), dueDate: toDbDate(cycle.dueDate) },
         select: { id: true },
       });
-      await tx.subscriptionPayment.create({
+      const payment = await tx.subscriptionPayment.create({
+        select: { id: true },
         data: {
           subscriptionId: sub.id,
           paidAt: paid.at,
@@ -183,6 +195,7 @@ export async function createSubscriber(
           requestId: input.requestId,
         },
       });
+      await freezeClubCommission(tx, payment.id);
       return { subscriptionId: sub.id, repeated: false };
     });
   } catch (error) {
@@ -211,7 +224,8 @@ export async function registerPayment(db: PrismaClient, subscriptionId: string, 
       if (sub.status !== "ACTIVE") throw new ClubError("Assinatura cancelada: faça uma nova.");
       const paid = paidWhen(input, dayKeyFromDbDate(sub.cycleStart));
       const cycle = nextCycle({ currentDueDayKey: dayKeyFromDbDate(sub.dueDate), paidDayKey: paid.dayKey });
-      await tx.subscriptionPayment.create({
+      const payment = await tx.subscriptionPayment.create({
+        select: { id: true },
         data: {
           subscriptionId,
           paidAt: paid.at,
@@ -222,6 +236,7 @@ export async function registerPayment(db: PrismaClient, subscriptionId: string, 
         },
       });
       await tx.subscription.update({ where: { id: subscriptionId }, data: { cycleStart: toDbDate(cycle.cycleStart), dueDate: toDbDate(cycle.dueDate) } });
+      await freezeClubCommission(tx, payment.id);
       return { dueKey: cycle.dueDate, repeated: false };
     });
   } catch (error) {
@@ -231,6 +246,14 @@ export async function registerPayment(db: PrismaClient, subscriptionId: string, 
     }
     throw error;
   }
+}
+
+/** Troca o barbeiro responsável (vale para as próximas mensalidades; as já registradas não mudam). */
+export async function setResponsibleBarber(db: Db, subscriptionId: string, barberId: string): Promise<void> {
+  const barber = await db.barber.findUnique({ where: { id: barberId }, select: { active: true } });
+  if (!barber?.active) throw new ClubError("Escolha um barbeiro ativo.");
+  const { count } = await db.subscription.updateMany({ where: { id: subscriptionId, status: "ACTIVE" }, data: { responsibleBarberId: barberId } });
+  if (count === 0) throw new ClubError("Assinatura não encontrada ou cancelada.");
 }
 
 /** Cancelar: a assinatura sai do clube (as mensalidades pagas continuam nos números). */

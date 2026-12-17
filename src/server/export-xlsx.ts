@@ -94,6 +94,7 @@ export async function buildNumbersWorkbook(
     { label: "Custo dos produtos vendidos", value: c.productCostCents, previous: p.productCostCents, kind: "money" },
   ];
   if (c.expensesCents !== null) rows.push({ label: "Despesas", value: c.expensesCents, previous: p.expensesCents, kind: "money" });
+  if (c.commissionsCents !== null) rows.push({ label: "Comissões", value: c.commissionsCents, previous: p.commissionsCents, kind: "money" });
   if (c.profitCents !== null) rows.push({ label: "Lucro", value: c.profitCents, previous: p.profitCents, kind: "money" });
 
   for (const r of rows) {

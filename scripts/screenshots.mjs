@@ -27,6 +27,8 @@ const AGENDA_DAY = (() => {
   const monday = new Date(`${today}T12:00:00Z`).getUTCDay() === 1;
   return monday ? new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10) : today;
 })();
+// Mês sem meta (uns 7 meses atrás: o seed só tem metas do mês atual e do anterior).
+const EMPTY_GOALS_MONTH = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 7);
 const ALL_SCREENS = [
   { name: "cliente-barbearia", path: "/" },
   { name: "cliente-barbearia-detalhes", path: "/?aba=detalhes" },
@@ -58,6 +60,12 @@ const ALL_SCREENS = [
   { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
   { name: "barbeiro-metas", path: "/b/metas?recorte=unidade", as: "paulo" },
   { name: "barbeiro-metas-editar", path: "/b/metas/editar", as: "paulo" },
+  { name: "barbeiro-metas-vazia", path: `/b/metas?mes=${EMPTY_GOALS_MONTH}`, as: "paulo" },
+  { name: "barbeiro-metas-definir", path: `/b/metas/editar?mes=${EMPTY_GOALS_MONTH}`, as: "paulo" },
+  { name: "barbeiro-minha-comissao", path: "/b/comissoes", as: "luiz" },
+  { name: "barbeiro-comissoes", path: "/b/comissoes", as: "paulo" },
+  { name: "barbeiro-comissoes-admin", path: "/b/comissoes", as: "admin" },
+  { name: "barbeiro-comissoes-regra", path: "/b/comissoes/regra", as: "paulo" },
   { name: "barbeiro-mes-a-mes", path: "/b/mes-a-mes", as: "paulo" },
   { name: "barbeiro-caixa", path: "/b/caixa", as: "paulo" },
   { name: "barbeiro-lancar", path: "/b/lancar", as: "paulo" },

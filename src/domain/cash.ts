@@ -42,6 +42,19 @@ export function drawerCheck(input: DrawerInput & { countedCashCents: number }): 
 }
 
 /**
+ * Fundo de troco sugerido para o dia (a gaveta não é esvaziada de um dia para o outro): o que foi CONTADO
+ * no último fechamento + o dinheiro que entrou − as despesas pagas em dinheiro nos dias entre ele e hoje
+ * (dias sem fechamento). Sem fechamento anterior, 0. Nunca negativo. É só sugestão: o campo é editável.
+ */
+export function carriedOpeningCents(input: { lastCountedCents: number | null; cashSinceCents: number; cashExpensesSinceCents: number }): number {
+  if (input.lastCountedCents === null) return 0;
+  assertNonNegativeInt(input.lastCountedCents, "lastCountedCents");
+  assertNonNegativeInt(input.cashSinceCents, "cashSinceCents");
+  assertNonNegativeInt(input.cashExpensesSinceCents, "cashExpensesSinceCents");
+  return Math.max(0, input.lastCountedCents + input.cashSinceCents - input.cashExpensesSinceCents);
+}
+
+/**
  * "Ticket de quem pagou": o que entrou ÷ clientes que pagaram (visita de clube fica fora),
  * arredondado ao centavo. 0 sem clientes pagantes.
  */

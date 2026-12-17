@@ -20,7 +20,8 @@
     "e2e": "E2E=1 bash scripts/screenshots.sh",
     "demo": "bash scripts/demo.sh",
     "setup:producao": "tsx scripts/setup-producao.ts",
-    "set-role": "tsx scripts/set-role.ts"
+    "set-role": "tsx scripts/set-role.ts",
+    "reset:piloto": "tsx scripts/reset-piloto.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

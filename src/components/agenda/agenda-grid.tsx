@@ -75,6 +75,10 @@ export function AgendaGrid({
   const views: ColumnView[] = useMemo(() => columns.map((c) => ({ ...c, grid: buildGridColumn(c.display, win) })), [columns, win]);
   const { names } = agenda;
   const height = (win.end - win.start) * PX_PER_MIN;
+  // Etiqueta da hora atual no eixo, presa à linha vermelha do agora (só quando o dia de hoje está na grade;
+  // na Semana, some junto com a coluna de hoje quando ela some no celular).
+  const nowColumn = views.find((c) => nowLineMin(c.moment, win) !== null) ?? null;
+  const axisNow = nowColumn ? nowLineMin(nowColumn.moment, win) : null;
   const hours = useMemo(() => {
     const list: number[] = [];
     for (let m = Math.ceil(win.start / 60) * 60; m <= win.end; m += 60) list.push(m);
@@ -152,6 +156,19 @@ export function AgendaGrid({
                     {m < win.end ? fromMinutes(m) : ""}
                   </span>
                 ))}
+                {axisNow !== null && nowColumn && (
+                  <span
+                    data-agora
+                    aria-label={`Agora, ${fromMinutes(Math.floor(axisNow))}`}
+                    className={cn(
+                      "absolute right-1 z-10 -translate-y-1/2 rounded bg-alerta px-1 py-px text-xs leading-4 font-semibold text-branco tabular-nums",
+                      SHOW_CLASS[nowColumn.show ?? "sempre"],
+                    )}
+                    style={{ top: bp((axisNow - win.start) * PX_PER_MIN) }}
+                  >
+                    {fromMinutes(Math.floor(axisNow))}
+                  </span>
+                )}
               </div>
             </div>
 

@@ -106,9 +106,9 @@ describe("telas de entrada (banco)", { skip: !isLocal && "TEST_DATABASE_URL ause
     await db.paymentFee.upsert({ where: { method_installments: { method: "DEBIT", installments: 1 } }, create: { method: "DEBIT", feeBps: 199 }, update: { feeBps: 199 } });
     const now = new Date("2026-12-12T15:00:00Z");
     const requestId = randomUUID();
-    const first = await createSubscriber(db, { customer: { name: "Cliente Clube", whatsapp: "(11) 90000-1111" }, planId: id.plan, method: "DEBIT", requestId, now });
+    const first = await createSubscriber(db, { customer: { name: "Cliente Clube", whatsapp: "(11) 90000-1111" }, planId: id.plan, responsibleBarberId: id.luiz, method: "DEBIT", requestId, now });
     assert.equal(first.repeated, false);
-    const again = await createSubscriber(db, { customer: { name: "Cliente Clube", whatsapp: "(11) 90000-1111" }, planId: id.plan, method: "DEBIT", requestId, now });
+    const again = await createSubscriber(db, { customer: { name: "Cliente Clube", whatsapp: "(11) 90000-1111" }, planId: id.plan, responsibleBarberId: id.luiz, method: "DEBIT", requestId, now });
     assert.deepEqual(again, { subscriptionId: first.subscriptionId, repeated: true });
     assert.equal(await db.subscriptionPayment.count(), 1);
 
@@ -120,7 +120,7 @@ describe("telas de entrada (banco)", { skip: !isLocal && "TEST_DATABASE_URL ause
 
     // O mesmo cliente (pelo WhatsApp) não pode ter duas ativas.
     await assert.rejects(
-      createSubscriber(db, { customer: { name: "Outro nome", whatsapp: "11900001111" }, planId: id.plan, method: "PIX", requestId: randomUUID(), now }),
+      createSubscriber(db, { customer: { name: "Outro nome", whatsapp: "11900001111" }, planId: id.plan, responsibleBarberId: id.luiz, method: "PIX", requestId: randomUUID(), now }),
       (e: Error) => e.message === ALREADY_SUBSCRIBED,
     );
     // O banco garante mesmo sem passar pelo servidor (índice parcial).

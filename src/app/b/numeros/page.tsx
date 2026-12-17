@@ -162,6 +162,7 @@ async function Numbers({ searchParams }: { searchParams: PageProps<"/b/numeros">
               <Line label="Entrou" value={<MoneyValue cents={c.totalCents} className="font-semibold" />} />
               <Line label="Taxas da maquininha" muted value={<>− <MoneyValue cents={c.feesCents} /></>} />
               <Line label="Custo dos produtos vendidos" muted value={<>− <MoneyValue cents={c.productCostCents} /></>} />
+              {(c.commissionsCents ?? 0) > 0 && <Line label="Comissões do período (pendentes e pagas)" muted value={<>− <MoneyValue cents={c.commissionsCents ?? 0} /></>} />}
               <Line label="Despesas (aluguel, luz, produtos...)" muted value={<>− <MoneyValue cents={c.expensesCents} /></>} />
               <Line label="Lucro" strong value={<MoneyValue cents={c.profitCents} size="md" condensed className="font-bold" />} />
             </LineList>

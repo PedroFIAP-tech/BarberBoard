@@ -282,7 +282,7 @@ describe("ecossistema (banco)", { skip: !isLocal && "TEST_DATABASE_URL ausente o
     test("parcelado só no crédito e WhatsApp só em E.164", async () => {
       await rejects(() => db.paymentFee.create({ data: { method: "PIX", installments: 3, feeBps: 100 } }), /23514|payment_fees_valid/);
       await rejects(() => db.customer.create({ data: { name: "X", whatsapp: "11 98765-4321" } }), /23514|customers_whatsapp_e164/);
-      await rejects(() => db.goal.create({ data: { barberId: ids.luiz, month: new Date("2026-12-15"), serviceCents: 1, extraCents: 1, productCents: 1 } }), /23514|goals_valid/);
+      await rejects(() => db.goal.create({ data: { barberId: ids.luiz, month: new Date("2026-12-15"), totalCents: 3, serviceCents: 1, extraCents: 1, productCents: 1 } }), /23514|goals_valid/);
     });
 
     test("a configuração da barbearia é uma linha só, criada pela migration", async () => {

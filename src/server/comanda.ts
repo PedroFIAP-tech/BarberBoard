@@ -8,7 +8,9 @@
 //   total) e nunca entra em soma (o dia lê só status CLOSED);
 // - a FECHADA grava os pagamentos em appointment_payments (taxa congelada) e o resumo nas colunas
 //   antigas (forma do maior pagamento, soma das taxas, líquido, taxa média);
-// - clube: assinatura travada (FOR UPDATE), cortes contados no ciclo, total 0 e itens a preço 0.
+// - clube: assinatura travada (FOR UPDATE), cortes contados no ciclo, total 0 e itens a preço 0;
+// - comissão: congelada na finalização paga (só barbeiro com regra; clube e total 0 não geram) e
+//   apagada ao desfazer (recusado se já foi paga).
 
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
@@ -19,6 +21,7 @@ import { normalizeWhatsApp } from "@/domain/phone";
 import { subscriptionSituation } from "@/domain/subscription";
 import { dayBoundsBR, toDayKeyBR } from "@/lib/dates";
 import { freeSlotsByBarber } from "./availability";
+import { CommissionError, freezeComandaCommission, releaseComandaCommission } from "./commissions";
 import { activeSubscriptionOf, cutsUsedInCycle } from "./subscriptions";
 
 type Tx = Prisma.TransactionClient;
@@ -556,6 +559,7 @@ export async function finalizeComanda(db: PrismaClient, input: FinalizeInput): P
       where: { id: input.id },
       data: { ...closedBase, totalCents, ...closedComandaColumns(totalCents, settled.payments), subscriptionVisit: false, subscriptionId: null },
     });
+    await freezeComandaCommission(tx, input.id);
     if (comanda.booking_id) await tx.booking.update({ where: { id: comanda.booking_id }, data: { status: "DONE" } });
     return { duplicate: false, totalCents, club: false, methods: settled.payments.map((p) => p.method) };
   });
@@ -582,6 +586,12 @@ export async function undoFinalize(db: PrismaClient, input: { id: string; now: D
     if (comanda.status !== "CLOSED") throw new ComandaError("Esta comanda ainda está aberta.");
     if (!comanda.closed_at || !canUndoClose(toDayKeyBR(comanda.closed_at), toDayKeyBR(input.now))) {
       throw new ComandaError("Só dá para desfazer a finalização no mesmo dia.");
+    }
+    try {
+      await releaseComandaCommission(tx, input.id);
+    } catch (e) {
+      if (e instanceof CommissionError) throw new ComandaError(e.message);
+      throw e;
     }
     await tx.appointmentPayment.deleteMany({ where: { appointmentId: input.id } });
     let discount = comanda.discount_cents;

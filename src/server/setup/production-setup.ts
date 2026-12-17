@@ -5,11 +5,14 @@
 // O que entra: barbeiros (Paulo, dono, código PH, não importa do App Barber; Luiz, L.F), catálogo
 // (Corte R$ 50, Barba R$ 40...), combos (preço a confirmar), regras de valor da importação do histórico,
 // plano do Clube (R$ 89, 2 cortes), taxas das 4 formas de pagamento (0% até você ajustar), categorias de
-// despesa, dados da barbearia e horários de exemplo de quem ainda não tem horário.
+// despesa, dados da barbearia, horários de exemplo de quem ainda não tem horário e a comissão do Luiz
+// (60% serviços, 10% produtos, valendo a partir do mês corrente) se ele ainda não tiver regra. O Paulo é
+// dono e nunca tem comissão.
 // O papel de DONO (OWNER) é da conta de login, não do barbeiro: dá-se com pnpm set-role depois do 1º login.
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { formatBRL } from "@/lib/money";
+import { toDayKeyBR, toDbDate } from "@/lib/dates";
+import { formatBRL, formatBps } from "@/lib/money";
 import { formatWhatsAppBR } from "@/domain/phone";
 
 type Tx = Prisma.TransactionClient;
@@ -47,6 +50,9 @@ export const SETUP_PRICE_RULES: { label: string; items: [ServiceName, number][] 
   { label: "Relaxamento", items: [["Relaxamento", 3000]] },
   { label: "Sobrancelha", items: [["Sobrancelha", 1000]] },
 ];
+
+/** Comissão do Luiz: 60% sobre serviços e 10% sobre produtos (base líquida; produto desconta o custo [a confirmar]). */
+export const SETUP_COMMISSION = { barberCode: "L.F", barberName: "Luiz", serviceBps: 6000, productBps: 1000, deductProductCost: true };
 
 export const SETUP_PLAN = { name: "2 cortes por mês", priceCents: 8900, cutsPerCycle: 2, description: "2 cortes no mês" };
 
@@ -289,6 +295,37 @@ export async function planProductionSetup(db: Db): Promise<SetupStep[]> {
           },
     );
   }
+
+  // Comissão do Luiz (só se ele ainda não tiver nenhuma regra: quem já tem fica como está).
+  const commissionBarber = await db.barber.findFirst({
+    where: { OR: [{ appBarberCode: SETUP_COMMISSION.barberCode }, { name: SETUP_COMMISSION.barberName }] },
+    select: { _count: { select: { commissionRules: true } } },
+  });
+  const commissionLabel = `${SETUP_COMMISSION.barberName}: ${formatBps(SETUP_COMMISSION.serviceBps)} serviços, ${formatBps(SETUP_COMMISSION.productBps)} produtos`;
+  steps.push(
+    commissionBarber && commissionBarber._count.commissionRules > 0
+      ? { area: "Comissão", label: `${SETUP_COMMISSION.barberName}: já tem comissão`, action: "existe" }
+      : {
+          area: "Comissão",
+          label: commissionLabel,
+          action: "criar",
+          note: "a partir deste mês; ajuste em Mais → Comissões",
+          apply: async (tx) => {
+            const barberId = await barberIdByCode(tx, SETUP_COMMISSION.barberCode, SETUP_COMMISSION.barberName);
+            if (!barberId) throw new Error(`Barbeiro ${SETUP_COMMISSION.barberName} não encontrado.`);
+            if ((await tx.commissionRule.count({ where: { barberId } })) > 0) return;
+            await tx.commissionRule.create({
+              data: {
+                barberId,
+                validFrom: toDbDate(`${toDayKeyBR(new Date()).slice(0, 7)}-01`),
+                serviceBps: SETUP_COMMISSION.serviceBps,
+                productBps: SETUP_COMMISSION.productBps,
+                deductProductCost: SETUP_COMMISSION.deductProductCost,
+              },
+            });
+          },
+        },
+  );
 
   return steps;
 }

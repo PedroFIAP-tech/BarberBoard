@@ -2,6 +2,10 @@
 // realizado do mês (comandas fechadas + mensalidades, via numbers.loadPeriodDataset). As contas
 // ficam no domain (goals.workDays/goalProgress/sumGoals).
 //
+// Meta GERAL: cada barbeiro tem uma meta de faturamento total (Goal.totalCents) e a Unidade a dela
+// (UnitGoal; sem ela, a soma das gerais dos barbeiros). As metas por tipo são opcionais. O acompanhamento
+// (percentual, esperado até hoje, por dia) usa sempre a geral.
+//
 // Realizado por tipo: Serviço = Avulso (itens de serviço principal); na Unidade, Serviço =
 // Recorrência + Avulso, como o "Serviços" da planilha (TM Serviços). Extra e Produto pelos itens.
 // "A classificar" (histórico importado sem itens) não entra em nenhum tipo.
@@ -12,7 +16,7 @@
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { openMinutes, type MinuteRange } from "@/domain/availability";
-import { goalProgress, sumGoals, workDays, type GoalAmounts, type GoalProgress, type WorkDays } from "@/domain/goals";
+import { goalProgress, hasTypeGoals, sumGoals, unitTargetTotal, workDays, type GoalAmounts, type GoalProgress, type WorkDays } from "@/domain/goals";
 import { indicatorsInRange } from "@/domain/period-indicators";
 import { daysOf, lastDayOfMonth } from "@/domain/periods";
 import { dayBoundsBR, isValidMonthKey, shiftMonthKey, toDbDate, weekdayOfDayKey } from "@/lib/dates";
@@ -122,7 +126,12 @@ export type GoalScopeView = {
   barberId: string | null;
   name: string;
   hasGoal: boolean;
+  /** Meta geral do mês (faturamento total). */
+  targetTotalCents: number;
+  /** Metas por tipo (opcionais; zeradas = sem meta por tipo). */
   target: GoalAmounts;
+  /** Alguma meta por tipo foi definida (senão a tela esconde as tabelas por tipo). */
+  hasTypeGoals: boolean;
   done: GoalAmounts;
   calendar: WorkCalendar;
   workDays: WorkDays;
@@ -135,12 +144,20 @@ export type GoalScopeView = {
   byType: { service: GoalProgress; extra: GoalProgress; product: GoalProgress };
 };
 
-export type GoalsView = { monthKey: string; scopes: GoalScopeView[]; unit: GoalScopeView; barbers: BarberOption[] };
+export type GoalsView = {
+  monthKey: string;
+  scopes: GoalScopeView[];
+  unit: GoalScopeView;
+  /** A Unidade tem meta própria (senão é a soma das metas dos barbeiros). */
+  unitOwnGoal: boolean;
+  barbers: BarberOption[];
+};
 
 function scope(input: {
   barberId: string | null;
   name: string;
   hasGoal: boolean;
+  targetTotalCents: number;
   target: GoalAmounts;
   done: GoalAmounts;
   calendar: WorkCalendar;
@@ -154,20 +171,23 @@ function scope(input: {
     input.snapshot !== null
       ? frozenWorkDays(input.snapshot)
       : workDays({ monthKey: input.monthKey, openWeekdays: input.calendar.openWeekdays, offDays: input.calendar.offDays, todayDayKey: input.today });
-  const progressOf = (target: GoalAmounts, done: GoalAmounts) =>
-    goalProgress({ target, done, totalWorkDays: wd.total, elapsedWorkDays: wd.elapsed, remainingWorkDays: wd.remaining, workDaysOverride: input.override });
+  const progressOf = (target: GoalAmounts, done: GoalAmounts, targetTotalCents: number | null = null) =>
+    goalProgress({ target, done, totalWorkDays: wd.total, elapsedWorkDays: wd.elapsed, remainingWorkDays: wd.remaining, workDaysOverride: input.override, targetTotalCents });
   const only = (key: keyof GoalAmounts, a: GoalAmounts): GoalAmounts => ({ ...ZERO, [key]: a[key] });
   return {
     barberId: input.barberId,
     name: input.name,
     hasGoal: input.hasGoal,
+    targetTotalCents: input.targetTotalCents,
     target: input.target,
+    hasTypeGoals: hasTypeGoals(input.target),
     done: input.done,
     calendar: input.calendar,
     workDays: wd,
     override: input.override,
     frozen: input.snapshot !== null,
-    progress: progressOf(input.target, input.done),
+    // A meta geral manda no acompanhamento (percentual, esperado, por dia).
+    progress: progressOf(input.target, input.done, input.targetTotalCents),
     byType: {
       service: progressOf(only("serviceCents", input.target), only("serviceCents", input.done)),
       extra: progressOf(only("extraCents", input.target), only("extraCents", input.done)),
@@ -183,10 +203,11 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
   const range = { start: `${monthKey}-01`, end: lastDayOfMonth(monthKey) };
   const closed = monthKey < today.slice(0, 7);
   if (closed) await freezeClosedGoalMonths(db, today);
-  const [data, goals, calendars] = await Promise.all([
+  const [data, goals, calendars, unitGoal] = await Promise.all([
     loadPeriodDataset(db, { ...range, today }),
     db.goal.findMany({ where: { month: toDbDate(range.start) } }),
     monthWorkCalendars(db, monthKey),
+    db.unitGoal.findUnique({ where: { month: toDbDate(range.start) } }),
   ]);
 
   const scopes = data.barbers.map((b) => {
@@ -196,6 +217,7 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
       barberId: b.id,
       name: b.name,
       hasGoal: goal !== null,
+      targetTotalCents: goal?.totalCents ?? 0,
       target: goal ? { serviceCents: goal.serviceCents, extraCents: goal.extraCents, productCents: goal.productCents } : ZERO,
       done: { serviceCents: ind.avulsoCents, extraCents: ind.extraCents, productCents: ind.productCents },
       calendar: calendars.barbers.get(b.id) ?? { openWeekdays: [], offDays: [] },
@@ -215,7 +237,8 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
   const unit = scope({
     barberId: null,
     name: "Unidade",
-    hasGoal: withGoal.length > 0,
+    hasGoal: unitGoal !== null || withGoal.length > 0,
+    targetTotalCents: unitTargetTotal(unitGoal?.totalCents ?? null, withGoal.map((s) => s.targetTotalCents)),
     target: sumGoals(withGoal.map((s) => s.target)),
     done: { serviceCents: unitInd.recurrenceCents + unitInd.avulsoCents, extraCents: unitInd.extraCents, productCents: unitInd.productCents },
     calendar: calendars.unit,
@@ -224,7 +247,7 @@ export async function getGoalsView(db: Db, input: { monthKey: string; today: str
     monthKey,
     today,
   });
-  return { monthKey, scopes, unit, barbers: data.barbers };
+  return { monthKey, scopes, unit, unitOwnGoal: unitGoal !== null, barbers: data.barbers };
 }
 
 /** % da meta do mês por barbeiro com meta (para o atalho "Metas do mês" dos Números). */
@@ -233,13 +256,15 @@ export async function getMonthGoalsSummary(db: Db, input: { monthKey: string; to
   return view.scopes.filter((s) => s.hasGoal).map((s) => ({ name: s.name, percentDone: s.progress.percentDone }));
 }
 
+export type GoalValues = GoalAmounts & { totalCents: number; workDaysOverride: number | null };
+
 export type GoalEditView = {
   monthKey: string;
   barbers: BarberOption[];
   barber: BarberOption;
-  goal: (GoalAmounts & { workDaysOverride: number | null }) | null;
+  goal: GoalValues | null;
   /** Meta do mês anterior (para "Copiar metas de ..."). */
-  previous: (GoalAmounts & { workDaysOverride: number | null }) | null;
+  previous: GoalValues | null;
   calendar: WorkCalendar;
   /** Dias de trabalho pelos Horários (sem o ajuste). */
   workDaysTotal: number;
@@ -260,7 +285,7 @@ export async function getGoalEditView(db: Db, input: { monthKey: string; barberI
   const calendar = calendars.barbers.get(barber.id) ?? { openWeekdays: [], offDays: [] };
   const frozenTotal = monthKey < today.slice(0, 7) ? (current?.workDaysSnapshot ?? null) : null;
   const pick = (g: typeof current) =>
-    g && { serviceCents: g.serviceCents, extraCents: g.extraCents, productCents: g.productCents, workDaysOverride: g.workDaysOverride };
+    g && { totalCents: g.totalCents, serviceCents: g.serviceCents, extraCents: g.extraCents, productCents: g.productCents, workDaysOverride: g.workDaysOverride };
   return {
     monthKey,
     barbers,
@@ -272,13 +297,22 @@ export async function getGoalEditView(db: Db, input: { monthKey: string; barberI
   };
 }
 
-export type SaveGoalInput = GoalAmounts & { barberId: string; monthKey: string; workDaysOverride: number | null };
+export type SaveGoalInput = GoalAmounts & { barberId: string; monthKey: string; totalCents: number; workDaysOverride: number | null };
 
-/** Grava (ou atualiza) a meta do barbeiro no mês: uma por barbeiro e mês (month = dia 1). */
+/**
+ * Grava (ou atualiza) a meta do barbeiro no mês: uma por barbeiro e mês (month = dia 1). A geral é
+ * obrigatória; as por tipo são opcionais (0) e, somadas, não passam da geral.
+ */
 export async function saveGoal(db: Db, input: SaveGoalInput) {
   if (!isValidMonthKey(input.monthKey)) throw new GoalError("Mês inválido.");
+  if (!Number.isInteger(input.totalCents) || input.totalCents <= 0 || input.totalCents > MAX_GOAL_CENTS) {
+    throw new GoalError("Informe a meta do mês: um valor entre R$ 0,01 e R$ 1.000.000.");
+  }
   for (const value of [input.serviceCents, input.extraCents, input.productCents]) {
     if (!Number.isInteger(value) || value < 0 || value > MAX_GOAL_CENTS) throw new GoalError("Meta inválida: use um valor entre R$ 0 e R$ 1.000.000.");
+  }
+  if (input.serviceCents + input.extraCents + input.productCents > input.totalCents) {
+    throw new GoalError("As metas por tipo, somadas, passam da meta geral do mês.");
   }
   const days = input.workDaysOverride;
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > 31)) throw new GoalError("Dias de trabalho: use um número de 1 a 31.");
@@ -286,10 +320,56 @@ export async function saveGoal(db: Db, input: SaveGoalInput) {
   if (!barber?.active) throw new GoalError("Barbeiro não encontrado.");
 
   const month = toDbDate(`${input.monthKey}-01`);
-  const data = { serviceCents: input.serviceCents, extraCents: input.extraCents, productCents: input.productCents, workDaysOverride: days };
+  const data = { totalCents: input.totalCents, serviceCents: input.serviceCents, extraCents: input.extraCents, productCents: input.productCents, workDaysOverride: days };
   return db.goal.upsert({
     where: { barberId_month: { barberId: input.barberId, month } },
     create: { barberId: input.barberId, month, ...data },
     update: data,
   });
+}
+
+// ─── Meta da Unidade ──────────────────────────────────────────────────────────
+
+export type UnitGoalEditView = {
+  monthKey: string;
+  barbers: BarberOption[];
+  /** Meta própria da Unidade no mês (null = soma das metas dos barbeiros). */
+  totalCents: number | null;
+  /** Soma das metas gerais dos barbeiros no mês. */
+  barbersSumCents: number;
+  /** Meta própria da Unidade no mês anterior (para copiar). */
+  previousCents: number | null;
+};
+
+export async function getUnitGoalEditView(db: Db, input: { monthKey: string }): Promise<UnitGoalEditView> {
+  const { monthKey } = input;
+  if (!isValidMonthKey(monthKey)) throw new GoalError("Mês inválido.");
+  const month = toDbDate(`${monthKey}-01`);
+  const [barbers, unit, previous, goals] = await Promise.all([
+    listActiveBarbers(db),
+    db.unitGoal.findUnique({ where: { month } }),
+    db.unitGoal.findUnique({ where: { month: toDbDate(`${shiftMonthKey(monthKey, -1)}-01`) } }),
+    db.goal.findMany({ where: { month, barber: { active: true } }, select: { totalCents: true } }),
+  ]);
+  return {
+    monthKey,
+    barbers,
+    totalCents: unit?.totalCents ?? null,
+    barbersSumCents: goals.reduce((sum, g) => sum + g.totalCents, 0),
+    previousCents: previous?.totalCents ?? null,
+  };
+}
+
+/** Grava a meta geral da Unidade no mês; null apaga (volta a ser a soma das metas dos barbeiros). */
+export async function saveUnitGoal(db: Db, input: { monthKey: string; totalCents: number | null }) {
+  if (!isValidMonthKey(input.monthKey)) throw new GoalError("Mês inválido.");
+  const month = toDbDate(`${input.monthKey}-01`);
+  if (input.totalCents === null) {
+    await db.unitGoal.deleteMany({ where: { month } });
+    return null;
+  }
+  if (!Number.isInteger(input.totalCents) || input.totalCents <= 0 || input.totalCents > MAX_GOAL_CENTS) {
+    throw new GoalError("Informe a meta da Unidade: um valor entre R$ 0,01 e R$ 1.000.000.");
+  }
+  return db.unitGoal.upsert({ where: { month }, create: { month, totalCents: input.totalCents }, update: { totalCents: input.totalCents } });
 }

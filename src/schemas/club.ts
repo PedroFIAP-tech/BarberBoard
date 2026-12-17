@@ -26,6 +26,8 @@ export const newSubscriberSchema = z
     name: z.string().trim().max(80, "Nome longo demais."),
     whatsapp: z.string().trim().max(30),
     planId: idSchema,
+    /** Barbeiro responsável pelo assinante (recebe a comissão da mensalidade, se tiver regra). */
+    responsibleBarberId: z.string().regex(/^[a-z0-9]{1,64}$/i, "Escolha o barbeiro responsável."),
     method: methodSchema,
     paidDay: paidDaySchema,
     requestId: requestIdSchema,

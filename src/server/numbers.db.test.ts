@@ -194,8 +194,8 @@ describe("números, metas e exportação (banco)", { skip: !isLocal && "TEST_DAT
     await db.expense.create({ data: { date: toDbDate("2026-11-07"), categoryId: aluguel.id, amountCents: 50000 } });
     await db.expense.create({ data: { date: toDbDate("2026-12-01"), categoryId: aluguel.id, amountCents: 99999 } });
 
-    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: 100000, extraCents: 10000, productCents: 5000, workDaysOverride: null });
-    await saveGoal(db, { barberId: ids.luiz, monthKey: "2026-11", serviceCents: 200000, extraCents: 20000, productCents: 10000, workDaysOverride: null });
+    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", totalCents: 115000, serviceCents: 100000, extraCents: 10000, productCents: 5000, workDaysOverride: null });
+    await saveGoal(db, { barberId: ids.luiz, monthKey: "2026-11", totalCents: 230000, serviceCents: 200000, extraCents: 20000, productCents: 10000, workDaysOverride: null });
   });
 
   after(async () => {
@@ -300,7 +300,7 @@ describe("números, metas e exportação (banco)", { skip: !isLocal && "TEST_DAT
   });
 
   test("metas: upsert único por barbeiro e mês, ajuste de dias e validação", async () => {
-    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: 120000, extraCents: 10000, productCents: 5000, workDaysOverride: 18 });
+    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", totalCents: 135000, serviceCents: 120000, extraCents: 10000, productCents: 5000, workDaysOverride: 18 });
     assert.equal(await db.goal.count({ where: { barberId: ids.paulo } }), 1);
     const v = await getGoalsView(db, { monthKey: "2026-11", today: TODAY });
     const paulo = v.scopes.find((s) => s.barberId === ids.paulo)!;
@@ -314,12 +314,12 @@ describe("números, metas e exportação (banco)", { skip: !isLocal && "TEST_DAT
     assert.equal(edit?.previous?.serviceCents, 120000); // "Copiar metas de novembro"
     assert.equal(edit?.workDaysTotal, 23); // dezembro: 23 dias de terça a sábado, sem folga aqui
 
-    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-13", serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
-    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: -1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
-    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: 0 }), GoalError);
-    await assert.rejects(saveGoal(db, { barberId: "naoexiste", monthKey: "2026-11", serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
+    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-13", totalCents: 1, serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
+    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", totalCents: 0, serviceCents: -1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
+    await assert.rejects(saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", totalCents: 1, serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: 0 }), GoalError);
+    await assert.rejects(saveGoal(db, { barberId: "naoexiste", monthKey: "2026-11", totalCents: 1, serviceCents: 1, extraCents: 0, productCents: 0, workDaysOverride: null }), GoalError);
     // Volta ao valor do teste anterior.
-    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", serviceCents: 100000, extraCents: 10000, productCents: 5000, workDaysOverride: null });
+    await saveGoal(db, { barberId: ids.paulo, monthKey: "2026-11", totalCents: 115000, serviceCents: 100000, extraCents: 10000, productCents: 5000, workDaysOverride: null });
   });
 
   test("metas: mês fechado congela os dias de trabalho e não segue mais os Horários", async () => {

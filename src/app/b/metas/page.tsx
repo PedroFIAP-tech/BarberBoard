@@ -54,7 +54,7 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
   const finished = monthKey < currentMonth;
   const name = monthName(monthKey, today);
   const subject = scope.barberId === null ? "a Unidade está" : scope.barberId === session.barberId ? "você está" : `${scope.name} está`;
-  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, recorte: scope.barberId ?? undefined });
+  const editHref = hrefWith("/b/metas/editar", { mes: monthKey, recorte: scope.barberId ?? "unidade" });
   const elapsedShown = Math.min(scope.workDays.elapsed, p.totalWorkDays);
 
   return (
@@ -103,34 +103,48 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
           tone="neutro"
           title={`Sem meta para ${name}`}
           action={
-            isOwner && scope.barberId !== null ? (
+            isOwner && view.barbers.length > 0 ? (
               <BigActionLink href={editHref} tone="escura" className="min-h-12 text-base">
-                Definir a meta
+                Definir metas
               </BigActionLink>
             ) : undefined
           }
         >
-          {scope.barberId === null
-            ? "A meta da Unidade é a soma das metas dos barbeiros. Defina a meta de cada um."
-            : isOwner
-              ? "Defina quanto quer fazer no mês em Serviço, Extra e Produto."
-              : "O dono ainda não definiu a meta deste mês."}
+          {!isOwner
+            ? "O dono ainda não definiu a meta deste mês."
+            : scope.barberId === null
+              ? "Defina a meta de faturamento da Unidade ou a de cada barbeiro (a da Unidade vira a soma delas)."
+              : "Defina quanto quer faturar no mês. Dividir por tipo é opcional."}
         </Notice>
       ) : (
         <>
           <PaceCard progress={p} finished={finished} subject={subject} />
 
           <SectionColumns max={2}>
-            <section aria-labelledby="tipos" className="space-y-2.5">
-              <SectionTitle id="tipos">Por tipo</SectionTitle>
-              <TypeTable scope={scope} />
-              <p className="text-sm text-tinta-2">“Por dia” já é a meta diária atualizada: o que falta dividido pelos dias que restam.</p>
-            </section>
+            {scope.hasTypeGoals ? (
+              <>
+                <section aria-labelledby="tipos" className="space-y-2.5">
+                  <SectionTitle id="tipos">Por tipo</SectionTitle>
+                  <TypeTable scope={scope} />
+                  <p className="text-sm text-tinta-2">“Por dia” já é a meta diária atualizada: o que falta dividido pelos dias que restam.</p>
+                </section>
 
-            <section aria-labelledby="ritmo" className="space-y-2.5">
-              <SectionTitle id="ritmo">Ritmo por tipo</SectionTitle>
-              <PaceTable scope={scope} />
-            </section>
+                <section aria-labelledby="ritmo" className="space-y-2.5">
+                  <SectionTitle id="ritmo">Ritmo por tipo</SectionTitle>
+                  <PaceTable scope={scope} />
+                </section>
+              </>
+            ) : (
+              <section aria-labelledby="tipos" className="space-y-2.5">
+                <SectionTitle id="tipos">Feito por tipo</SectionTitle>
+                <LineList>
+                  <Line label={scope.barberId === null ? "Serviço (avulso + clube)" : "Serviço"} value={reaisInt(scope.done.serviceCents)} />
+                  <Line label="Extra" value={reaisInt(scope.done.extraCents)} />
+                  <Line label="Produto" value={reaisInt(scope.done.productCents)} />
+                </LineList>
+                <p className="text-sm text-tinta-2">A meta é a do faturamento total. Meta por tipo é opcional, em “Editar metas”.</p>
+              </section>
+            )}
 
             <section aria-labelledby="esperado" className="space-y-2.5">
               <SectionTitle id="esperado">Esperado até hoje</SectionTitle>
@@ -148,7 +162,8 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
                   : scope.frozen
                     ? `Mês fechado: ${plural(scope.workDays.total, "dia")} de trabalho, congelados no fechamento. Mudar os Horários não muda mais este mês.`
                     : "Os dias trabalhados vêm da agenda (horários e folgas): nada de contar na mão."}
-                {scope.barberId === null && " Na Unidade, Serviço feito = avulso + recorrência do clube."}
+                {scope.barberId === null &&
+                  (view.unitOwnGoal ? " Meta própria da Unidade; feito = avulso + extra + produto + recorrência do clube." : " Meta da Unidade = soma das metas dos barbeiros; feito inclui a recorrência do clube.")}
               </p>
             </section>
           </SectionColumns>
@@ -157,11 +172,6 @@ async function Goals({ searchParams }: { searchParams: PageProps<"/b/metas">["se
 
       {isOwner && scope.hasGoal && (
         <BigActionLink href={editHref} tone="contorno" className="min-h-[52px] text-base">
-          Editar metas e dias de trabalho
-        </BigActionLink>
-      )}
-      {isOwner && !scope.hasGoal && scope.barberId === null && view.barbers.length > 0 && (
-        <BigActionLink href={hrefWith("/b/metas/editar", { mes: monthKey })} tone="contorno" className="min-h-[52px] text-base">
           Editar metas e dias de trabalho
         </BigActionLink>
       )}

@@ -5,6 +5,7 @@ import { goalSchema } from "./goals";
 const form = (overrides: Record<string, string> = {}) => ({
   barberId: "abc123",
   month: "2026-12",
+  total: "4.000",
   service: "3.000",
   extra: "300",
   product: "200,50",
@@ -17,6 +18,7 @@ describe("goalSchema", () => {
     assert.deepEqual(goalSchema.parse(form()), {
       barberId: "abc123",
       month: "2026-12",
+      total: 400000,
       service: 300000,
       extra: 30000,
       product: 20050,
@@ -37,6 +39,9 @@ describe("goalSchema", () => {
     assert.equal(goalSchema.safeParse(form({ workDays: "32" })).success, false);
     assert.equal(goalSchema.safeParse(form({ workDays: "2,5" })).success, false);
     assert.equal(goalSchema.safeParse(form({ month: "2026-13" })).success, false);
+    // A meta geral é obrigatória e maior que zero.
+    assert.equal(goalSchema.safeParse(form({ total: "" })).success, false);
+    assert.equal(goalSchema.safeParse(form({ total: "0" })).success, false);
     assert.equal(goalSchema.safeParse(form({ barberId: "x'; drop" })).success, false);
   });
 });

@@ -16,8 +16,10 @@ export type PeriodDataset = {
   comandas: IndicatorComanda[];
   /** Mensalidades pagas no intervalo (Unidade). */
   recurrence: RecurrencePayment[];
-  /** Despesas do intervalo (Unidade). */
+  /** Despesas do intervalo (Unidade), sem os pagamentos de comissão (a comissão entra por `commissions`). */
   expenses: { dayKey: string; amountCents: number }[];
+  /** Comissões (pendentes + pagas) do intervalo, pelo dia da comanda ou da mensalidade. */
+  commissions?: { dayKey: string; amountCents: number }[];
   occupancy: DayOccupancy[];
 };
 
@@ -33,6 +35,7 @@ export function indicatorsInRange(data: PeriodDataset, range: DayRange, barberId
     comandas: data.comandas.filter((c) => inRange(c.dayKey, range)),
     recurrence: data.recurrence.filter((r) => inRange(r.dayKey, range)),
     expensesCents: data.expenses.filter((e) => inRange(e.dayKey, range)).reduce((sum, e) => sum + e.amountCents, 0),
+    commissionsCents: (data.commissions ?? []).filter((c) => inRange(c.dayKey, range)).reduce((sum, c) => sum + c.amountCents, 0),
     openMinutes: occupancy.reduce((sum, o) => sum + o.openMinutes, 0),
     attendedMinutes: occupancy.reduce((sum, o) => sum + o.attendedMinutes, 0),
     barberId,

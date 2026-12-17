@@ -23,6 +23,7 @@ const host = new URL(base).hostname;
 if (host !== "localhost" && host !== "127.0.0.1") throw new Error("O e2e só roda contra um servidor local.");
 
 const PAULO = "00000000-0000-4000-8000-000000000001";
+const LUIZ = "00000000-0000-4000-8000-000000000002";
 const CLIENTE = "00000000-0000-4000-8000-000000000003";
 
 let failures = 0;
@@ -334,6 +335,45 @@ try {
   }
   await goto(v, "/entrar");
   check("Entrar: links de termos e privacidade", (await v.locator('main a[href="/termos"], main a[href="/privacidade"]').count()) === 2 ? 1 : 0, 1);
+
+  // ── 3b. Login: /entrar sem "Sou da barbearia"; Sair limpa a sessão e volta para /entrar ─────────
+  const entrar = await text(v);
+  check("Entrar: \"É da barbearia? Entre com seu Google acima.\"", entrar.includes("É da barbearia? Entre com seu Google acima.") ? 1 : 0, 1);
+  check("Entrar: sem \"Sou da barbearia\" nem \"Sou cliente\"", /Sou da barbearia|Sou cliente/.test(entrar) ? 1 : 0, 0);
+  const leaving = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  await leaving.addCookies([
+    { name: "bb_dev_session", value: PAULO, url: base },
+    { name: "sb-local-auth-token", value: "x", url: base },
+  ]);
+  const l = await leaving.newPage();
+  await goto(l, "/b/mais");
+  await l.locator('form[action="/sair"] button').first().click();
+  await l.waitForURL(/\/entrar$/);
+  check("Sair: volta para /entrar", new URL(l.url()).pathname === "/entrar" ? 1 : 0, 1);
+  const left = (await leaving.cookies(base)).map((c) => c.name).filter((n) => n === "bb_dev_session" || n.startsWith("sb-"));
+  check("Sair: cookies da sessão apagados (DevAuth e sb-*)", left.length, 0);
+  await l.goto(`${base}/b/agenda`, { waitUntil: "networkidle" });
+  check("Sair: a área do barbeiro pede login de novo", new URL(l.url()).pathname === "/entrar" ? 1 : 0, 1);
+  await leaving.close();
+
+  // ── 3c. Comissão: Luiz vê a dele; o dono vê Comissões e nunca tem comissão ───────────────────
+  const luizCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  await luizCtx.addCookies([{ name: "bb_dev_session", value: LUIZ, url: base }]);
+  const lz = await luizCtx.newPage();
+  await goto(lz, "/b/comissoes");
+  check("Comissão: Luiz abre \"Minha comissão do mês\"", await lz.getByRole("heading", { name: "Minha comissão do mês", level: 1 }).count(), 1);
+  await goto(lz, "/b/comissoes/regra");
+  check("Comissão: Luiz não edita a regra", new URL(lz.url()).pathname === "/b/comissoes/regra" ? 0 : 1, 1);
+  await luizCtx.close();
+  await goto(p, "/b/comissoes");
+  check("Comissões: o dono vê a lista", await p.getByRole("heading", { name: "Comissões", level: 1 }).count(), 1);
+  check("Comissões: o dono (Paulo) aparece sem comissão", (await text(p)).includes("Dono: sem comissão") ? 1 : 0, 1);
+  check("Comissões: Luiz com pendente tem \"Registrar pagamento\"", (await text(p)).includes("Registrar pagamento") ? 1 : 0, 1);
+
+  // ── 3d. Metas: mês sem meta mostra "Definir metas" ─────────────────────────────────────────────
+  const emptyMonth = new Date(Date.now() - 200 * 86_400_000).toISOString().slice(0, 7);
+  await goto(p, `/b/metas?mes=${emptyMonth}`);
+  check("Metas vazia: botão Definir metas", await p.getByRole("link", { name: "Definir metas" }).count(), 1);
 
   // ── 4. Agenda em grade: tocar no vazio, agendar, arrastar, conflito e desfazer ────────────────
   const desk = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR" });

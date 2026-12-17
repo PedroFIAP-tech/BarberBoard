@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { goalProgress, sumGoals, workDays } from "./goals";
+import { goalProgress, hasTypeGoals, sumGoals, unitTargetTotal, workDays } from "./goals";
 
 const TER_A_SAB = [2, 3, 4, 5, 6];
 
@@ -160,5 +160,46 @@ describe("sumGoals", () => {
     );
     assert.deepEqual(sumGoals([]), { serviceCents: 0, extraCents: 0, productCents: 0 });
     assert.throws(() => sumGoals([{ serviceCents: -1, extraCents: 0, productCents: 0 }]), /goals\[0\]/);
+  });
+});
+
+describe("meta geral", () => {
+  const ZERO = { serviceCents: 0, extraCents: 0, productCents: 0 };
+  test("a geral manda no acompanhamento, mesmo sem meta por tipo", () => {
+    const p = goalProgress({
+      target: ZERO,
+      done: { serviceCents: 300_000, extraCents: 20_000, productCents: 10_000 },
+      totalWorkDays: 22,
+      elapsedWorkDays: 11,
+      remainingWorkDays: 11,
+      targetTotalCents: 660_000,
+    });
+    assert.equal(p.targetCents, 660_000);
+    assert.equal(p.doneCents, 330_000);
+    assert.equal(p.percentDone, 50);
+    assert.equal(p.dailyTargetCents, 30_000);
+    assert.equal(p.expectedToDateCents, 330_000);
+    assert.equal(p.differenceCents, 0);
+    assert.equal(p.updatedDailyCents, 30_000);
+    assert.equal(hasTypeGoals(ZERO), false);
+  });
+
+  test("com meta por tipo menor que a geral, o total ainda é a geral", () => {
+    const p = goalProgress({ target: { serviceCents: 100, extraCents: 0, productCents: 0 }, done: ZERO, totalWorkDays: 2, elapsedWorkDays: 1, remainingWorkDays: 1, targetTotalCents: 1000 });
+    assert.equal(p.targetCents, 1000);
+    assert.equal(p.byType.service.targetCents, 100);
+    assert.equal(hasTypeGoals({ serviceCents: 100, extraCents: 0, productCents: 0 }), true);
+  });
+
+  test("sem a geral (metas antigas), vale a soma dos tipos", () => {
+    const p = goalProgress({ target: { serviceCents: 100, extraCents: 50, productCents: 0 }, done: ZERO, totalWorkDays: 1, elapsedWorkDays: 1, remainingWorkDays: 0 });
+    assert.equal(p.targetCents, 150);
+  });
+
+  test("Unidade: a própria ou a soma das gerais dos barbeiros", () => {
+    assert.equal(unitTargetTotal(900_000, [500_000, 350_000]), 900_000);
+    assert.equal(unitTargetTotal(null, [500_000, 350_000]), 850_000);
+    assert.equal(unitTargetTotal(null, []), 0);
+    assert.throws(() => unitTargetTotal(-1, []));
   });
 });
