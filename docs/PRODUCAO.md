@@ -37,11 +37,15 @@ Na Vercel: Project → Settings → Environment Variables. Cada variável é mar
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | chave publicável prod | chave publicável dev | idem | idem |
 | `SUPABASE_SMS_HOOK_SECRET` | segredo do hook prod (`v1,whsec_...`) | segredo do hook dev | opcional | rota `/api/auth/otp-hook` (código por telefone) |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | gerados com `pnpm vapid:keys` (subject `mailto:<e-mail>`) | não precisa (sem push no Preview) | opcional (gere um par só seu) | avisos no celular (Web Push). Gere UMA vez: trocar as chaves obriga todo mundo a ligar os avisos de novo |
+| `WAITLIST_CRON_SECRET` | `openssl rand -hex 32` (pelo menos 32 caracteres) | não precisa | opcional | rota `/api/lista-espera/tick` da lista de espera. O mesmo valor vai no GitHub (abaixo) |
 | `BARBERBOARD_DEV_AUTH` | **nunca** | **nunca** | `1` só no Docker | logins de teste (o app ainda recusa na Vercel e com banco não local) |
 | `SEED_ALLOW_RESET` | **nunca** | **nunca** | `true` só no Docker | o seed apaga tudo (e recusa banco não local) |
 
 Fora da Vercel:
 
+- **GitHub → Settings → Secrets and variables → Actions**: secret `WAITLIST_CRON_SECRET` (o mesmo valor da Vercel)
+  e variable `APP_URL` (endereço de produção, sem barra no fim). O workflow "Lista de espera (prazos)" chama a
+  rota a cada 5 min; sem os dois, ele termina sem fazer nada.
 - **GitHub → Settings → Environments → `production` → secret `PROD_DIRECT_URL`**: a `DIRECT_URL` do Supabase
   de produção (porta 5432). Só o workflow de migrations lê. Não existe cópia dela na Vercel.
 - **Supabase prod → Authentication**: Providers (Google com o client id/secret do Google Cloud; Phone),

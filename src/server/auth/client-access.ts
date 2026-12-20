@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { getDb } from "@/lib/db";
 import { DEVICE_BOOKINGS_COOKIE, DEVICE_COOKIE_MAX_AGE, accessFrom, addDeviceToken, hashAccessToken, isAccessToken, newAccessToken, type BookingAccess } from "@/server/booking-access";
 import type { PushOwner } from "@/server/push/subscriptions";
+import type { WaitlistAccess } from "@/server/waitlist";
 import type { BookingActor } from "@/server/notifications";
 import { getSession, isStaff } from "./session";
 
@@ -68,4 +69,10 @@ export async function currentPushOwner(options: { create?: boolean } = {}): Prom
     return { profileId: session.userId, deviceKeyHash: null };
   }
   return { profileId: null, deviceKeyHash: await deviceKeyHash(options) };
+}
+
+/** Quem pede, para a lista de espera: o profile, a chave do aparelho e o cadastro da conta. */
+export async function currentWaitlistAccess(): Promise<WaitlistAccess> {
+  const [owner, customerId, deviceHash] = await Promise.all([currentPushOwner(), accountCustomerId(), deviceKeyHash()]);
+  return { profileId: owner.profileId, deviceKeyHash: deviceHash, customerId };
 }

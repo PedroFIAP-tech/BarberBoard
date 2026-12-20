@@ -179,6 +179,12 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   aviso. Cada um só vê as suas. O mesmo aviso vai para o celular (Web Push com VAPID, grátis) de quem ligou
   "Receber avisos no celular" naquele aparelho (no iPhone, só no app da Tela de Início); enviado depois do
   commit, e falha no push nunca quebra o agendamento.
+- Lista de espera: no Agendar, dia sem horário livre (para o serviço e o barbeiro, ou "Tanto faz") → "Entrar na
+  lista de espera deste dia" (exige avisos no celular ligados e nome + WhatsApp). Horário vagou (cliente cancelou ou
+  remarcou, barbeiro remarcou ou cancelou; "não veio" não conta): quem cabe recebe push e o 1º da fila tem 30 min
+  para aceitar; recusou ou expirou, a vez passa. Aceitar cria o agendamento (se alguém pegou antes, "já foi
+  preenchido"). Menos de 60 min para o horário [a confirmar]: sem fila, o primeiro que aceitar leva. Prazos sem cron
+  da Vercel (telas + GitHub Actions a cada 5 min). A lista do dia some quando o dia passa.
 - Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
   PriceRules ficam só para a importação. Preço dos combos: a confirmar.
 - Clube: plano confirmado 2 cortes por mês por R$ 89. A tela Clube mostra "Avulso sairia R$ X: você economiza R$ Y",

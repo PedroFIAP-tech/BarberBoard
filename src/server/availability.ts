@@ -1,12 +1,15 @@
 // Horários livres de um dia (servidor): lê faixas de trabalho, folgas/bloqueios e agendamentos
 // ativos e chama o domain (freeSlots). Usado no Agendar do cliente e no Encaixe da agenda.
 
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { freeSlots, type MinuteRange } from "@/domain/availability";
 import { dayBoundsBR, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 
 /** Status de agendamento que ocupam a agenda (iguais aos da EXCLUDE do banco). */
 export const ACTIVE_BOOKING_STATUSES = ["SCHEDULED", "IN_PROGRESS", "DONE"] as const;
+
+/** Também dentro de uma transação (lista de espera: confere o horário com a trava do dia). */
+type Db = PrismaClient | Prisma.TransactionClient;
 
 const minuteOfDayBR = (date: Date, dayStart: Date) => Math.round((date.getTime() - dayStart.getTime()) / 60_000);
 
@@ -21,7 +24,7 @@ export type BarberDay = {
 };
 
 /** Agenda de cada barbeiro ativo (ou de um só, com barberId) nos dias pedidos, em 3 consultas no total. */
-async function loadBarberDays(db: PrismaClient, dayKeys: string[], barberId?: string, ignoreBookingId?: string): Promise<Record<string, BarberDay[]>> {
+async function loadBarberDays(db: Db, dayKeys: string[], barberId?: string, ignoreBookingId?: string): Promise<Record<string, BarberDay[]>> {
   const sorted = [...dayKeys].sort();
   const start = dayBoundsBR(sorted[0]).start;
   const end = dayBoundsBR(sorted[sorted.length - 1]).end;
@@ -75,7 +78,7 @@ async function loadBarberDays(db: PrismaClient, dayKeys: string[], barberId?: st
  * entram inícios a partir de agora. O barbeiro menos ocupado vem primeiro ("Tanto faz").
  */
 export async function freeSlotsByBarber(
-  db: PrismaClient,
+  db: Db,
   { dayKey, durationMin, barberId, now = new Date(), stepMin = 15, ignoreBookingId }: { dayKey: string; durationMin: number; barberId?: string; now?: Date; stepMin?: number; ignoreBookingId?: string },
 ): Promise<{ barberId: string; barberName: string; slots: number[] }[]> {
   const days = (await loadBarberDays(db, [dayKey], barberId, ignoreBookingId))[dayKey];

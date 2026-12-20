@@ -87,6 +87,8 @@ model Barber {
   workingHours         WorkingHours[]
   scheduleBlocks       ScheduleBlock[]
   bookings             Booking[]
+  waitlistEntries      WaitlistEntry[]       @relation("WaitlistBarber")
+  waitlistOffers       WaitlistEntry[]       @relation("WaitlistOfferBarber")
   goals                Goal[]
   recurringExpenses    RecurringExpense[]
   commissionRules      CommissionRule[]
@@ -109,14 +111,15 @@ model Service {
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz
 
-  items        AppointmentItem[]
-  ruleItems    PriceRuleItem[]
+  items           AppointmentItem[]
+  ruleItems       PriceRuleItem[]
   /// Componentes deste combo (só quando category = COMBO).
-  components   ServiceComponent[] @relation("ComboComponents")
+  components      ServiceComponent[] @relation("ComboComponents")
   /// Combos de que este serviço faz parte.
-  partOfCombos ServiceComponent[] @relation("ComponentService")
-  bookings     Booking[]
-  menuComandas Appointment[]      @relation("AppointmentMenuService")
+  partOfCombos    ServiceComponent[] @relation("ComponentService")
+  bookings        Booking[]
+  waitlistEntries WaitlistEntry[]
+  menuComandas    Appointment[]      @relation("AppointmentMenuService")
 
   @@map("services")
 }
@@ -485,6 +488,7 @@ model Profile {
 
   notifications     Notification[]
   pushSubscriptions PushSubscription[]
+  waitlistEntries   WaitlistEntry[]
 
   @@map("profiles")
 }
@@ -501,10 +505,11 @@ model Customer {
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime       @updatedAt @map("updated_at") @db.Timestamptz
 
-  profile       Profile?
-  bookings      Booking[]
-  appointments  Appointment[]
-  subscriptions Subscription[]
+  profile         Profile?
+  bookings        Booking[]
+  appointments    Appointment[]
+  subscriptions   Subscription[]
+  waitlistEntries WaitlistEntry[]
 
   @@index([name])
   @@map("customers")
@@ -625,6 +630,7 @@ model Booking {
   comanda  Appointment?
 
   notifications Notification[]
+  waitlistEntry WaitlistEntry?
 
   @@index([barberId, startsAt])
   @@index([customerId, startsAt])
@@ -957,4 +963,65 @@ model CommissionPayout {
 
   @@index([barberId, month])
   @@map("commission_payouts")
+}
+
+// ─── Lista de espera ──────────────────────────────────────────────────────────
+
+enum WaitlistStatus {
+  /// Na fila, esperando vagar um horário.
+  WAITING
+  /// Com a vez: pode aceitar o horário oferecido até offerExpiresAt.
+  OFFERED
+  /// Aceitou: virou o agendamento bookingId.
+  ACCEPTED
+  /// Recusou a vez.
+  DECLINED
+  /// A vez expirou (30 min) ou o dia passou.
+  EXPIRED
+  /// Saiu da lista.
+  LEFT
+}
+
+enum WaitlistOfferMode {
+  /// Fila: só o primeiro tem a vez, por 30 min.
+  QUEUE
+  /// Horário em menos de 60 min: todos podem aceitar, o primeiro leva [a confirmar].
+  FIRST
+}
+
+/// Entrada na lista de espera de um dia (serviço, barbeiro ou qualquer um). Avisos vão para o profile
+/// (com conta) ou para a chave do aparelho (sem conta), os donos de PushSubscription.
+model WaitlistEntry {
+  id             String             @id @default(cuid())
+  customerId     String             @map("customer_id")
+  profileId      String?            @map("profile_id") @db.Uuid
+  deviceKeyHash  String?            @map("device_key_hash")
+  day            DateTime           @db.Date
+  serviceId      String             @map("service_id")
+  /// null = qualquer barbeiro ("Tanto faz").
+  barberId       String?            @map("barber_id")
+  durationMin    Int                @map("duration_min")
+  status         WaitlistStatus     @default(WAITING)
+  joinedAt       DateTime           @default(now()) @map("joined_at") @db.Timestamptz
+  offerBarberId  String?            @map("offer_barber_id")
+  offerStartsAt  DateTime?          @map("offer_starts_at") @db.Timestamptz
+  offerExpiresAt DateTime?          @map("offer_expires_at") @db.Timestamptz
+  offerMode      WaitlistOfferMode? @map("offer_mode")
+  bookingId      String?            @unique @map("booking_id")
+  resolvedAt     DateTime?          @map("resolved_at") @db.Timestamptz
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime           @updatedAt @map("updated_at") @db.Timestamptz
+
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  profile     Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  barber      Barber?  @relation("WaitlistBarber", fields: [barberId], references: [id], onDelete: Restrict)
+  offerBarber Barber?  @relation("WaitlistOfferBarber", fields: [offerBarberId], references: [id], onDelete: Restrict)
+  booking     Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([day, status, joinedAt])
+  @@index([status, offerExpiresAt])
+  @@index([profileId])
+  @@index([deviceKeyHash])
+  @@map("waitlist_entries")
 }

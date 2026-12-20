@@ -23,6 +23,7 @@ import { dayBoundsBR, toDayKeyBR } from "@/lib/dates";
 import { freeSlotsByBarber } from "./availability";
 import { CommissionError, freezeComandaCommission, releaseComandaCommission } from "./commissions";
 import { activeSubscriptionOf, cutsUsedInCycle } from "./subscriptions";
+import { releaseSlot } from "./waitlist";
 
 type Tx = Prisma.TransactionClient;
 
@@ -653,15 +654,20 @@ export async function undoBookingNoShow(db: PrismaClient, input: { bookingId: st
  * agendamento do encaixe, se houver. Comanda de agendamento do cliente usa "Não veio".
  */
 export async function discardWalkIn(db: PrismaClient, input: { id: string; now: Date }): Promise<void> {
-  await db.$transaction(async (tx) => {
+  const freed = await db.$transaction(async (tx) => {
     const comanda = await lockOpenComanda(tx, input.id);
+    let slot: { barberId: string; startsAt: Date } | null = null;
     if (comanda.booking_id) {
       const booking = await lockBooking(tx, comanda.booking_id);
       if (booking.origin === "CLIENT_APP") throw new ComandaError("Comanda de agendamento do cliente: use “Cliente não veio”.");
       await tx.booking.update({ where: { id: booking.id }, data: { status: "CANCELLED", cancelledAt: input.now } });
+      slot = { barberId: booking.barber_id, startsAt: booking.starts_at };
     }
     await tx.appointment.delete({ where: { id: input.id } });
+    return slot;
   });
+  // O barbeiro cancelou um horário marcado: a lista de espera do dia fica sabendo (só horário futuro).
+  if (freed) await releaseSlot(db, freed, input.now);
 }
 
 // ─── Leitura da tela ────────────────────────────────────────────────────────
