@@ -81,6 +81,8 @@ prisma.config.ts     CLI do Prisma usa DIRECT_URL; seed configurado aqui
 next.config.ts       redirects dos endereços antigos para /b/*, limite de upload, origens do Codespace
 scripts/test-db.sh   Postgres temporário em Docker para pnpm test:db (no CI, o Postgres de serviço via TEST_DB_URL)
 scripts/supabase-mimic.sql  imitação mínima dos schemas auth e storage do Supabase (pnpm test:db e CI)
+scripts/vapid-keys.ts  pnpm vapid:keys: gera as chaves VAPID dos avisos no celular (só mostra na tela)
+public/sw.js         service worker: só os avisos no celular (push e toque no aviso), sem cache
 scripts/setup-producao.ts, set-role.ts, reset-piloto.ts, cli-db.ts  pnpm setup:producao, pnpm set-role e pnpm reset:piloto (ver docs/PRODUCAO.md)
 .github/workflows/   ci.yml (todo PR) e migrate-production.yml (migrations de produção, manual, com aprovação)
 scripts/screenshots.*  pnpm screenshots: Postgres em Docker + seed + build + Playwright → /screenshots/
@@ -102,9 +104,9 @@ src/
 |---|---|
 | `app/` | Montar a tela e receber o formulário. Páginas leem o banco dentro de `<Suspense>`. Actions são finas: validam com zod, chamam `server/`, chamam `revalidatePath("/", "layout")` quando muda algo que a navegação mostra, e redirecionam ou devolvem `{ error }`. |
 | `components/` | Exibição e interação. Client Components só quando precisam de estado (editor de itens, formulários com `useActionState`, navegação com `usePathname`). |
-| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), atendimentos por dia do Mês no desktop (`agenda-month`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Papéis: quem é equipe, quem tem acesso de dono (OWNER e ADMIN), o papel no arrastar e o nome na tela (`roles`). Calendário: limites, dias desabilitados com o motivo, teclado, texto e marcas de cada dia (`date-picker`). Comissão: quem recebe (só barbeiro com regra; dono e administrador nunca), regra do mês pela vigência, taxa rateada pelos itens, base líquida (produto com ou sem custo), clube por assinante, resumo do mês e trecho do ritmo (`commission`). Tudo testável sem banco. |
+| `domain/` | Regras e contas: preço/taxa (`pricing`), regras de valor (`price-rules`), itens da visita (`visit-items`), prévia da importação (`import-preview`), relatórios (`reports`), fechamento (`closing`), barra do poste (`pole`), tela Lançar (`quick-launch`), catálogo, despesas. Fase ecossistema: WhatsApp (`phone`), horários livres e ocupação em minutos do dia (`availability`), comanda: desconto rateado, pagamentos, clube (`comanda`), clube: situação e ciclo (`subscription`), gaveta e ticket de quem pagou (`cash`), indicadores das planilhas do dono (`indicators`), mês a mês com média dos meses fechados (`monthly`), metas e dias de trabalho (`goals`). Fase 4: dia da agenda com livres, atual e números (`agenda-day`), totais do Caixa: entrou, clientes que pagaram, ticket de quem pagou, por forma, por barbeiro e gaveta (`cash-day`), itens do serviço do menu, colunas da comanda aberta e fechada, restante e oferta de clube (`comanda-flow`). Fase 5: períodos dia/semana/mês/ano e comparação (`periods`), indicadores de um trecho e ocupação (`period-indicators`), "O que mudou" do mês a mês (`monthly-note`). Fase 6: dia da despesa fixa no mês (`recurring`), sumidos e textos de clientes (`customers`), validar a semana e copiar dia dos Horários (`work-week`). Agenda em grade: blocos por horário em raias, faixas indisponíveis com o motivo e horário vazio tocado (`agenda-grid`), lotação do dia (fechado, lotado, quase cheio a partir de 70%, com vaga) e semanas do mês (`month-load`), atendimentos por dia do Mês no desktop (`agenda-month`), arrastar para remarcar: pode pegar, pode soltar e o motivo, confirmação só ao trocar de barbeiro ou de dia, mensagem do "Avisar no WhatsApp" (`agenda-move`). Avisos no celular: texto, aparelho e estado do botão (`push`). Papéis: quem é equipe, quem tem acesso de dono (OWNER e ADMIN), o papel no arrastar e o nome na tela (`roles`). Calendário: limites, dias desabilitados com o motivo, teclado, texto e marcas de cada dia (`date-picker`). Comissão: quem recebe (só barbeiro com regra; dono e administrador nunca), regra do mês pela vigência, taxa rateada pelos itens, base líquida (produto com ou sem custo), clube por assinante, resumo do mês e trecho do ritmo (`commission`). Tudo testável sem banco. |
 | `schemas/` | Conversão e validação da entrada (ex.: "45,90" → 4590; JSON do editor de itens → `ItemInput[]`). |
-| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (dias da agenda lidos de uma vez para a lista, o Dia e a Semana; lotação dos dias; remarcar pelo arrastar com `moveBookingByStaff`; encaixe; bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Comissão: `commissions.ts` (congela na finalização e na mensalidade, regras, telas e pagamento). Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
+| `server/` | Única camada que usa o Prisma. Recebe o client como parâmetro (`db`), o que permite testar contra um Postgres temporário. Lança erros de negócio com mensagem pronta para a tela (`VisitItemsError`, `CatalogError`, `ExpenseError`, `ImportFileError`, `ImportStateError`, `ConfirmationError`, `ComandaError`, `GoalError`). Fase 4: `comanda.ts` (fluxo da comanda com travas FOR UPDATE e idempotência por `requestId`) e `agenda.ts` (dias da agenda lidos de uma vez para a lista, o Dia e a Semana; lotação dos dias; remarcar pelo arrastar com `moveBookingByStaff`; encaixe; bloqueios). Fase 5: `numbers.ts`, `goals.ts`, `export-xlsx.ts`. Comissão: `commissions.ts` (congela na finalização e na mensalidade, regras, telas e pagamento). Avisos no celular: `push/` (envio depois do commit, inscrições). Fase 6: `fees.ts`, `schedule.ts`, `club-admin.ts`, `customers.ts` e `receipts/` (interface `ReceiptStorage`: Supabase Storage no bucket privado "receipts" com link assinado de 60 s, disco local em `var/receipts` só em dev, ou desligado). |
 | `importers/` | Ler o .xlsx do App Barber e normalizar as linhas. Não sabe nada de banco. |
 | `lib/` | `getDb()` (client criado no primeiro uso), dinheiro, datas no fuso de Brasília, rótulos pt-BR, log de erro sem dados. |
 | `prisma/` | Schema, migrations (nunca editar uma existente) e seed (só dev). |
@@ -215,6 +217,9 @@ testes de banco.
 - `notifications` foge da regra "a equipe lê tudo": cada um só lê as suas (`own_read`: `profile_id = app.uid()`
   e papel de equipe; nem o dono lê as dos outros) e não há policy de escrita. No servidor, toda consulta
   filtra pelo perfil da sessão.
+- `push_subscriptions` (avisos no celular): cada um só lê as suas (`own_read`: `profile_id = app.uid()`); a do
+  cliente sem conta (só `device_key_hash`) não é lida por ninguém fora do servidor. Sem policy de escrita.
+  CHECK: tem dono (profile ou chave do aparelho) e endpoint https.
 - **ADMIN** (administrador do sistema, sem barbeiro): os acessos do OWNER no servidor (`hasOwnerAccess`
   em `domain/roles.ts`, usado por `requireOwner` e pelas telas) e no RLS. Nunca aparece como barbeiro:
   colunas da Agenda, "Tanto faz", Números/Metas por barbeiro e filtros vêm da tabela `Barber`, onde ele
@@ -434,7 +439,29 @@ do toast e a referência para "Desfazer"; `revalidatePath` atualiza a tela.
 - **Chegar sozinho**: `useTick` (o relógio de ~30 s da Agenda: aba visível e volta do foco) lê
   `GET /b/notificacoes` sem recarregar a tela, então vale em qualquer tela e não atrapalha formulário nem
   arrastar. O que chega depois de abrir o app vira aviso no canto de cima por 8 s; o que já estava não lido
-  fica só no contador. Sem Data API do Supabase e sem push no celular (fica para depois).
+  fica só no contador. Sem Data API do Supabase.
+
+### Avisos no celular (Web Push com VAPID; botão no Mais, no sininho, em Conta e em Meus horários)
+- **Mesmos eventos do sininho**: `notifyClientAction` devolve o aviso do celular para os mesmos destinatários
+  (`StaffPush`); `createBooking`, `rescheduleBooking` e `cancelBooking` chamam `pushStaff` **depois do commit**.
+  Texto em `domain/push.ts` (`staffPushText`): título "Novo agendamento" e "João, Corte com Luiz, qui 18/12 às
+  15:00" (só o primeiro nome do cliente: o aviso aparece na tela bloqueada). Tocar abre o dia na Agenda, na
+  coluna do barbeiro. O que a equipe faz não gera push (mesma regra do sininho).
+- **Envio** (`server/push/send.ts`, `sendPush`): nunca lança (falha vira log só com o nome do erro). 404/410
+  do serviço de push = inscrição morta, a linha é apagada; outros erros ficam em `last_error`. O entregador
+  (`server/push/sender.ts`) é a lib `web-push` com `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`;
+  sem as 3, ninguém recebe e o botão mostra "ainda não configurado". Os testes trocam o entregador
+  (`setPushSenderForTests`).
+- **Inscrição** (`push_subscriptions`, `server/push/subscriptions.ts`, actions em `app/push/actions.ts`): uma linha
+  por aparelho (endpoint único). Dono: o profile (equipe ou cliente com conta) ou, sem conta, o sha256 da chave
+  do aparelho (cookie httpOnly `bb_aparelho`, `deviceKeyHash`). Inscrever de novo o mesmo endpoint troca o dono.
+- **Tela** (`components/push/push-toggle.tsx`): só pede permissão no toque; registra o `public/sw.js` (só push,
+  sem cache) e assina com a chave pública lida por Server Action. Estados (`pushUiState`): não configurado,
+  iPhone fora da Tela de Início (explica Compartilhar → Adicionar à Tela de Início), navegador sem suporte,
+  bloqueado (explica onde liberar), ligado ("Desligar neste aparelho") e desligado. Convite do cliente
+  (`PushInvite`) no Pronto e em Meus horários depois de agendar.
+- **App instalado**: `app/manifest.ts` (standalone, ícones `public/icon-192.png` e `icon-512.png`) e
+  `appleWebApp.capable`: no iPhone o push só existe no app aberto pelo ícone da Tela de Início.
 
 ### Comandas (`/b/comandas?dia=&barbeiro=<id>|todos&filtro=abertas|finalizadas|nao-veio|todas`)
 - Lista das comandas do app do dia (`server/comandas.ts` → `listComandas`): abertas e finalizadas (comanda

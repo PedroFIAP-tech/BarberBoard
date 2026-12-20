@@ -483,7 +483,8 @@ model Profile {
   barber   Barber?   @relation(fields: [barberId], references: [id], onDelete: SetNull)
   customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
 
-  notifications Notification[]
+  notifications     Notification[]
+  pushSubscriptions PushSubscription[]
 
   @@map("profiles")
 }
@@ -659,6 +660,29 @@ model Notification {
   @@index([profileId, createdAt])
   @@index([bookingId])
   @@map("notifications")
+}
+
+/// Aparelho inscrito nos avisos no celular (Web Push). Equipe e cliente com conta: profileId. Cliente
+/// sem conta: deviceKeyHash (sha256 da chave do cookie bb_aparelho). Endpoint 404/410 = apagado.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  profileId     String?   @map("profile_id") @db.Uuid
+  deviceKeyHash String?   @map("device_key_hash")
+  endpoint      String    @unique
+  p256dh        String
+  auth          String
+  /// "iPhone", "Android", "Computador" (só para mostrar).
+  device        String?
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  lastError     String?   @map("last_error")
+  lastErrorAt   DateTime? @map("last_error_at") @db.Timestamptz
+
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+  @@index([deviceKeyHash])
+  @@map("push_subscriptions")
 }
 
 // ─── Catálogo: combos ─────────────────────────────────────────────────────────

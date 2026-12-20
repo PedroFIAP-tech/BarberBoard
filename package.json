@@ -21,6 +21,7 @@
     "demo": "bash scripts/demo.sh",
     "setup:producao": "tsx scripts/setup-producao.ts",
     "set-role": "tsx scripts/set-role.ts",
+    "vapid:keys": "tsx scripts/vapid-keys.ts",
     "reset:piloto": "tsx scripts/reset-piloto.ts"
   },
   "dependencies": {
@@ -43,6 +44,7 @@
     "react-dom": "19.3.0",
     "recharts": "^3.10.1",
     "tw-animate-css": "^1.4.0",
+    "web-push": "3.6.7",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -50,6 +52,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/web-push": "^3.6.4",
     "dotenv": "^18.0.9",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",

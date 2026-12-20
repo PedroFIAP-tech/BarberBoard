@@ -3,8 +3,11 @@
 // ignora o RLS; a policy own_read é a segunda barreira).
 
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
+import { agendaHref } from "@/components/agenda/agenda-url";
+import { staffPushText, type PushPayload } from "@/domain/push";
 import { NOTIFICATION_TITLES, notificationText, receivedLabel, recipientsOf, type NotificationFeed, type NotificationKind, type SlotInfo } from "@/domain/notifications";
 import { toDayKeyBR } from "@/lib/dates";
+import { sendPush } from "./push/send";
 
 /** Quantas aparecem na lista (o contador conta todas). */
 export const FEED_SIZE = 30;
@@ -21,16 +24,22 @@ type ClientAction = {
   now: Date;
 };
 
-/** Grava os avisos dentro da transação da ação: se ela falhar, não fica aviso; se valer, ninguém fica sem. */
-export async function notifyClientAction(tx: Prisma.TransactionClient, { kind, bookingId, from, actor = "CLIENT", now }: ClientAction): Promise<void> {
-  if (actor === "STAFF") return;
+/** O mesmo aviso, para o celular de quem recebeu no sininho (enviado depois do commit, ver push/send.ts). */
+export type StaffPush = { profileIds: string[]; payload: PushPayload };
+
+/**
+ * Grava os avisos dentro da transação da ação: se ela falhar, não fica aviso; se valer, ninguém fica sem.
+ * Devolve o aviso do celular para os mesmos destinatários (null = ninguém), para enviar depois do commit.
+ */
+export async function notifyClientAction(tx: Prisma.TransactionClient, { kind, bookingId, from, actor = "CLIENT", now }: ClientAction): Promise<StaffPush | null> {
+  if (actor === "STAFF") return null;
   const booking = await tx.booking.findUniqueOrThrow({
     where: { id: bookingId },
     select: { barberId: true, startsAt: true, customer: { select: { name: true } }, service: { select: { name: true } }, barber: { select: { name: true } } },
   });
   const profiles = await tx.profile.findMany({ where: { role: { not: "CLIENT" } }, select: { id: true, role: true, barberId: true } });
   const recipients = recipientsOf(profiles, from ? [booking.barberId, from.barberId] : [booking.barberId]);
-  if (recipients.length === 0) return;
+  if (recipients.length === 0) return null;
   const text = notificationText({
     kind,
     customerName: booking.customer.name,
@@ -39,6 +48,15 @@ export async function notifyClientAction(tx: Prisma.TransactionClient, { kind, b
     from,
   });
   await tx.notification.createMany({ data: recipients.map((profileId) => ({ profileId, kind, bookingId, text, createdAt: now })) });
+  const push = staffPushText({ kind, customerName: booking.customer.name, serviceName: booking.service.name, barberName: booking.barber.name, startsAt: booking.startsAt, from });
+  // Tocar no aviso abre o dia na Agenda, na coluna do barbeiro do horário.
+  const url = agendaHref({ dia: toDayKeyBR(booking.startsAt), barbeiro: booking.barberId, visao: "dia" });
+  return { profileIds: recipients, payload: { ...push, url, tag: `agendamento-${bookingId}` } };
+}
+
+/** Envia o aviso do celular de notifyClientAction. Nunca lança (ver sendPush). */
+export async function pushStaff(db: PrismaClient, push: StaffPush | null, now: Date = new Date()): Promise<void> {
+  if (push) await sendPush(db, { profileIds: push.profileIds }, push.payload, now);
 }
 
 export async function getNotificationFeed(db: PrismaClient, profileId: string, now: Date): Promise<NotificationFeed> {
