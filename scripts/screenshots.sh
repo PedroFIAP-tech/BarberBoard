@@ -32,6 +32,9 @@ done
 export DATABASE_URL="$URL" DIRECT_URL="$URL"
 # DevAuth: sessão fictícia por cookie (só liga com banco local; ver src/server/auth/dev-auth.ts).
 export BARBERBOARD_DEV_AUTH=1
+# Avisos no celular: chaves VAPID descartáveis desta rodada (o botão aparece; nada sai para a internet,
+# os endpoints do e2e são falsos). Nunca as de produção.
+eval "$(pnpm exec tsx -e 'import w from "web-push"; const k = w.generateVAPIDKeys(); console.log(`export VAPID_PUBLIC_KEY=${k.publicKey} VAPID_PRIVATE_KEY=${k.privateKey} VAPID_SUBJECT=mailto:teste@exemplo.com`)')"
 pnpm exec prisma migrate deploy
 SEED_ALLOW_RESET=true pnpm exec tsx prisma/seed.ts >/dev/null
 if [ "${E2E:-}" = "1" ]; then

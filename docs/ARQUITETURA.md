@@ -682,6 +682,10 @@ Desde a fase 2 do ecossistema o app é escuro (preto e branco), como no canvas a
   (despesa Comissão, PAGA, toque duplo, desfazer recusado) e o lucro dos Números sem contar duas vezes.
 - `src/domain/commission.test.ts`: as contas da comissão (rateio da taxa e do desconto, combo, produto com
   e sem custo, vigência no meio do mês, clube por assinante, OWNER/ADMIN nunca).
+- `src/server/push/push.db.test.ts` (entregador falso, nada sai para a internet): push só para o barbeiro do
+  horário, o dono e o administrador; ação da equipe não avisa; 404/410 apaga a inscrição e outro erro fica em
+  `last_error`; falha no push não quebra o agendamento; RLS e CHECKs de `push_subscriptions`. `pnpm screenshots`
+  e `pnpm e2e` geram chaves VAPID descartáveis por rodada.
 - `src/server/setup/setup.db.test.ts`: o setup de produção cria só o que falta e não muda o que existe; rodar
   de novo não cria nada; o set-role só vale para quem já entrou e não liga dois perfis ao mesmo barbeiro.
 - Testes de banco só rodam se `TEST_DATABASE_URL` for `localhost`/`127.0.0.1` (proteção contra apontar
