@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AgendaGrid, type GridColumnProp } from "@/components/agenda/agenda-grid";
+import { DayWaitlist } from "@/components/agenda/day-waitlist";
 import { AgendaMonth, type MonthDayProp } from "@/components/agenda/agenda-month";
 import { AgendaSections, CurrentCard } from "@/components/agenda/agenda-list";
 import { agendaHref, ALL_BARBERS, calendarLoadUrl, parseVisao, VISOES, type AgendaVisao } from "@/components/agenda/agenda-url";
@@ -26,6 +27,7 @@ import { unionRanges, WEEKDAY_SHORT } from "@/domain/booking-rules";
 import { formatDayRangeBR, formatMonthLongBR, isValidDayKey, monthKeyOf, shiftDayKey, shiftMonthKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { moveActorRole } from "@/domain/roles";
 import { getDb } from "@/lib/db";
+import { listDayWaitlist, refreshWaitlist } from "@/server/waitlist";
 import { columnOf, getAgendaDays, getAgendaView, getDaysLoad, getWalkInOptions, listAgendaServices, loadDayKeys, type AgendaDayInputs } from "@/server/agenda";
 import { requireStaff } from "@/server/auth/session";
 
@@ -129,7 +131,9 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
 
   const calendarDays = visao === "mes" ? monthDays(monthKey) : [];
 
-  const [loads, view, weekData, monthData, services, walkIn] = await Promise.all([
+  // A vez de 30 min da lista de espera é reavaliada ao abrir a Agenda (não depende de cron).
+  if (visao === "dia" || visao === "lista") await refreshWaitlist(db, now, dayKey);
+  const [loads, view, weekData, monthData, services, walkIn, waitlist] = await Promise.all([
     getDaysLoad(db, { dayKeys: loadDayKeys(monthKey, stripDays), barberIds, now }),
     visao === "dia" || visao === "lista" ? getAgendaView(db, { dayKey, barberIds, now }) : Promise.resolve(null),
     visao === "semana" ? getAgendaDays(db, { dayKeys: weekDays, barberIds, now }) : Promise.resolve(null),
@@ -137,6 +141,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
     visao === "mes" ? getAgendaDays(db, { dayKeys: calendarDays.map((d) => d.dayKey), barberIds, now }) : Promise.resolve(null),
     visao !== "lista" ? listAgendaServices(db) : Promise.resolve([]),
     visao === "lista" && dayKey >= today ? getWalkInOptions(db, { dayKey, barberIds, now }) : Promise.resolve(null),
+    visao === "dia" || visao === "lista" ? listDayWaitlist(db, dayKey, now) : Promise.resolve([]),
   ]);
 
   let columns: GridColumnProp[] = [];
@@ -223,6 +228,8 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
           {visao === "dia" && view && (
             <>
               {view.day.current && <CurrentCard current={view.day.current} />}
+              {/* Acima da grade: na visão Dia a grade ocupa a altura da tela. */}
+              <DayWaitlist items={waitlist} />
               {view.day.sections.length === 0 && monday && (
                 <Notice tone="neutro" title="A barbearia fecha às segundas">
                   Toque em outro dia na faixa de cima.
@@ -302,6 +309,7 @@ async function AgendaScreen({ searchParams }: { searchParams: PageProps<"/b/agen
                 dayKey={dayKey}
                 nextBookingId={view.day.current && view.day.current.row.type === "booking" && !view.day.current.row.comanda ? view.day.current.row.id : null}
               />
+              <DayWaitlist items={waitlist} />
               {walkIn && walkIn.services.length > 0 && (
                 <WalkInForm
                   key={`${dayKey}-${selected}`}

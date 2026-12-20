@@ -6,16 +6,19 @@ import { DayPickerLink } from "@/components/calendar/date-picker";
 import { DayStrip } from "@/components/calendar/day-strip";
 import { bookingHref, one, type BookingParams } from "@/components/client/booking-url";
 import { BarberAvatar, ClientTop, ServiceRow, dayLabel } from "@/components/client/parts";
+import { WaitlistJoin } from "@/components/client/waitlist-join";
 import { bigActionClass } from "@/components/ui-barber/buttons";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { Notice } from "@/components/ui-barber/notice";
 import { SectionTitle } from "@/components/ui-barber/screen-top";
 import { WEEKDAY_LONG, slotPeriods } from "@/domain/booking-rules";
 import type { DayMarks } from "@/domain/date-picker";
-import { weekdayOfDayKey } from "@/lib/dates";
+import { toDayKeyBR, weekdayOfDayKey } from "@/lib/dates";
 import { getDb } from "@/lib/db";
 import { cn } from "@/lib/utils";
-import { currentBookingAccess } from "@/server/auth/client-access";
+import { accountCustomerId, currentBookingAccess, currentWaitlistAccess } from "@/server/auth/client-access";
+import { getOwnCustomer } from "@/server/customers-public";
+import { isOnWaitlist, refreshWaitlist } from "@/server/waitlist";
 import { BOOKING_TAKEN_MESSAGE, BookingError, getBookingDayMarks, getBookingPicker, type PickerView } from "@/server/booking";
 import { rescheduleAction } from "./actions";
 
@@ -87,11 +90,23 @@ async function Agendar({ searchParams }: { searchParams: PageProps<"/agendar">["
     );
   }
 
-  const marks = await getBookingDayMarks(getDb(), view, new Date());
-  return <SlotPicker view={view} marks={marks} taken={one(sp.erro) === "ocupado"} />;
+  const now = new Date();
+  const marks = await getBookingDayMarks(getDb(), view, now);
+  // Dia aberto e sem horário livre (agendar, não remarcar): dá para entrar na lista de espera.
+  let waitlist: WaitlistOffer | null = null;
+  if (!view.reschedule && view.dayOpen && view.slots.length === 0 && view.dayKey >= toDayKeyBR(now)) {
+    const db = getDb();
+    await refreshWaitlist(db, now, view.dayKey);
+    const [already, customerId] = await Promise.all([isOnWaitlist(db, await currentWaitlistAccess(), view.dayKey), accountCustomerId()]);
+    const account = customerId ? await getOwnCustomer(db, customerId) : null;
+    waitlist = { already, account: account ? { name: account.name, whatsappDisplay: account.whatsappDisplay } : null };
+  }
+  return <SlotPicker view={view} marks={marks} taken={one(sp.erro) === "ocupado"} waitlist={waitlist} />;
 }
 
-function SlotPicker({ view, marks, taken }: { view: Extract<PickerView, { kind: "slots" }>; marks: DayMarks; taken: boolean }) {
+type WaitlistOffer = { already: boolean; account: { name: string; whatsappDisplay: string | null } | null };
+
+function SlotPicker({ view, marks, taken, waitlist }: { view: Extract<PickerView, { kind: "slots" }>; marks: DayMarks; taken: boolean; waitlist: WaitlistOffer | null }) {
   const base: BookingParams = { servico: view.reschedule ? undefined : view.service.id, remarcar: view.reschedule?.id, barbeiro: view.barberChoice, dia: view.dayKey };
   const chosenBarber = view.barbers.find((b) => b.id === view.barberChoice);
   const weekdayName = WEEKDAY_LONG[weekdayOfDayKey(view.dayKey)].toLowerCase();
@@ -202,7 +217,29 @@ function SlotPicker({ view, marks, taken }: { view: Extract<PickerView, { kind: 
         {!view.dayOpen ? (
           <Notice>Fechado neste dia. Escolha outro dia.</Notice>
         ) : view.slots.length === 0 ? (
-          <Notice>Sem horários livres neste dia. Escolha outro dia{chosenBarber ? " ou “Tanto faz”" : ""}.</Notice>
+          <>
+            <Notice>Sem horários livres neste dia. Escolha outro dia{chosenBarber ? " ou “Tanto faz”" : ""}, ou entre na lista de espera.</Notice>
+            {waitlist?.already ? (
+              <Notice
+                title="Você já está na lista de espera deste dia"
+                action={
+                  <Link href="/meus-horarios" className="inline-flex min-h-11 items-center font-semibold underline">
+                    Ver sua posição em Meus horários
+                  </Link>
+                }
+              />
+            ) : (
+              waitlist && (
+                <WaitlistJoin
+                  dayLabel={`${weekdayName}, ${dayNumber}`}
+                  serviceId={view.service.id}
+                  barberId={view.barberChoice === "any" ? "" : view.barberChoice}
+                  dayKey={view.dayKey}
+                  account={waitlist.account}
+                />
+              )
+            )}
+          </>
         ) : (
           slotPeriods(view.slots.map((s) => s.start)).map((period) => (
             <div key={period.label} className="space-y-2">
