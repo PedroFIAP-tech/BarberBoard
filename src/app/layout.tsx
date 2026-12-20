@@ -19,7 +19,8 @@ export const metadata: Metadata = {
   title: "Barbearia PH",
   description: "Agende seu horário na Barbearia PH",
   // "Adicionar à Tela de Início" do iPhone: nome fixo embaixo do ícone (o ícone é src/app/apple-icon.png).
-  appleWebApp: { title: "Barbearia PH" },
+  // capable: abre em tela cheia pelo ícone (sem a barra do Safari): é o que permite os avisos no celular no iPhone.
+  appleWebApp: { title: "Barbearia PH", capable: true, statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {

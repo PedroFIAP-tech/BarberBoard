@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Clock, CreditCard, Crown, FileUp, HandCoins, ListChecks, LogOut, Scale, Tags, Target, Wallet } from "lucide-react";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PushToggle } from "@/components/push/push-toggle";
 import { MenuSection, type MenuEntry } from "@/components/ui-barber/menu-list";
 import { Notice, StatusBadge } from "@/components/ui-barber/notice";
 import { ScreenTop } from "@/components/ui-barber/screen-top";
@@ -69,6 +70,12 @@ async function Menu({ searchParams }: { searchParams: PageProps<"/b/mais">["sear
         {money.length > 0 && <MenuSection title="Dinheiro" entries={money} />}
         <MenuSection title="Barbearia" entries={visible(SHOP)} />
         <MenuSection title="Histórico do App Barber" entries={history} />
+        <section aria-labelledby="menu-avisos" className="space-y-2">
+          <h2 id="menu-avisos" className="text-[1.375rem] leading-7 font-bold text-tinta-2">
+            Avisos no celular
+          </h2>
+          <PushToggle audience="equipe" title="Receber avisos no celular" className="border-t border-linha pt-3" />
+        </section>
         <section aria-labelledby="menu-conta" className="space-y-1.5">
           <h2 id="menu-conta" className="text-[1.375rem] leading-7 font-bold text-tinta-2">
             Conta
