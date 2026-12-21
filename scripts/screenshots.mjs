@@ -7,7 +7,7 @@
 
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { chromium } from "playwright";
+import { launchBrowser } from "./test-browser.mjs";
 
 const [base = "http://localhost:3100", out = "screenshots"] = process.argv.slice(2);
 const host = new URL(base).hostname;
@@ -137,7 +137,7 @@ const SCREENS = only ? ALL_SCREENS.filter((s) => only.includes(s.name)) : ALL_SC
 const WIDTHS = process.env.SHOTS_WIDTHS ? process.env.SHOTS_WIDTHS.split(",").map(Number) : [390, 1280, 1440];
 
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 const problems = [];
 
 try {

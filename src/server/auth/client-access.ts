@@ -2,7 +2,9 @@
 // Usado pelas telas e actions públicas da visão do cliente (Agendar, Meus horários).
 
 import { cookies } from "next/headers";
-import { DEVICE_BOOKINGS_COOKIE, DEVICE_COOKIE_MAX_AGE, accessFrom, addDeviceToken, type BookingAccess } from "@/server/booking-access";
+import { getDb } from "@/lib/db";
+import { DEVICE_BOOKINGS_COOKIE, DEVICE_COOKIE_MAX_AGE, accessFrom, addDeviceToken, hashAccessToken, isAccessToken, newAccessToken, type BookingAccess } from "@/server/booking-access";
+import type { PushOwner } from "@/server/push/subscriptions";
 import type { BookingActor } from "@/server/notifications";
 import { getSession, isStaff } from "./session";
 
@@ -32,4 +34,38 @@ export async function rememberDeviceToken(token: string): Promise<void> {
     path: "/",
     maxAge: DEVICE_COOKIE_MAX_AGE,
   });
+}
+
+// ─── Chave do aparelho (avisos no celular e lista de espera sem conta) ─────────
+
+/** Cookie com a chave aleatória deste aparelho; o banco guarda só o sha256 (push_subscriptions, waitlist). */
+export const DEVICE_KEY_COOKIE = "bb_aparelho";
+
+/** sha256 da chave deste aparelho, ou null se ainda não tem. `create` (só em Server Action) cria a chave. */
+export async function deviceKeyHash(options: { create?: boolean } = {}): Promise<string | null> {
+  const store = await cookies();
+  const current = store.get(DEVICE_KEY_COOKIE)?.value;
+  if (isAccessToken(current)) return hashAccessToken(current);
+  if (!options.create) return null;
+  const key = newAccessToken();
+  store.set(DEVICE_KEY_COOKIE, key, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production" && !process.env.BARBERBOARD_DEV_AUTH,
+    path: "/",
+    maxAge: DEVICE_COOKIE_MAX_AGE,
+  });
+  return hashAccessToken(key);
+}
+
+/**
+ * Dono das inscrições de aviso deste pedido: o profile de quem entrou (equipe ou cliente com conta) ou,
+ * sem conta, a chave do aparelho. `create` cria a chave se faltar (só em Server Action).
+ */
+export async function currentPushOwner(options: { create?: boolean } = {}): Promise<PushOwner> {
+  const session = await getSession();
+  if (session && (await getDb().profile.count({ where: { id: session.userId } })) > 0) {
+    return { profileId: session.userId, deviceKeyHash: null };
+  }
+  return { profileId: null, deviceKeyHash: await deviceKeyHash(options) };
 }

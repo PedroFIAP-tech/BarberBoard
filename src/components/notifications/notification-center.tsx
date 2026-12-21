@@ -11,6 +11,7 @@ import { markAllReadAction, markReadAction } from "@/app/b/notificacoes/actions"
 import { agendaHref } from "@/components/agenda/agenda-url";
 import { useTick } from "@/components/agenda/use-auto-refresh";
 import { pillClass } from "@/components/ui-barber/buttons";
+import { PushToggle } from "@/components/push/push-toggle";
 import { Sheet } from "@/components/ui-barber/sheet";
 import { initialNotifications, markReadLocally, receiveFeed, type NotificationFeed, type NotificationItem } from "@/domain/notifications";
 import { cn } from "@/lib/utils";
@@ -111,6 +112,7 @@ export function NotificationCenter({ feed: serverFeed, children }: { feed: Notif
             </ul>
           </>
         )}
+        <PushToggle audience="equipe" title="Receber avisos no celular" className="mt-4 border-t border-linha pt-4" />
       </Sheet>
 
       {/* Canto de cima (embaixo fica o aviso com Desfazer das telas); no celular, abaixo do sininho. */}

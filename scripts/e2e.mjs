@@ -14,9 +14,12 @@
 // 7. Notificações: o cliente agenda pelo app → Paulo vê o contador subir e o aviso no canto sem mexer em
 //    nada; tocar na lista abre o dia na Agenda e marca como lida; "Marcar todas como lidas" zera.
 //
+// 0. Avisos no celular: o dono liga no Mais; os agendamentos seguintes tentam o push (que falha de
+//    propósito) sem quebrar nada.
+//
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
-import { chromium } from "playwright";
+import { launchBrowser } from "./test-browser.mjs";
 
 const [base = "http://localhost:3100"] = process.argv.slice(2);
 const host = new URL(base).hostname;
@@ -110,7 +113,12 @@ async function openComanda(page, { barber, time }) {
   await page.getByRole("link", { name: barber, exact: true }).click();
   await page.waitForLoadState("networkidle");
   const row = page.locator("li").filter({ hasText: time }).filter({ has: page.getByRole("button", { name: "Abrir comanda" }) });
-  await row.first().getByRole("button", { name: "Abrir comanda" }).click();
+  try {
+    await row.first().getByRole("button", { name: "Abrir comanda" }).click({ timeout: 15_000 });
+  } catch (e) {
+    console.error(`Agenda sem "Abrir comanda" às ${time} (${page.url()}): ${(await page.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 900)}`);
+    throw e;
+  }
   await page.waitForURL(/\/b\/comanda\//);
   await page.waitForLoadState("networkidle");
 }
@@ -230,11 +238,21 @@ async function touchSwipe(page, block, dy) {
   await page.waitForTimeout(600);
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 try {
   const staff = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
   await staff.addCookies([{ name: "bb_dev_session", value: PAULO, url: base }]);
   const p = await staff.newPage();
+
+  // ── 0. Avisos no celular: o dono liga no Mais (inscrição falsa do test-browser.mjs; o envio falha na
+  // criptografia e nada sai para a internet). Daqui em diante todo agendamento do cliente tenta o push,
+  // e o resto do teste prova que a falha do push não quebra nada.
+  await goto(p, "/b/mais");
+  await p.getByRole("button", { name: "Receber avisos no celular" }).click();
+  await p.getByText("Avisos ligados neste aparelho").waitFor();
+  await goto(p, "/b/mais");
+  await p.getByText("Avisos ligados neste aparelho").waitFor();
+  check("Avisos: o dono liga no Mais e continua ligado ao voltar à tela", 1, 1);
 
   // ── 1. Cliente sem cadastro, produto e pagamento dividido ─────────────────────────────────────
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });

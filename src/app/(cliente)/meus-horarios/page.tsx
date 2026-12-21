@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { CircleCheck } from "lucide-react";
 import { Suspense } from "react";
 import { bookingHref } from "@/components/client/booking-url";
+import { PushInvite, PushToggle } from "@/components/push/push-toggle";
 import { ClientTop, DateBlock, bookingSentence, dayLabel, dayShort } from "@/components/client/parts";
 import { BigActionLink, bigActionClass, pillClass } from "@/components/ui-barber/buttons";
 import { MoneyValue } from "@/components/ui-barber/money-value";
@@ -62,6 +63,8 @@ async function MeusHorarios({ searchParams }: { searchParams: PageProps<"/meus-h
           <span>{noticeText}</span>
         </div>
       )}
+      {/* Depois de agendar: convite para os avisos no celular (só pede permissão se tocar). */}
+      {sp.agendado && noticeBooking && <PushInvite />}
       {typeof sp.erro === "string" && ERRORS[sp.erro] && <Notice tone="erro">{ERRORS[sp.erro]}</Notice>}
 
       {toCancel && <CancelConfirm booking={toCancel} />}
@@ -154,6 +157,14 @@ async function MeusHorarios({ searchParams }: { searchParams: PageProps<"/meus-h
             </p>
           )}
         </>
+      )}
+
+      {/* Sem conta, é aqui que se liga ou desliga os avisos deste aparelho (com conta, também em Conta). */}
+      {!sp.agendado && hasAnyAccess(access) && (
+        <section aria-labelledby="avisos" className="space-y-3">
+          <SectionTitle id="avisos">Avisos no celular</SectionTitle>
+          <PushToggle audience="cliente" title="Receber avisos no celular" hideIfUnavailable />
+        </section>
       )}
     </>
   );

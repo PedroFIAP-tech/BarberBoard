@@ -36,6 +36,7 @@ Na Vercel: Project → Settings → Environment Variables. Cada variável é mar
 | `NEXT_PUBLIC_SUPABASE_URL` | URL do projeto prod | URL do projeto dev | vazio (login desligado) ou dev | login (Supabase Auth) e comprovantes (Storage) |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | chave publicável prod | chave publicável dev | idem | idem |
 | `SUPABASE_SMS_HOOK_SECRET` | segredo do hook prod (`v1,whsec_...`) | segredo do hook dev | opcional | rota `/api/auth/otp-hook` (código por telefone) |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | gerados com `pnpm vapid:keys` (subject `mailto:<e-mail>`) | não precisa (sem push no Preview) | opcional (gere um par só seu) | avisos no celular (Web Push). Gere UMA vez: trocar as chaves obriga todo mundo a ligar os avisos de novo |
 | `BARBERBOARD_DEV_AUTH` | **nunca** | **nunca** | `1` só no Docker | logins de teste (o app ainda recusa na Vercel e com banco não local) |
 | `SEED_ALLOW_RESET` | **nunca** | **nunca** | `true` só no Docker | o seed apaga tudo (e recusa banco não local) |
 

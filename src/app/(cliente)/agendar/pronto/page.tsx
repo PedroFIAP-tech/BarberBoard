@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Check, X } from "lucide-react";
 import { Suspense } from "react";
 import { bookingSentence } from "@/components/client/parts";
+import { PushInvite } from "@/components/push/push-toggle";
 import { bigActionClass } from "@/components/ui-barber/buttons";
 import { MoneyValue } from "@/components/ui-barber/money-value";
 import { getDb } from "@/lib/db";
@@ -57,6 +58,7 @@ async function Pronto({ searchParams }: { searchParams: PageProps<"/agendar/pron
           </Link>
         </div>
         {booking && <p className="font-semibold">{bookingSentence("Seu horário ficou marcado", booking.barberName, booking.dayKey, booking.time)}</p>}
+        <PushInvite className="bg-fundo" />
         <p className="text-tinta-2">Você já agendou sem cadastro. Com conta, você ganha:</p>
         <ul className="space-y-2.5">
           {[

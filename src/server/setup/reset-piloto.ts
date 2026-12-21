@@ -70,6 +70,7 @@ export const KEEP: readonly { table: string; why: string }[] = [
   { table: "shop_settings", why: "dados da barbearia" },
   { table: "commission_rules", why: "% de comissão por barbeiro (vigência)" },
   { table: "profiles", why: "contas (desvinculadas dos clientes)" },
+  { table: "push_subscriptions", why: "aparelhos com avisos no celular" },
   { table: "_prisma_migrations", why: "controle das migrations" },
 ];
 

@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AccountForm } from "@/components/client/account-form";
+import { PushToggle } from "@/components/push/push-toggle";
 import { ClientTop } from "@/components/client/parts";
 import { BigActionLink, bigActionClass } from "@/components/ui-barber/buttons";
 import { MenuSection } from "@/components/ui-barber/menu-list";
@@ -47,6 +48,13 @@ async function Conta() {
           <SectionTitle id="dados">Seus dados</SectionTitle>
           {!customer?.whatsapp && <p className="text-tinta-2">Falta o seu WhatsApp: com ele a barbearia acha os seus horários e o clube.</p>}
           <AccountForm name={customer?.name ?? session.name ?? ""} whatsapp={customer?.whatsappDisplay ?? ""} />
+        </section>
+      )}
+
+      {session.role === "CLIENT" && (
+        <section aria-labelledby="avisos" className="space-y-3">
+          <SectionTitle id="avisos">Avisos no celular</SectionTitle>
+          <PushToggle audience="cliente" title="Receber avisos no celular" />
         </section>
       )}
 

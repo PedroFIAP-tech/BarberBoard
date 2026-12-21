@@ -176,7 +176,9 @@ Caminho no app: Comandas → Histórico de Comandas → filtro "Clientes" → bo
   agendamento também é encaixe). O ícone mostra quantas comandas estão abertas.
 - Notificações: quando o cliente agenda, remarca ou cancela pelo app, o barbeiro do horário, o dono e o
   administrador recebem um aviso no sininho (na troca de barbeiro, o de antes também). Ação da equipe não gera
-  aviso. Cada um só vê as suas. Sem push no celular por enquanto.
+  aviso. Cada um só vê as suas. O mesmo aviso vai para o celular (Web Push com VAPID, grátis) de quem ligou
+  "Receber avisos no celular" naquele aparelho (no iPhone, só no app da Tela de Início); enviado depois do
+  commit, e falha no push nunca quebra o agendamento.
 - Combo (ex.: "Corte e barba") é serviço COMBO com componentes; na comanda vira principal + extra.
   PriceRules ficam só para a importação. Preço dos combos: a confirmar.
 - Clube: plano confirmado 2 cortes por mês por R$ 89. A tela Clube mostra "Avulso sairia R$ X: você economiza R$ Y",
