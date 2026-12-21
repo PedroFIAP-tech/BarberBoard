@@ -14,6 +14,8 @@
 // 7. Notificações: o cliente agenda pelo app → Paulo vê o contador subir e o aviso no canto sem mexer em
 //    nada; tocar na lista abre o dia na Agenda e marca como lida; "Marcar todas como lidas" zera.
 //
+// 8. Lista de espera: dia lotado (FULL_DAY do screenshots.sh) → quem espera liga os avisos e entra na lista
+//    → outro cliente desmarca pelo app → o 1º fica com a vez, aceita e o horário aparece na Agenda.
 // 0. Avisos no celular: o dono liga no Mais; os agendamentos seguintes tentam o push (que falha de
 //    propósito) sem quebrar nada.
 //
@@ -605,6 +607,71 @@ try {
   }
   await d.reload({ waitUntil: "networkidle" });
   check("Notificações: marcar todas zera o contador", await unreadOf(d), 0);
+
+  // ── 8. Lista de espera: dia lotado → entra na lista → outro desmarca → o 1º aceita → Agenda ─────
+  const fullDay = process.env.FULL_DAY;
+  if (!fullDay) throw new Error("FULL_DAY ausente (rode pelo pnpm e2e).");
+  const corteOnFullDay = async (page) => {
+    await goto(page, "/agendar");
+    await page.getByRole("link", { name: "Escolher Corte", exact: true }).click();
+    await page.waitForURL(/servico=/);
+    const url = new URL(page.url());
+    await goto(page, `${url.pathname}${url.search}&dia=${fullDay}`);
+  };
+  // Quem vai desmarcar ocupa a única vaga do dia pelo app.
+  const leaverCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  const lv = await leaverCtx.newPage();
+  await corteOnFullDay(lv);
+  await lv.locator("ul.grid-cols-4 a").first().click();
+  await lv.waitForURL(/hora=/);
+  await lv.getByRole("link", { name: "Continuar" }).click();
+  await lv.waitForURL(/\/agendar\/confirmar/);
+  await lv.waitForLoadState("networkidle");
+  await lv.locator('input[name="nome"]').fill("Quem Desmarca");
+  await lv.locator('input[name="whatsapp"]').fill("11 97777-0808");
+  await lv.getByRole("button", { name: "Confirmar agendamento" }).click();
+  await lv.waitForURL(/\/agendar\/pronto/);
+  await lv.getByText(/Agendado com o/).first().waitFor();
+  const freed = ((await lv.locator("body").innerText()).replace(/\s+/g, " ").match(/às (\d{2}:\d{2})/) ?? [])[1];
+  console.log(`Última vaga de ${fullDay}: ${freed}`);
+
+  // Quem espera: o dia está lotado, liga os avisos e entra na lista.
+  const waiterCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
+  const wt = await waiterCtx.newPage();
+  await corteOnFullDay(wt);
+  const join = wt.locator("[data-lista-espera]");
+  await join.waitFor();
+  check("Lista de espera: dia lotado oferece a lista", (await wt.locator("ul.grid-cols-4 a").count()) === 0 ? 1 : 0, 1);
+  await join.getByRole("button", { name: "Receber avisos no celular" }).click();
+  await join.getByText("Avisos ligados neste aparelho").waitFor();
+  await join.locator('input[name="nome"]').fill("Cliente da Fila");
+  await join.locator('input[name="whatsapp"]').fill("11 97777-0707");
+  await join.getByRole("button", { name: "Entrar na lista de espera deste dia" }).click();
+  await wt.waitForURL(/\/meus-horarios\?lista=entrou/);
+  await wt.getByText(/Você é o \dº da fila/).first().waitFor();
+  const joined = await text(wt);
+  if (!joined.includes("Você é o 1º da fila")) console.error(`Meus horários depois de entrar: ${joined.slice(0, 600)}`);
+  check("Lista de espera: entrou e é o 1º da fila", joined.includes("Você é o 1º da fila") ? 1 : 0, 1);
+
+  // A outra pessoa desmarca pelo app: o horário vaga.
+  await goto(lv, "/meus-horarios");
+  await lv.getByRole("link", { name: "Cancelar", exact: true }).first().click();
+  await lv.getByRole("button", { name: "Sim, cancelar" }).click();
+  await lv.waitForURL(/cancelado=/);
+
+  // O 1º da fila fica com a vez e aceita: o agendamento nasce na hora.
+  await goto(wt, "/meus-horarios");
+  check("Lista de espera: o 1º tem a vez por 30 min", (await text(wt)).includes("Sua vez! Você tem 30 min para aceitar") ? 1 : 0, 1);
+  await wt.getByRole("button", { name: "Aceitar", exact: true }).click();
+  await wt.waitForURL(/agendado=/);
+  await wt.getByText(/Agendado com o/).first().waitFor();
+  const accepted = await text(wt);
+  check(`Lista de espera: aceitou e ficou agendado às ${freed}`, accepted.includes(`com o Luiz`) && accepted.includes(`às ${freed}`) && !accepted.includes("Lista de espera Você") ? 1 : 0, 1);
+
+  // A Agenda do dia mostra o cliente da fila no horário que vagou.
+  await goto(d, `/b/agenda?dia=${fullDay}&barbeiro=todos&visao=lista`);
+  const agendaRow = d.locator("li").filter({ hasText: "Cliente da Fila" }).filter({ hasText: freed });
+  check("Lista de espera: o horário aceito aparece na Agenda", await agendaRow.count(), 1);
 } catch (error) {
   // E2E_DEBUG_DIR=/pasta: print de cada página aberta no momento da falha.
   const dir = process.env.E2E_DEBUG_DIR;
