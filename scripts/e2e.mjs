@@ -16,7 +16,7 @@
 //
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
-import { chromium } from "playwright";
+import { launchBrowser } from "./test-browser.mjs";
 
 const [base = "http://localhost:3100"] = process.argv.slice(2);
 const host = new URL(base).hostname;
@@ -110,7 +110,12 @@ async function openComanda(page, { barber, time }) {
   await page.getByRole("link", { name: barber, exact: true }).click();
   await page.waitForLoadState("networkidle");
   const row = page.locator("li").filter({ hasText: time }).filter({ has: page.getByRole("button", { name: "Abrir comanda" }) });
-  await row.first().getByRole("button", { name: "Abrir comanda" }).click();
+  try {
+    await row.first().getByRole("button", { name: "Abrir comanda" }).click({ timeout: 15_000 });
+  } catch (e) {
+    console.error(`Agenda sem "Abrir comanda" às ${time} (${page.url()}): ${(await page.locator("main").innerText()).replace(/\s+/g, " ").slice(0, 900)}`);
+    throw e;
+  }
   await page.waitForURL(/\/b\/comanda\//);
   await page.waitForLoadState("networkidle");
 }
@@ -230,7 +235,7 @@ async function touchSwipe(page, block, dy) {
   await page.waitForTimeout(600);
 }
 
-const browser = await chromium.launch();
+const browser = await launchBrowser();
 try {
   const staff = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
   await staff.addCookies([{ name: "bb_dev_session", value: PAULO, url: base }]);
