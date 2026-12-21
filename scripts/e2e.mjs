@@ -14,6 +14,9 @@
 // 7. Notificações: o cliente agenda pelo app → Paulo vê o contador subir e o aviso no canto sem mexer em
 //    nada; tocar na lista abre o dia na Agenda e marca como lida; "Marcar todas como lidas" zera.
 //
+// 0. Avisos no celular: o dono liga no Mais; os agendamentos seguintes tentam o push (que falha de
+//    propósito) sem quebrar nada.
+//
 // Uso: node scripts/e2e.mjs http://localhost:3100
 
 import { launchBrowser } from "./test-browser.mjs";
@@ -240,6 +243,16 @@ try {
   const staff = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
   await staff.addCookies([{ name: "bb_dev_session", value: PAULO, url: base }]);
   const p = await staff.newPage();
+
+  // ── 0. Avisos no celular: o dono liga no Mais (inscrição falsa do test-browser.mjs; o envio falha na
+  // criptografia e nada sai para a internet). Daqui em diante todo agendamento do cliente tenta o push,
+  // e o resto do teste prova que a falha do push não quebra nada.
+  await goto(p, "/b/mais");
+  await p.getByRole("button", { name: "Receber avisos no celular" }).click();
+  await p.getByText("Avisos ligados neste aparelho").waitFor();
+  await goto(p, "/b/mais");
+  await p.getByText("Avisos ligados neste aparelho").waitFor();
+  check("Avisos: o dono liga no Mais e continua ligado ao voltar à tela", 1, 1);
 
   // ── 1. Cliente sem cadastro, produto e pagamento dividido ─────────────────────────────────────
   const visitor = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "pt-BR" });
