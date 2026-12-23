@@ -39,12 +39,16 @@ const ALL_SCREENS = [
   { name: "cliente-agendar-confirmar", flow: "confirmar" },
   { name: "cliente-agendar-pronto", flow: "pronto" },
   { name: "cliente-meus-horarios", path: "/meus-horarios", as: "cliente" },
+  // Lista de espera (dia lotado e fila de exemplo do screenshots.sh / waitlist-shots.sql).
+  { name: "cliente-lista-espera-agendar", flow: "lista-espera" },
+  { name: "cliente-lista-espera-meus-horarios", path: "/meus-horarios", as: "cliente" },
   { name: "cliente-clube", path: "/clube", as: "cliente" },
   { name: "cliente-conta", path: "/conta", as: "cliente" },
   { name: "cliente-entrar", path: "/entrar" },
   { name: "cliente-privacidade", path: "/privacidade" },
   { name: "cliente-termos", path: "/termos" },
   { name: "barbeiro-agenda", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo" },
+  { name: "barbeiro-agenda-lista-espera", path: `/b/agenda?dia=${process.env.FULL_DAY}&barbeiro=todos`, as: "paulo" },
   // `alert`: um cliente agenda com a tela aberta e o aviso aparece no canto; `bell`: a lista aberta.
   { name: "barbeiro-notificacoes-aviso", path: "/b/mais", as: "paulo", alert: true },
   { name: "barbeiro-notificacoes-lista", path: "/b/mais", as: "paulo", bell: true },
@@ -116,6 +120,14 @@ async function runFlow(page, flow) {
     return page.url();
   }
   await page.goto(`${base}/agendar`, { waitUntil: "networkidle" });
+  if (flow === "lista-espera") {
+    // Corte no dia lotado: em vez dos horários, "Entrar na lista de espera deste dia".
+    await page.getByRole("link", { name: "Escolher Corte", exact: true }).click();
+    await page.waitForURL(/servico=/);
+    await page.goto(`${page.url()}&dia=${process.env.FULL_DAY}`, { waitUntil: "networkidle" });
+    await page.locator("[data-lista-espera]").waitFor();
+    return page.url();
+  }
   await page.locator('a[aria-label^="Escolher "]').first().click();
   await page.waitForURL(/servico=/);
   await page.locator("ul.grid-cols-4 a").first().click();

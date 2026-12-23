@@ -9,6 +9,7 @@
 // - Sem conta: o agendamento guarda o sha256 do token do aparelho (ver booking-access.ts).
 // - Cada ação do cliente avisa a equipe na mesma transação (ver notifications.ts) e, DEPOIS do commit,
 //   no celular (push/send.ts): falha no push nunca desfaz nem quebra o agendamento.
+// - Cancelar e remarcar liberam o horário de antes para a lista de espera (waitlist.ts, depois do commit).
 // - Remarcar e cancelar: só quem tem acesso (token do aparelho ou conta dona), só antes do início.
 
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
@@ -31,6 +32,7 @@ import { freeDays, freeSlotsByBarber } from "./availability";
 import { accessWhere, canAccessBooking, hashAccessToken, isAccessToken, type BookingAccess } from "./booking-access";
 import { notifyClientAction, pushStaff, type BookingActor, type StaffPush } from "./notifications";
 import { listBookableServices, openRangesByDay, type ShopService } from "./shop";
+import { releaseSlot } from "./waitlist";
 
 export const BOOKING_TAKEN_MESSAGE = "Esse horário acabou de ser ocupado. Escolha outro.";
 
@@ -401,6 +403,9 @@ export async function rescheduleBooking(db: PrismaClient, input: RescheduleInput
     throw error;
   }
   await pushStaff(db, push, now);
+  if (booking.barberId !== barberId || booking.startsAt.getTime() !== startsAt.getTime()) {
+    await releaseSlot(db, { barberId: booking.barberId, startsAt: booking.startsAt }, now);
+  }
   const barber = await db.barber.findUnique({ where: { id: barberId }, select: { name: true } });
   return { id: booking.id, barberName: barber?.name ?? "", startsAt };
 }
@@ -416,6 +421,7 @@ export async function cancelBooking(db: PrismaClient, { bookingId, access, actor
     return notifyClientAction(tx, { kind: "CANCELLED", bookingId: booking.id, actor, now });
   });
   await pushStaff(db, push, now);
+  await releaseSlot(db, { barberId: booking.barberId, startsAt: booking.startsAt }, now);
 }
 
 // ─── Meus horários ────────────────────────────────────────────────────────────

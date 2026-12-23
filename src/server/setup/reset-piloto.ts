@@ -32,6 +32,7 @@ export class ResetPilotoError extends Error {
  */
 export const DELETE_ALL: readonly { table: string; why: string }[] = [
   { table: "notifications", why: "avisos do sininho" },
+  { table: "waitlist_entries", why: "lista de espera" },
   { table: "commissions", why: "comissões (pendentes e pagas)" },
   { table: "commission_payouts", why: "pagamentos de comissão" },
   { table: "appointment_payments", why: "pagamentos das comandas" },

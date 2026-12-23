@@ -14,6 +14,7 @@ import { dayBoundsBR, shiftDayKey, toDayKeyBR, weekdayOfDayKey } from "@/lib/dat
 import { ACTIVE_BOOKING_STATUSES, freeSlotsByBarber } from "./availability";
 import { isOverlapViolation } from "./booking";
 import { ComandaError } from "./comanda";
+import { releaseSlot } from "./waitlist";
 
 const minuteOf = (date: Date, dayStart: Date) => Math.min(1440, Math.max(0, Math.round((date.getTime() - dayStart.getTime()) / 60_000)));
 
@@ -282,8 +283,9 @@ export async function moveBookingByStaff(
   db: PrismaClient,
   input: { bookingId: string; barberId: string; dayKey: string; startMin: number; expectedStartsAt: Date; actor: MoveActor; undo?: boolean; now: Date },
 ): Promise<MovedBooking> {
+  let moved: MovedBooking;
   try {
-    return await db.$transaction(async (tx) => {
+    moved = await db.$transaction(async (tx) => {
       const booking = await tx.booking.findUnique({
         where: { id: input.bookingId },
         select: {
@@ -364,6 +366,11 @@ export async function moveBookingByStaff(
     if (isOverlapViolation(error)) throw new ComandaError("Esse horário acabou de ser ocupado. A agenda foi atualizada.");
     throw error;
   }
+  // O horário de antes vagou: a lista de espera daquele dia fica sabendo (depois do commit, nunca lança).
+  if (moved.from.barberId !== moved.to.barberId || moved.from.startsAt !== moved.to.startsAt) {
+    await releaseSlot(db, { barberId: moved.from.barberId, startsAt: new Date(moved.from.startsAt) }, input.now);
+  }
+  return moved;
 }
 
 // ─── Serviços do painel ─────────────────────────────────────────────────────

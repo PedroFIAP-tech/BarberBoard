@@ -60,6 +60,14 @@ if [ "${E2E:-}" = "1" ]; then
       WHERE active;"
 fi
 
+# Lista de espera: quinta do relógio fixo lotada (só um Corte livre com o Luiz). O e2e entra na lista e
+# desmarca pelo app; os prints mostram uma fila de exemplo.
+export FULL_DAY="$(date -u -d "${FAKE_DAY} + 2 days" +%F)"
+docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -v day="$FULL_DAY" < scripts/full-day.sql
+if [ "${E2E:-}" != "1" ]; then
+  docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U postgres -h 127.0.0.1 -v day="$FULL_DAY" -v now="$BARBERBOARD_FAKE_NOW" < scripts/waitlist-shots.sql
+fi
+
 pnpm build
 # Porta ocupada (servidor esquecido de outra rodada) daria prints de um build antigo.
 if curl -s -o /dev/null "http://localhost:${APP_PORT}/"; then echo "A porta ${APP_PORT} já está em uso." >&2; exit 1; fi

@@ -59,3 +59,17 @@ export function formFields(formData: FormData): Record<string, string> {
   for (const [k, v] of formData.entries()) if (typeof v === "string" && !k.startsWith("$")) out[k] = v;
   return out;
 }
+
+/** Entrar na lista de espera (Agendar, dia sem horário livre). barbeiro vazio = qualquer um. */
+export const joinWaitlistSchema = z.object({
+  servico: id,
+  barbeiro: z.union([id, z.literal("")]).optional().default(""),
+  dia: dayKey,
+  nome: z.string().max(200).optional().default(""),
+  whatsapp: z.string().max(40).optional().default(""),
+  /** Endpoint da inscrição de push deste aparelho (a lista exige avisos ligados). */
+  endpoint: z.string().max(2000).optional().default(""),
+});
+
+/** Aceitar, recusar ou sair da lista de espera (Meus horários). */
+export const waitlistEntrySchema = z.object({ entrada: id });

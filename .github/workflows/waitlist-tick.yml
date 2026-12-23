@@ -1,0 +1,40 @@
+# Lista de espera: a cada 5 min, reavalia a vez de 30 min (passa para o próximo quem não respondeu).
+# O cron da Vercel no plano Hobby roda só 1x por dia; as telas também reavaliam ao abrir, então um
+# atraso do GitHub (o agendado pode atrasar alguns minutos) só adia a passagem da vez.
+#
+# Configuração (GitHub → Settings → Secrets and variables → Actions):
+#   - Secret   WAITLIST_CRON_SECRET: o mesmo valor da variável WAITLIST_CRON_SECRET da Vercel (Production).
+#   - Variable APP_URL: o endereço de produção, ex.: https://barbeariaph.vercel.app (sem barra no fim).
+# Sem os dois, o job termina sem fazer nada.
+
+name: Lista de espera (prazos)
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: waitlist-tick
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    name: Reavaliar a vez da lista de espera
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Chamar a rota protegida
+        env:
+          SECRET: ${{ secrets.WAITLIST_CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          if [ -z "$SECRET" ] || [ -z "$APP_URL" ]; then
+            echo "WAITLIST_CRON_SECRET ou APP_URL não configurados: nada a fazer."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            -X POST -H "Authorization: Bearer $SECRET" \
+            "$APP_URL/api/lista-espera/tick"
