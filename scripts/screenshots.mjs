@@ -47,18 +47,27 @@ const ALL_SCREENS = [
   { name: "cliente-entrar", path: "/entrar" },
   { name: "cliente-privacidade", path: "/privacidade" },
   { name: "cliente-termos", path: "/termos" },
-  { name: "barbeiro-agenda", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo" },
+  { name: "barbeiro-agenda-dia", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo" },
+  { name: "barbeiro-agenda-calendario", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo", calendar: true },
+  // `sheet`: abre um painel (bottom sheet) e fotografa a janela com ele por cima.
+  { name: "barbeiro-agenda-painel-novo-agendamento", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo", sheet: "agenda-novo" },
+  { name: "barbeiro-agenda-painel-encaixe", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo", sheet: "agenda-encaixe" },
+  { name: "barbeiro-agenda-painel-bloquear", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo", sheet: "agenda-bloquear" },
+  { name: "barbeiro-agenda-painel-agendamento", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos`, as: "paulo", sheet: "agenda-evento" },
   { name: "barbeiro-agenda-lista-espera", path: `/b/agenda?dia=${process.env.FULL_DAY}&barbeiro=todos`, as: "paulo" },
   // `alert`: um cliente agenda com a tela aberta e o aviso aparece no canto; `bell`: a lista aberta.
-  { name: "barbeiro-notificacoes-aviso", path: "/b/mais", as: "paulo", alert: true },
-  { name: "barbeiro-notificacoes-lista", path: "/b/mais", as: "paulo", bell: true },
+  { name: "barbeiro-aviso-novo-agendamento", path: "/b/mais", as: "paulo", alert: true },
+  { name: "barbeiro-sininho-aberto", path: "/b/mais", as: "paulo", bell: true },
   { name: "barbeiro-agenda-semana", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=semana`, as: "paulo" },
   { name: "barbeiro-agenda-mes", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=mes`, as: "paulo" },
   { name: "barbeiro-agenda-lista", path: `/b/agenda?dia=${AGENDA_DAY}&barbeiro=todos&visao=lista`, as: "paulo" },
-  { name: "barbeiro-comanda", flow: "comanda", as: "paulo" },
+  { name: "barbeiro-comanda-aberta", flow: "comanda", as: "paulo" },
+  { name: "barbeiro-comanda-finalizada", flow: "comanda-finalizada", as: "paulo" },
   // Depois da comanda: ela aparece aberta na lista.
   { name: "barbeiro-comandas", path: "/b/comandas", as: "paulo" },
   { name: "barbeiro-comandas-calendario", path: "/b/comandas", as: "paulo", calendar: true },
+  { name: "barbeiro-comandas-painel-nova-comanda", path: "/b/comandas", as: "paulo", sheet: "comandas-nova" },
+  { name: "barbeiro-comandas-finalizadas", flow: "comandas-finalizadas", as: "paulo" },
   { name: "barbeiro-comandas-todas", path: "/b/comandas?filtro=todas&barbeiro=todos", as: "luiz" },
   { name: "barbeiro-numeros", path: "/b/numeros", as: "paulo" },
   { name: "barbeiro-numeros-luiz", path: "/b/numeros", as: "luiz" },
@@ -88,14 +97,44 @@ const ALL_SCREENS = [
   { name: "barbeiro-classificar", path: "/b/classificar", as: "paulo" },
   { name: "barbeiro-importar", path: "/b/importar", as: "paulo" },
 ];
+// Painéis (bottom sheets): o que abre cada um, na tela já carregada.
+const SHEETS = {
+  "agenda-novo": (page) => page.evaluate(() => window.dispatchEvent(new CustomEvent("agenda:acao", { detail: "novo" }))),
+  "agenda-encaixe": (page) => page.evaluate(() => window.dispatchEvent(new CustomEvent("agenda:acao", { detail: "encaixe" }))),
+  "agenda-bloquear": (page) => page.evaluate(() => window.dispatchEvent(new CustomEvent("agenda:acao", { detail: "bloquear" }))),
+  "agenda-evento": (page) => page.locator("[data-evento]").first().click(),
+  "comandas-nova": (page) => page.getByRole("button", { name: "Nova comanda", exact: true }).first().click(),
+};
+
 // Fluxo do Agendar feito por cliques (os ids do seed não são fixos): serviço → horário → confirmar → pronto.
 let phoneSeq = 0;
 let comandaUrl = null;
+let closedComandaUrl = null;
 async function runFlow(page, flow) {
   if (flow === "cliente") {
     await page.goto(`${base}/b/clientes`, { waitUntil: "networkidle" });
     await page.locator('main a[href^="/b/clientes/"]').first().click();
     await page.waitForURL(/\/b\/clientes\/[^/?]+/);
+    return page.url();
+  }
+  if (flow === "comanda-finalizada") {
+    // Abre a comanda do próximo agendamento de hoje e finaliza no Pix (uma vez; nas outras larguras reusa).
+    if (!closedComandaUrl) {
+      await page.goto(`${base}/b/agenda?visao=lista&barbeiro=todos`, { waitUntil: "networkidle" });
+      await page.getByRole("button", { name: "Abrir comanda", exact: true }).first().click();
+      await page.waitForURL(/\/b\/comanda\//);
+      await page.waitForLoadState("networkidle");
+      await page.getByRole("button", { name: "Pix", exact: true }).first().click();
+      await page.getByRole("button", { name: /^Finalizar comanda/ }).click();
+      await page.getByRole("button", { name: "Desfazer finalização" }).waitFor();
+      closedComandaUrl = page.url();
+    } else {
+      await page.goto(closedComandaUrl, { waitUntil: "networkidle" });
+    }
+    return page.url();
+  }
+  if (flow === "comandas-finalizadas") {
+    await page.goto(`${base}/b/comandas?filtro=finalizadas&barbeiro=todos`, { waitUntil: "networkidle" });
     return page.url();
   }
   if (flow === "comanda") {
@@ -193,6 +232,19 @@ try {
       const side = screen.path.startsWith("/b/") && width >= 1024;
       const sideOk = !side || (await page.locator('nav[aria-label="Principal"].fixed.inset-y-0').isVisible());
       if (!sideOk) problems.push(`${screen.path} em ${width}px: sem o menu lateral do desktop`);
+      if (screen.sheet) {
+        try {
+          await SHEETS[screen.sheet](page);
+          await page.locator("dialog[open]").first().waitFor();
+        } catch (e) {
+          problems.push(`${screen.name} em ${width}px: painel não abriu (${e.message.split("\n")[0]})`);
+          continue;
+        }
+        await page.waitForTimeout(400);
+        if (width !== 360) await page.screenshot({ path: join(out, `${screen.name}-${width}.png`) });
+        await page.keyboard.press("Escape");
+        continue;
+      }
       if (screen.calendar) {
         await page.getByRole("button", { name: /^Abrir calendário/ }).first().click();
         await page.getByRole("dialog").waitFor();
